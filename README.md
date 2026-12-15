@@ -1,12 +1,14 @@
-# Three-Wire Timing Test for the Zephyr STM32 UART Driver
+# STM32 Timing Fuzzing Bench
 
-Three-wire timing test of the Zephyr STM32 asynchronous UART driver. One Pandora test application is built against Zephyr commit `ccf07d45` (`fixed`) and its parent `56446ffb` (`before`). An Apollo board timestamps the UART line and a marker line.
+A two-board bench for timing fuzzing of STM32 firmware. The target board runs the firmware under test and issues API calls at chosen moments. The observer board timestamps the target's signals with timer input capture. The host plans the test cases, flashes the firmware versions to compare, and collects the results.
 
-| Role | Hardware |
-|---|---|
-| Host | Ubuntu 22.04.5 LTS, ARM64 |
-| Target board | Alientek Pandora STM32L475 |
-| Observer board | Alientek Apollo STM32F767 or STM32H743 |
+| Part | Role | Hardware used here |
+|---|---|---|
+| Host | Plans test cases, flashes firmware, collects results | Ubuntu 22.04.5 LTS, ARM64 |
+| Target board | Runs the firmware under test | Alientek Pandora STM32L475 |
+| Observer board | Timestamps target signals | Alientek Apollo STM32F767 or STM32H743 |
+
+The repository includes one example: [Zephyr STM32 UART driver](#example-zephyr-stm32-uart-driver).
 
 Open every terminal in the repository root. Measured results are in [docs/bench.md](docs/bench.md).
 
@@ -16,12 +18,12 @@ Open every terminal in the repository root. Measured results are in [docs/bench.
 
 | Part | Connects |
 |---|---|
-| USB data cable | Ubuntu to the Pandora `ST_LINK` connector, next to the ON/OFF switch |
-| USB data cable | Ubuntu to the Apollo USB-to-serial connector |
-| External ST-LINK with its USB cable | Ubuntu to the Apollo SWD header, only for flashing Apollo |
-| Black, yellow and blue jumper wires, 10 to 15 cm | Pandora to Apollo |
+| USB data cable | Host to the target board's on-board debugger and serial port (Pandora: `ST_LINK` connector, next to the ON/OFF switch) |
+| USB data cable | Host to the observer board's USB-to-serial connector |
+| External ST-LINK with its USB cable | Host to the observer board's SWD header, only for flashing the observer |
+| Jumper wires, 10 to 15 cm | Target signals to observer inputs, and ground to ground |
 
-### 1.2 Pandora serial jumpers
+### 1.2 Target board serial jumpers (Pandora)
 
 1. Power off Pandora and turn it with the two USB connectors pointing right.
 2. Find the 2×2 header labelled TXD and RXD. On V2.4, pin 1 is the square pad at the bottom right.
@@ -34,15 +36,23 @@ Open every terminal in the repository root. Measured results are in [docs/bench.
 
 Leave the `USB_OTG` connector unused. Boot from internal Flash.
 
-### 1.3 Wires between the boards
+### 1.3 Signal connections
 
-Connect them with both boards powered off. If both Apollo boards are available, use the F767.
+Power off both boards. Connect each target signal to an observer capture input, and connect the grounds. If both Apollo boards are available, use the F767.
 
-| Wire | Pandora V2.4 | Apollo F767 | Apollo H743 |
-|---|---|---|---|
-| Black | J3-10, GND | GND | GND |
-| Yellow | J3-2, PB10 | PC6 | PC6 |
-| Blue | J3-3, PB12 | PC7 | PC7 |
+| Observer input | Apollo F767 | Apollo H743 |
+|---|---|---|
+| Capture channel 1 (TIM3 CH1) | PC6 | PC6 |
+| Capture channel 2 (TIM3 CH2) | PC7 | PC7 |
+| Ground | GND | GND |
+
+Wiring for the [Zephyr STM32 UART driver](#example-zephyr-stm32-uart-driver) example:
+
+| Observer input | Pandora V2.4 | Target signal |
+|---|---|---|
+| Capture channel 1 | J3-2, PB10 | USART3 TX |
+| Capture channel 2 | J3-3, PB12 | Marker GPIO |
+| Ground | J3-10, GND | Ground |
 
 - **Pandora J3** runs along the top edge. In its inner row, pin 1 is the square pad at the right end. Counting to the left: PC4, PB10, PB12, PB14. Pin 10, at the left end, is GND. Leave pin 11 (3V3) unconnected.
 - **Apollo** pins are labelled PC6 and PC7. On older F767 base boards use connector P7: `DCMI_D0` is PC6 and `DCMI_D1` is PC7. On the H743, find PC6 and PC7 in the base-board schematic. Remove any expansion module that uses these pins.
@@ -119,13 +129,13 @@ west --version                     # West version: v1.5.0
 source ./env.sh
 ```
 
-`env.sh` activates `.venv`, puts the ARM toolchain on `PATH`, changes to the repository root, and sets the variables used below: `LAB` (repository root), `WS`, `OUT`, `FIX`, `OLD`, `ZEPHYR_SDK_INSTALL_DIR`, `SDKHOST`, `OCD`, `OPENOCD_SCRIPTS`.
+`env.sh` activates `.venv`, puts the ARM toolchain on `PATH`, changes to the repository root, and sets the variables used below: `LAB` (repository root), `WS`, `OUT`, `ZEPHYR_SDK_INSTALL_DIR`, `SDKHOST`, `OCD`, `OPENOCD_SCRIPTS`, and the two Zephyr commits of the example, `FIX` and `OLD`.
 
 ## 3. Zephyr and toolchain (once)
 
 ### 3.1 Download Zephyr
 
-1. Fetch the `fixed` commit and check out the `before` commit as a second worktree:
+1. Fetch each Zephyr version under test into its own tree. For the example, fetch `$FIX` and add `$OLD` as a second worktree:
 
 ```bash
 cd "$WS"
@@ -221,3 +231,13 @@ grep -E 'gpiob:' "$OUT/shell/zephyr/zephyr.dts"   # gpiob: gpio@48000400 {
 ```
 
 Both ELF files must show a non-zero `text` size, and both options must be `y`.
+
+## Example: Zephyr STM32 UART driver
+
+| Item | Value |
+|---|---|
+| Software under test | `drivers/serial/uart_stm32.c`, asynchronous transmit with DMA |
+| Versions | `fixed`: `ccf07d45`, "driver: uart: stm32: Clear buffer length only in UART TC event". `before`: `56446ffb`, its parent |
+| Test case | Two `uart_tx()` calls on USART3; the second call starts at a chosen delay after the first |
+| Observed signals | USART3 TX (PB10), and a marker GPIO (PB12) that is high during each call |
+| Wiring | Section 1.3 |
