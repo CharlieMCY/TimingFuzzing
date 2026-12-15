@@ -36,6 +36,13 @@ tgt_ocd() {
     -c 'adapter speed 1000' "$@"
 }
 
+# stm32flash on the observer (OBS) through its ROM bootloader, followed by the
+# given arguments. OBS_GPIO holds the DTR/RTS sequences that enter and leave the
+# bootloader. At 115200 baud the bootloader often measures the baud rate wrong.
+obs_stm32flash() {
+  stm32flash -b 57600 -i "$OBS_GPIO" "$@" "$OBS"
+}
+
 case ":$PATH:" in
   *":$ZEPHYR_SDK_INSTALL_DIR/arm-zephyr-eabi/bin:"*) ;;
   *) export PATH="$ZEPHYR_SDK_INSTALL_DIR/arm-zephyr-eabi/bin:$PATH" ;;

@@ -1,9 +1,9 @@
 """Checks of the target serial port and probe on the connected bench.
 
-Run with BENCH_HW=1 after `source ./env.sh`. The target must run Hello World
-(TGT_TEST_ELF, default build/hello/zephyr/zephyr.elf): it prints a line
+Run with BENCH_HW=1 after `source ./env.sh`. The tests flash Hello World
+(TGT_TEST_ELF, default build/hello/zephyr/zephyr.elf), which prints a line
 matching TGT_BOOT_RE (default "Booting Zephyr OS") at every start and then
-idles in WFI. The tests reset the target and flash TGT_TEST_ELF again.
+idles in WFI, reset the target, and leave Hello World running.
 """
 
 import dataclasses
@@ -22,6 +22,12 @@ pytestmark = pytest.mark.skipif(os.environ.get("BENCH_HW") != "1",
 BOOT_RE = os.environ.get("TGT_BOOT_RE", r"Booting Zephyr OS")
 TEST_ELF = os.environ.get("TGT_TEST_ELF",
                           os.path.join(os.environ.get("OUT", "build"), "hello/zephyr/zephyr.elf"))
+
+
+@pytest.fixture(scope="module", autouse=True)
+def hello_world():
+    result = openocd.flash(Probe.from_env("TGT"), TEST_ELF)
+    assert result.ok, result.output
 
 
 @pytest.fixture

@@ -6,7 +6,7 @@ Current state of the reference bench. Each entry holds the latest result of its 
 
 | Stage | Sections | State |
 |---|---|---|
-| 1 Environment and wiring | 1 to 5 | Sections 2 to 4.4 done. Next: Section 5 |
+| 1 Environment and wiring | 1 to 5 | Sections 2 to 4.4 done. Section 5.1 and 5.2 done before the signal wires were connected. Next: signal wires, then a minimal observer firmware (Section 7.1) for the wiring check (Section 5.3) |
 | 2 Two-board communication | 6, 7, first part of 8 | Not started |
 | 3 Two-channel timing | 7.2, 8 (CAL and SKEW) | Not started |
 | 4 Single transmit and decoding | 8, 10 | Not started |
@@ -21,7 +21,8 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | Target board | Alientek Pandora, STM32L496VET6: DEV_ID `0x461`, Rev B, LQFP100, 512 KB dual-bank Flash, RDP level 0 |
 | Target probe | On-board ST-LINK/V2-1, firmware V2J27M15, USB `0483:374b`, serial `0701061F3030161332303030` |
 | Zephyr board | `pandora_stm32l496` in `boards/alientek/pandora_stm32l496` |
-| Observer board | To be recorded in Section 5 |
+| Observer board | Alientek Apollo, STM32F767IGT6 (1 MB Flash, LQFP176): DEV_ID `0x451` from the ROM bootloader |
+| Observer serial port | On-board CH340 USB-to-serial bridge, USB `1a86:7523`, no serial number; DTR and RTS drive reset and BOOT0 |
 
 ## Stage 1: Environment and wiring
 
@@ -31,8 +32,9 @@ Current state of the reference bench. Each entry holds the latest result of its 
 |---|---|
 | APT sources | arm64 `jammy` and `jammy-security` in `/etc/apt/sources.list`, arm64 `jammy-updates` in `/etc/apt/sources.list.d/ports-jammy-updates.list`, amd64 foreign architecture in `/etc/apt/sources.list.d/amd64.list` |
 | Packages | Every package of the Section 2.1 list is installed. `cmake gperf python3-dev python3-venv` were installed on this bench with `sudo apt install --yes cmake gperf python3-dev python3-venv` |
-| Versions | cmake `3.22.1-1ubuntu1.22.04.2`, gperf `3.1-1build1`, python3-dev and python3-venv `3.10.6-1~22.04.1`, ninja `1.10.1`, dtc `1.6.1`, ccache `4.5.1` |
+| Versions | cmake `3.22.1-1ubuntu1.22.04.2`, gperf `3.1-1build1`, python3-dev and python3-venv `3.10.6-1~22.04.1`, ninja `1.10.1`, dtc `1.6.1`, ccache `4.5.1`, stm32flash `0.5+git20200914+2b0f078-1` |
 | Groups | User in `dialout` and `plugdev` |
+| ModemManager | 1.20.0, active. Without `configs/90-bench-serial.rules` it probed both bench serial ports 2.5 s after they appeared (`couldn't check support for device ... not supported by any plugin`). The rule is not installed yet |
 
 ### Section 2.2: Python environment
 
@@ -45,7 +47,7 @@ Current state of the reference bench. Each entry holds the latest result of its 
 
 | Item | State |
 |---|---|
-| `source ./env.sh` | Sets `WS=$LAB/.work/z1`, `OUT=$LAB/build`, `BOARD_ROOT=$LAB`, `SDKHOST=$LAB/.work/zephyr-sdk-0.17.0/sysroots/aarch64-pokysdk-linux/usr`, `OCD`, `OPENOCD_SCRIPTS`, `FIX`, `OLD`; loads `configs/local.env`; defines `tgt_ocd` (OpenOCD on the target probe, connecting under reset) |
+| `source ./env.sh` | Sets `WS=$LAB/.work/z1`, `OUT=$LAB/build`, `BOARD_ROOT=$LAB`, `SDKHOST=$LAB/.work/zephyr-sdk-0.17.0/sysroots/aarch64-pokysdk-linux/usr`, `OCD`, `OPENOCD_SCRIPTS`, `FIX`, `OLD`; loads `configs/local.env`; defines `tgt_ocd` (OpenOCD on the target probe, connecting under reset) and `obs_stm32flash` (`stm32flash` at 57600 baud on the observer's ROM bootloader) |
 
 ### Section 3.1: Zephyr sources
 
@@ -90,8 +92,9 @@ Current state of the reference bench. Each entry holds the latest result of its 
 
 | Item | State |
 |---|---|
-| `python -m pytest -q tests` | 15 passed, 3 skipped (the target tests in `tests/test_hw_target.py`, Section 4.2.3) |
-| `host/serialport.py` | Tested on a pseudo-terminal: output that arrives right after opening is discarded; NUL and CR dropped from lines; unfinished line returned with the timeout; line over 4096 bytes rejected; lines before the match returned; a reply that arrives after a timeout is drained, and the next request gets its own reply; a second open is refused |
+| `python -m pytest -q tests` | 17 passed, 5 skipped (the target tests in `tests/test_hw_target.py` and `tests/test_hw_shell.py`, Sections 4.2.3 and 4.4) |
+| `host/serialport.py` | Tested on a pseudo-terminal: output that arrives right after opening is discarded; NUL and CR dropped from lines; unfinished line returned with the timeout; line over 4096 bytes rejected; lines before the match returned; a reply that arrives after a timeout is drained, and the next request gets its own reply; `cancel_line` sends Ctrl+C twice and discards the reply; a second open is refused |
+| `env.sh` | `tests/test_env.py`: `obs_stm32flash` runs `stm32flash -b 57600 -i "$OBS_GPIO" <arguments> "$OBS"` |
 | `host/openocd.py` | Tested with a stand-in executable: argument lists equal the target reset and target flash commands and `tgt_ocd` of `env.sh`; a probe without NRST connects with `reset_config none`; OpenOCD runs in its own session; a timeout sends SIGTERM, then SIGKILL when SIGTERM is ignored |
 
 ### Section 4.1: target board identification
@@ -104,7 +107,7 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | `TGT_SN` | `0701061F3030161332303030`, equal to `iSerial` |
 | `TGT_CFG` | `target/stm32l4x.cfg` |
 | Access | `stty -F "$TGT" -a` works; `fuser` shows no user |
-| `configs/local.env` | Holds `TGT`, `TGT_SN`, `TGT_CFG` |
+| `configs/local.env` | Holds `TGT`, `TGT_SN`, `TGT_CFG`, and `OBS`, `OBS_GPIO` of Section 5.1 |
 
 ### Section 4.2: chip ID, backup and host reset
 
@@ -112,7 +115,7 @@ Current state of the reference bench. Each entry holds the latest result of its 
 |---|---|
 | OpenOCD connection | `STLINK V2J27M15 (API v2)`, target voltage 3.16 V, `Cortex-M4 r0p1 processor detected` |
 | Debug connection after power-on | `DBGMCU_CR` is 0 after power-on, and a firmware that idles in WFI (the Zephyr idle thread) blocks memory access: a connection without reset fails (`examination failed`, `** Unable to reset target **`). A connection under reset works; `stm32l4x.cfg` then sets `DBGMCU_CR` to `0x7` (debug in Sleep, Stop and Standby), and sets it again after every OpenOCD reset, until the next power-on |
-| Commands from the power-on state | With `DBGMCU_CR` cleared while Hello World idles, each target command succeeds: chip ID; backup (524288 bytes, the first 15136 equal `build/hello/zephyr/zephyr.bin`); restore of a `.bin` at `0x08000000` (`** Verified OK **`); target reset (one boot); target flash; GDB stop at `main`; Twister (Section 4.2.1) |
+| Commands from the power-on state | After a power cycle with the GPIO shell, the connection without reset fails (`examination failed`) and the chip ID command reads `0x20006461`. With `DBGMCU_CR` cleared while Hello World idles, each target command succeeds: chip ID; backup (524288 bytes, the first 15136 equal `build/hello/zephyr/zephyr.bin`); restore of a `.bin` at `0x08000000` (`** Verified OK **`); target reset (one boot); target flash; GDB stop at `main`; Twister (Section 4.2.1) |
 | `mdw 0xE0042000` | `0x20006461`: DEV_ID `0x461` (STM32L496), REV_ID `0x2000` (Rev B) |
 | `flash probe 0` | `STM32L49/L4Axx - Rev B`, `RDP level 0 (0xAA)`, `flash size = 512kbytes`, `flash mode : dual-bank` |
 | Flash size register `0x1FFF75E0` | `0x0200` (512 KB) |
@@ -144,7 +147,8 @@ Current state of the reference bench. Each entry holds the latest result of its 
 
 | Item | State |
 |---|---|
-| `BENCH_HW=1 python -m pytest -q tests/test_hw_target.py` | 3 passed in 9.4 s, in two runs |
+| `BENCH_HW=1 python -m pytest -q tests/test_hw_target.py` | 3 passed in 10.4 s, after flashing Hello World |
+| `BENCH_HW=1 python -m pytest -q tests` | 22 passed in 23.8 s, with the GPIO shell running at the start |
 | One boot per reset | Three rounds of: reset with the port closed, open the port (held output discarded), reset. Each round: one boot line, none in the next second |
 | OpenOCD server stop | `init` without `shutdown`, timeout 3 s: SIGTERM, `shutdown command invoked`, exit status -15 |
 | Power-on debug state | `DBGMCU_CR` cleared while Hello World idles: the connection without reset fails; the target flash command (connection under reset) gives `** Verified OK **` |
@@ -167,4 +171,26 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | Target flash command | `build/shell/zephyr/zephyr.elf` through `tgt_ocd`, from the power-on debug state: `** Verified OK **` |
 | Target reset command | Prompt `uart:~$` (the sample sets `CONFIG_BOOT_BANNER=n`) |
 | `gpio devices` | `gpio@48000000 gpioa`, `gpio@48000400 gpiob`, `gpio@48000800 gpioc`, `gpio@48000c00 gpiod`, `gpio@48001000 gpioe`, `gpio@48001400 gpiof`, `gpio@48001800 gpiog`, `gpio@48001c00 gpioh`, `gpio@48002000 gpioi` |
+| Partial input | After a power cycle the shell held `yy` with the cursor at the line start: its echo `y ESC[1D yy ESC[1D ESC[1D` arrived when the port was first opened, and the next `gpio devices` ran as `gpio devicesyy` and printed the `gpio` help. The writer of that input is not identified |
+| `BENCH_HW=1 python -m pytest -q tests/test_hw_shell.py` | 2 passed in 7.6 s: the input `y ESC[D y ESC[D` spoils `gpio devices`; after `cancel_line` (Ctrl+C twice) `gpio devices` lists `gpiob` |
 | Target state | Runs the GPIO shell; pins in their default state |
+
+### Section 5.1: observer board identification
+
+| Item | State |
+|---|---|
+| `lsusb` | `ID 1a86:7523 QinHeng Electronics CH340 serial converter` |
+| `OBS` | `/dev/serial/by-path/pci-0000:0a:00.0-usb-0:3.3:1.0-port0` → `/dev/ttyUSB0`. The `by-id` name `usb-1a86_USB_Serial-if00-port0` has no serial number |
+| Access | `stty -F "$OBS" -a` works; `fuser` shows no user |
+| Signal wires | Not connected yet |
+| DTR and RTS | DTR off with RTS on holds the MCU in reset with BOOT0 high. Releasing it to DTR on with RTS on starts the ROM bootloader; to DTR off with RTS off, or DTR on with RTS off, the application (10 of 10 each). DTR on with RTS on (an open port), both off (a closed port) and DTR on with RTS off keep the application running: no boot in 8 s each, the first starting at the port open |
+| `OBS_GPIO` | `-dtr&rts,dtr,:-dtr&rts,-rts`, saved in `configs/local.env` |
+| Factory application | At 115200 8N1 prints `LCD ID:ffff`, `g_tpad_default_val:262` and three NAND lines (`total block num: 4096`, `good block num: 4096`, `valid block num: 3809`), the last 2.22 s after reset, then `in:3.7,ex:1.2,ex:0.0` every second. Every boot with the port settings unchanged (30 of 30) printed the last NAND line at 2.22 s. Of 20 boots with a settings change right after the reset, 2 printed it at 1.2 s and 2 not within 5 s (one stopped after the touch-key line) |
+
+### Section 5.2: observer chip ID
+
+| Item | State |
+|---|---|
+| `obs_stm32flash` | `Interface serial_posix: 57600 8E1`, `Version : 0x31`, `Device ID : 0x0451 (STM32F76xxx/77xxx)`, exit status 0; the application restarts. The same `stm32flash` command identified the chip and restarted the application in 10 of 10 runs |
+| Bootloader baud rate | Clean sessions (sync, Get ID, Get) at 8E1: 115200, 12 of 20; 57600, 100 of 100; 38400, 100 of 100; 19200, 20 of 20. At 115200 the bootloader replies too fast: the high bits of its bytes are wrong |
+| Bootloader commands | Get: protocol version 3.1, commands `00 01 02 11 21 31 44 63 73 82 92` |

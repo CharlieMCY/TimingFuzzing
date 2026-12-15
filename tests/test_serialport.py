@@ -7,7 +7,7 @@ import tty
 import pytest
 import serial
 
-from host.serialport import MAX_LINE, LineTooLong, Port, PortTimeout
+from host.serialport import CANCEL, MAX_LINE, LineTooLong, Port, PortTimeout
 
 
 @pytest.fixture
@@ -87,6 +87,18 @@ def test_late_reply_is_drained_after_a_timeout(board):
         reply.join()
         assert skipped == []
         assert os.read(board_fd, 64) == b"MARK 1\n"
+
+
+def test_cancel_line_sends_ctrl_c_and_discards_the_reply(board):
+    board_fd, path = board
+    with Port(path, quiet=0.3) as port:
+        prompt = threading.Timer(0.1, os.write, (board_fd, b"\r\nuart:~$ "))
+        prompt.start()
+        assert port.cancel_line() == b"\r\nuart:~$ "
+        prompt.join()
+        assert os.read(board_fd, 64) == CANCEL == b"\x03\x03"
+        os.write(board_fd, b"T 1 fixed 80000000\n")
+        assert port.read_line(1.0) == "T 1 fixed 80000000"
 
 
 def test_second_open_is_refused(board):

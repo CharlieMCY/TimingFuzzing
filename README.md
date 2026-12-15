@@ -19,8 +19,7 @@ Open every terminal in the repository root. Measured results are in [docs/bench.
 | Part | Connects |
 |---|---|
 | USB data cable | Host to the target board's on-board debugger and serial port (Pandora: `ST_LINK` connector, next to the ON/OFF switch) |
-| USB data cable | Host to the observer board's USB-to-serial connector |
-| External ST-LINK with its USB cable | Host to the observer board's SWD header, only for flashing the observer |
+| USB data cable | Host to the observer board's USB-to-serial connector, also used to flash the observer |
 | Jumper wires, 10 to 15 cm | Target signals to observer inputs, and ground to ground |
 
 ### 1.2 Target board serial jumpers (Pandora)
@@ -56,6 +55,7 @@ Wiring for the [Zephyr STM32 UART driver](#example-zephyr-stm32-uart-driver) exa
 
 - **Pandora J3** runs along the top edge. In its inner row, pin 1 is the square pad at the right end. Counting to the left: PC4, PB10, PB12, PB14. Pin 10, at the left end, is GND. Leave pin 11 (3V3) unconnected.
 - **Apollo** pins are labelled PC6 and PC7. On older F767 base boards use connector P7: `DCMI_D0` is PC6 and `DCMI_D1` is PC7. On the H743, find PC6 and PC7 in the base-board schematic. Remove any expansion module that uses these pins.
+- **Apollo serial jumpers** connect the USB-to-serial bridge to USART1: RXD to PA9, TXD to PA10. Keep BOOT0 at the normal-boot position. The bridge's DTR and RTS lines drive reset and BOOT0, so the host resets and flashes the observer over this cable (Section 5).
 
 ### 1.4 Schematics
 
@@ -96,8 +96,9 @@ sudo apt update
 sudo apt install --yes git curl wget ca-certificates xz-utils file nano \
   build-essential cmake ninja-build gperf ccache device-tree-compiler \
   python3-dev python3-pip python3-venv python3-setuptools python3-wheel \
-  libmagic1 libusb-1.0-0 libtinfo6 libncursesw6 usbutils udev telnet unzip psmisc
+  libmagic1 libusb-1.0-0 libtinfo6 libncursesw6 usbutils udev telnet unzip psmisc stm32flash
 cmake --version                    # cmake version 3.22.1
+dpkg-query -W stm32flash           # stm32flash 0.5+git20200914+2b0f078-1
 ```
 
 4. Add your user to the serial-port and debug-probe groups:
@@ -106,7 +107,14 @@ cmake --version                    # cmake version 3.22.1
 sudo usermod -aG dialout,plugdev "$USER"
 ```
 
-5. Log out of the Ubuntu session, log back in, and check:
+5. Keep ModemManager off the bench serial ports:
+
+```bash
+sudo install -m 0644 configs/90-bench-serial.rules /etc/udev/rules.d/90-bench-serial.rules
+sudo udevadm control --reload-rules
+```
+
+6. Log out of the Ubuntu session, log back in, and check:
 
 ```bash
 id -nG                             # includes dialout and plugdev
@@ -129,7 +137,7 @@ west --version                     # West version: v1.5.0
 source ./env.sh
 ```
 
-`env.sh` activates `.venv`, puts the ARM toolchain on `PATH`, changes to the repository root, and sets the variables used below: `LAB` (repository root), `WS`, `OUT`, `BOARD_ROOT`, `ZEPHYR_SDK_INSTALL_DIR`, `SDKHOST`, `OCD`, `OPENOCD_SCRIPTS`, and the two Zephyr commits of the example, `FIX` and `OLD`. It also defines `tgt_ocd`, which runs OpenOCD on the target probe (`TGT_SN` and `TGT_CFG`, Section 4.1) and connects under reset.
+`env.sh` activates `.venv`, puts the ARM toolchain on `PATH`, changes to the repository root, and sets the variables used below: `LAB` (repository root), `WS`, `OUT`, `BOARD_ROOT`, `ZEPHYR_SDK_INSTALL_DIR`, `SDKHOST`, `OCD`, `OPENOCD_SCRIPTS`, and the two Zephyr commits of the example, `FIX` and `OLD`. It also defines `tgt_ocd`, which runs OpenOCD on the target probe (`TGT_SN` and `TGT_CFG`, Section 4.1) and connects under reset, and `obs_stm32flash`, which runs `stm32flash` on the observer's ROM bootloader (`OBS` and `OBS_GPIO`, Section 5.1).
 
 ## 3. Zephyr and toolchain (once)
 
@@ -237,10 +245,10 @@ Both ELF files must show a non-zero `text` size, both options must be `y`, and b
 ### 3.4 Host tests
 
 ```bash
-python -m pytest -q tests                  # 15 passed, 3 skipped
+python -m pytest -q tests                  # 17 passed, 5 skipped
 ```
 
-The three skipped tests use the target board (Section 4.2.3).
+The five skipped tests use the target board (Sections 4.2.3 and 4.4).
 
 ## 4. Target board
 
@@ -270,6 +278,7 @@ export TGT_CFG=target/stm32l4x.cfg
 lsusb -v -d 0483: 2>/dev/null | grep iSerial   # same value as $TGT_SN
 stty -F "$TGT" -a | head -n 1                  # no "Permission denied"
 fuser -v "$TGT"                                # no output: the port is free
+udevadm info --query=property --name="$TGT" | grep MM_DEVICE_IGNORE   # ID_MM_DEVICE_IGNORE=1
 ```
 
 5. Save the three values; `env.sh` loads them in every new terminal:
@@ -401,13 +410,13 @@ Hello World! pandora_stm32l496/stm32l496xx
 
 #### 4.2.3 Host checks on the target
 
-With Hello World on the target (Section 4.2.2), close the target serial terminal, then run:
+Close the target serial terminal, then run:
 
 ```bash
 BENCH_HW=1 python -m pytest -q tests/test_hw_target.py   # 3 passed
 ```
 
-The tests reset the target and flash Hello World again.
+The tests flash Hello World, reset the target, and leave Hello World running.
 
 ### 4.3 Stop at `main` with GDB
 
@@ -457,6 +466,61 @@ gpio devices
 ```
 
 The list includes `gpio@48000400    gpiob`. Leave the pins in their default state and exit with Ctrl+].
+
+3. Host checks on the shell:
+
+```bash
+BENCH_HW=1 python -m pytest -q tests/test_hw_shell.py    # 2 passed
+```
+
+The tests flash the GPIO shell again and leave it running.
+
+## 5. Observer board
+
+### 5.1 Connect and identify
+
+1. Power off both boards, make the signal connections (Section 1.3), connect the observer's USB-to-serial connector to the host, and power both boards on. If Ubuntu runs in a virtual machine, also attach the `USB Serial` device to it.
+
+2. Check that the serial port appears:
+
+```bash
+lsusb | grep -i 1a86               # 1a86:7523 QinHeng Electronics CH340 serial converter
+ls -l /dev/serial/by-path/         # pci-...-usb-...-port0 -> ../../ttyUSB0
+```
+
+3. Run this line on its own and paste the full `/dev/serial/by-path/...` path that points to `ttyUSB0`:
+
+```bash
+read -r -p 'Observer serial port > ' OBS
+```
+
+The bridge has no serial number, so the path names the USB socket: keep the observer on that socket.
+
+4. Set the bootloader sequences and check access:
+
+```bash
+export OBS OBS_GPIO='-dtr&rts,dtr,:-dtr&rts,-rts'
+stty -F "$OBS" -a | head -n 1                  # no "Permission denied"
+fuser -v "$OBS"                                # no output: the port is free
+udevadm info --query=property --name="$OBS" | grep MM_DEVICE_IGNORE   # ID_MM_DEVICE_IGNORE=1
+```
+
+`OBS_GPIO` holds the stm32flash `-i` sequences of the Apollo, entry then exit: DTR off with RTS on holds the MCU in reset with BOOT0 high; DTR on starts the ROM bootloader; RTS off starts the application.
+
+5. Save the target and observer values:
+
+```bash
+printf 'export TGT=%q\nexport TGT_SN=%q\nexport TGT_CFG=%q\nexport OBS=%q\nexport OBS_GPIO=%q\n' \
+  "$TGT" "$TGT_SN" "$TGT_CFG" "$OBS" "$OBS_GPIO" > configs/local.env
+```
+
+### 5.2 Chip ID through the ROM bootloader
+
+```bash
+obs_stm32flash
+```
+
+The output includes `Device ID    : 0x0451 (STM32F76xxx/77xxx)` (H743: `0x0450`). The observer then restarts its application.
 
 ## Example: Zephyr STM32 UART driver
 

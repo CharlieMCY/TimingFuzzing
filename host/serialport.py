@@ -5,6 +5,9 @@ closed and deliver it after the next open (seen with the ST-LINK virtual COM
 port), and NUL bytes can appear on the line around a target reset. Port
 therefore discards everything that arrives until the line is quiet, both when
 it opens and after a request fails, and builds lines without NUL and CR bytes.
+
+A board can also hold a partial input line from before the session, which
+would join the first request; `Port.cancel_line` makes the board drop it.
 """
 
 from __future__ import annotations
@@ -16,6 +19,10 @@ import serial
 
 MAX_LINE = 4096
 """Longest accepted line in bytes, without its LF."""
+
+CANCEL = b"\x03\x03"
+"""Ctrl+C twice. Ctrl+C makes the board drop its partial input line; the
+second one acts if the first only ends an unfinished escape sequence."""
 
 
 class PortError(Exception):
@@ -84,6 +91,16 @@ class Port:
                 last = now
             if now - last >= self.quiet or now - start >= self.limit:
                 return bytes(dropped)
+
+    def cancel_line(self, keys: bytes = CANCEL) -> bytes:
+        """Make the board drop a partial input line, then discard its reply.
+
+        Input that reached the board before this session stays in its line
+        buffer and would join the next request. Returns the discarded output.
+        """
+        self._ser.write(keys)
+        self._ser.flush()
+        return self.drain()
 
     def write_line(self, text: str, eol: bytes = b"\n") -> None:
         """Send `text` and `eol`. The bench protocol ends lines with LF."""

@@ -1,0 +1,8 @@
+# Keep ModemManager off the bench serial ports: when a device appears it opens
+# the port, toggles DTR and RTS, and writes modem probes to the board.
+# Install: README Section 2.1.
+
+# ST-LINK/V2-1 (target board debugger and serial port)
+SUBSYSTEMS=="usb", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="374b", ENV{ID_MM_DEVICE_IGNORE}="1"
+# CH340 USB-to-serial bridge (observer board)
+SUBSYSTEMS=="usb", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="7523", ENV{ID_MM_DEVICE_IGNORE}="1"
