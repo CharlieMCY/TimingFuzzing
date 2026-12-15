@@ -75,11 +75,11 @@ unsigned board_rx(uint8_t *byte)
 	if (isr & RX_ERRORS) {
 		/* Clear at once: an uncleared overrun would block the next byte. */
 		USART1->ICR = isr & RX_ERRORS;
-		result |= BOARD_RX_ERROR;
+		result |= PROTO_RX_ERROR;
 	}
 	if (isr & ISR_RXNE) {
 		*byte = (uint8_t)USART1->RDR;
-		result |= BOARD_RX_BYTE;
+		result |= PROTO_RX_BYTE;
 	}
 	return result;
 }

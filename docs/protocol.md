@@ -2,6 +2,8 @@
 
 Messages between the host and the two boards. The [example](../README.md#example-zephyr-stm32-uart-driver) defines the target's test calls and the fields of its result.
 
+Each target firmware build tests one driver. Its build name, `<framework>-<class>-<version>`, is the second field of the target's `PING` reply: for example `zephyr-uart-fixed`. The driver class decides the parameters of `RUN` and the fields of the `R` line; this document gives them for class `uart`.
+
 ## Ports and signals
 
 Each board has one control serial port: 115200 baud, 8N1, no flow control. The target's test port (example: USART3 TX on PB10) runs at the baud rate of the round, 57600 or 115200.
@@ -29,7 +31,7 @@ Target times are CPU cycles of the DWT cycle counter. Observer times are counts 
 - A request has at most 96 bytes before its LF. A reply has at most 4096 bytes.
 - A board sends nothing but replies: one line for each request.
 - Every reply ends with a space, `*` and the CRC-16 of the text before the space, as four uppercase hexadecimal digits. The CRC is CRC-16/CCITT-FALSE: polynomial 0x1021, initial value 0xFFFF, check value 0x29B1. Example: `O 1 f767 4000000 *E07F`. The rest of this document leaves the checksum out.
-- The host treats a reply without a valid checksum as lost. Requests that change nothing (`PING`, `PINS`, `GET`) can be sent again; other requests fail. Requests carry no checksum: replies echo their round ID and parameters.
+- The host treats a reply without a valid checksum as lost. Requests that give the same result when repeated (`PING`, `PINS`, `MARK`, `GET`) can be sent again; other requests fail. Requests carry no checksum: replies echo their round ID and parameters.
 - One round runs at a time. Round IDs run from 1 to 2147483647 and increase with each round.
 
 | Input on a board | Action | Reply |
@@ -48,16 +50,16 @@ Values are examples.
 
 | Board | Request | Reply | Meaning |
 |---|---|---|---|
-| Target | `PING` | `T 1 fixed 80000000` | Protocol version, firmware version, CPU frequency in Hz |
+| Target | `PING` | `T 1 zephyr-uart-fixed 80000000` | Protocol version, build name, CPU frequency in Hz |
 | Observer | `PING` | `O 1 f767 4000000` | Protocol version, chip, timer frequency in Hz |
-| Target | `MARK 1` or `MARK 0` | `OK` | Sets the marker level |
+| Target | `MARK 1` or `MARK 0` | `OK` | Sets the marker level. Any other value: `ERR 0 RANGE` |
 | Observer | `PINS` | `P 1 0` | Levels of channel 1 and channel 2 |
 | Observer | `ARM 11` | `A 11` | Clears the buffers and starts both capture channels. Automatic runs send `ARM 11 AUTO` |
 | Target | `CAL 11` | `C 11 100003` | Marker pulse of about 100000 CPU cycles; replies with its measured length in cycles |
 | Target | `SKEW 12` | `C 12 100003` | Both signals change at once in opposite directions, to measure the timing difference between the two channels |
 | Target | `RUN 13 8 115200 0` | `R 13 …` | Round ID, length of A in bytes, test baud rate, B delay in CPU cycles. Delay 0 makes call A only |
 | Observer | `GET 13` | `D 13 …` | Edge times of the round. Readable again until the next successful `ARM` |
-| Target | `BOOT` | `BOOT_OK fixed 17 67108864` | Running firmware version, boot count, raw reset cause saved at boot |
+| Target | `BOOT` | `BOOT_OK zephyr-uart-fixed 17 67108864` | Build name, boot count, raw reset cause saved at boot |
 | Either | Bad request | `ERR 13 RANGE` | Round ID and reason. The ID is 0 when the request has none or it is malformed |
 
 | Error reason | Meaning |
@@ -65,14 +67,14 @@ Values are examples.
 | `RANGE` | A number is outside its range |
 | `STATE` | The request does not fit the board's state, for example `GET` for a round that was not recorded |
 | `TOO_LONG` | The request is longer than 96 bytes |
-| `UNKNOWN` | Unknown command, or wrong number or form of fields |
+| `UNKNOWN` | Unknown command, or wrong number or form of fields: an empty field, a byte that is not printable ASCII, more than 8 fields, or a non-digit in a number |
 | `RX_ERROR` | The request contained a serial receive error |
 
 ## Timeouts
 
 The host waits 2 s for a complete reply. The observer may print the numbers of a `D` line one by one: 3200 characters take about 278 ms. After `ARM id` the observer waits 30 s for the first marker edge, for tests by hand. After `ARM id AUTO` it waits 1 s. The reply format is the same.
 
-## Target result: R line
+## Target result: R line, class `uart`
 
 `R id n baud delay rcA rcB actualB left dmat tc flags k`, followed by k events of three fields each: `kind len cycle`. Cycle values count from the DWT value just before call A.
 

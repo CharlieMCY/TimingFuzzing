@@ -7,8 +7,8 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | Stage | Sections | State |
 |---|---|---|
 | 1 Environment and wiring | 1 to 5 | Done |
-| 2 Two-board communication | 6, 7, first part of 8 | Section 6 (`docs/protocol.md`) and Section 7.1 (observer `PING` and `PINS`) done. Next: the target firmware's `PING` and `MARK` (Section 8) |
-| 3 Two-channel timing | 7.2, 8 (CAL and SKEW) | Not started |
+| 2 Two-board communication | 6, 7, first part of 8 | Done: `docs/protocol.md`, observer `PING` and `PINS` (README Section 5.3), target `PING` and `MARK` (README Section 6) |
+| 3 Two-channel timing | 7.2, 8 (CAL and SKEW) | Next: observer capture, target `CAL` and `SKEW` |
 | 4 Single transmit and decoding | 8, 10 | Not started |
 | 5 Double transmit and timing | 8.3, 10.3 | Not started |
 | 6 Automation | 10.5, 11, 12 | Not started |
@@ -92,7 +92,8 @@ Current state of the reference bench. Each entry holds the latest result of its 
 
 | Item | State |
 |---|---|
-| `python -m pytest -q tests` | 41 passed, 20 skipped (the board tests in `tests/test_hw_target.py`, `tests/test_hw_shell.py` and `tests/test_hw_observer.py`, Sections 4.2.3, 4.4 and 5.3) |
+| `python -m pytest -q tests` | 83 passed, 49 skipped (the board tests in `tests/test_hw_*.py`, Sections 4.2.3, 4.4, 5.3 and 6.2) |
+| `firmware/common/proto.c` | Built for the host with gcc (`-Werror`, UndefinedBehaviorSanitizer) and called through ctypes (`tests/test_firmware_proto.py`, 42 tests): CRC check value `0x29B1` and the host CRC on 768 bytes; replies equal the host's `seal()`; unsigned and signed numbers in replies, including -2147483648; request fields; CR ignored; Ctrl+C drops a partial request and a receive error; empty lines get no reply; 96-byte limit; at most 8 fields; nine malformed requests (empty field, NUL, tab, DEL, byte 0xFF) give `UNKNOWN`; a byte with a receive error counts as data, and the request gives `RX_ERROR`, also when it is too long; numbers: range, leading zeros, overflow, sign and other characters |
 | `host/serialport.py` | Tested on a pseudo-terminal: output that arrives right after opening is discarded; NUL and CR dropped from lines; unfinished line returned with the timeout; line over 4096 bytes rejected; lines before the match returned; a reply that arrives after a timeout is drained, and the next request gets its own reply; `cancel_line` sends Ctrl+C twice and discards the reply; a second open is refused |
 | `env.sh` | `tests/test_env.py`: `obs_stm32flash` runs `stm32flash -b 57600 -i "$OBS_GPIO" <arguments> "$OBS"` |
 | `host/protocol.py` | Tested on a pseudo-terminal: CRC-16 check value `0x29B1`; `O 1 f767 4000000` seals to `*E07F`; replies without a checksum, with lower-case digits, with a cut checksum, or with a lost byte or digit are rejected; `ERR` gives the round ID and reason; an unexpected reply is reported; a damaged reply raises, or with retries is sent again after Ctrl+C; `ERR 0 RX_ERROR` is sent again; a request that lost its LF is dropped with Ctrl+C and sent again; a reply without LF is drained |
@@ -150,7 +151,7 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | Item | State |
 |---|---|
 | `BENCH_HW=1 python -m pytest -q tests/test_hw_target.py` | 3 passed in 10.4 s, after flashing Hello World |
-| `BENCH_HW=1 python -m pytest -q tests` | 61 passed in 58.8 s. Afterwards the target runs Hello World; `tests/test_hw_shell.py` flashes the GPIO shell again |
+| `BENCH_HW=1 python -m pytest -q tests` | 132 passed in each of 8 consecutive runs, in 119 to 161 s. Each test module flashes the firmware it tests; afterwards the target runs `zephyr-uart-fixed` and the observer its firmware |
 | One boot per reset | Three rounds of: reset with the port closed, open the port (held output discarded), reset. Each round: one boot line, none in the next second |
 | OpenOCD server stop | `init` without `shutdown`, timeout 3 s: SIGTERM, `shutdown command invoked`, exit status -15 |
 | Power-on debug state | `DBGMCU_CR` cleared while Hello World idles: the connection without reset fails; the target flash command (connection under reset) gives `** Verified OK **` |
@@ -175,7 +176,6 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | `gpio devices` | `gpio@48000000 gpioa`, `gpio@48000400 gpiob`, `gpio@48000800 gpioc`, `gpio@48000c00 gpiod`, `gpio@48001000 gpioe`, `gpio@48001400 gpiof`, `gpio@48001800 gpiog`, `gpio@48001c00 gpioh`, `gpio@48002000 gpioi` |
 | Partial input | After a power cycle before the ModemManager rule was installed (Section 2.1), the shell held `yy` with the cursor at the line start: its echo `y ESC[1D yy ESC[1D ESC[1D` arrived when the port was first opened, and the next `gpio devices` ran as `gpio devicesyy` and printed the `gpio` help. After a power cycle with the rule, nothing arrived at the first open and the first command, sent without Ctrl+C, ran unchanged. The writer of `yy` is not identified; the host sends Ctrl+C at every session start |
 | `BENCH_HW=1 python -m pytest -q tests/test_hw_shell.py` | 2 passed in 7.6 s: the input `y ESC[D y ESC[D` spoils `gpio devices`; after `cancel_line` (Ctrl+C twice) `gpio devices` lists `gpiob` |
-| Target state | Runs the GPIO shell; PB10 and PB12 are inputs without pull (Section 5.4) |
 
 ### Section 5.1: observer board identification
 
@@ -206,12 +206,12 @@ Current state of the reference bench. Each entry holds the latest result of its 
 
 | Item | State |
 |---|---|
-| Source | `firmware/observer`: `link.ld`, `startup.S`, `board.c`, `board.h`, `main.c`, `build.sh`. Requests `PING` and `PINS`; line handling and reply checksums as in `docs/protocol.md`. HSI 16 MHz, USART1 `BRR` 139 (115108 baud), polling, data cache off |
-| Build | `firmware/observer/build.sh` (GCC 12.2.0, `-O2 -Werror`): text 1572, data 0, bss 116. `.isr_vector` at `0x08000000` (504 bytes: 16 core and 110 device vectors), `.dma` at `0x20020000` (empty), stack top `0x20010000`. No calls to `memcpy` or `memset` |
-| SHA-256 `build/f767/observer.bin` | `40fd1c46493ef4e61d2f0b68ef15e9d85f478ffa7e959e326fa3ae5f5ff6801b`, in `configs/observer.sha256`. A build from a copy at another path gives the same image |
+| Source | `firmware/observer`: `link.ld`, `startup.S`, `board.c`, `board.h`, `main.c`, `build.sh`; line handling and reply checksums from `firmware/common/proto.c`. Requests `PING` and `PINS`. HSI 16 MHz, USART1 `BRR` 139 (115108 baud), polling, data cache off |
+| Build | `firmware/observer/build.sh` (GCC 12.2.0, `-O2 -Werror`): text 2064, data 0, bss 148. `.isr_vector` at `0x08000000` (504 bytes: 16 core and 110 device vectors), `.dma` at `0x20020000` (empty), stack top `0x20010000`. No calls to `memcpy` or `memset` |
+| SHA-256 `build/f767/observer.bin` | `d320ba09ae6f619534ce116cd37fe83999d03f582e060766db3e05544ed4dd96`, in `configs/observer.sha256`. A build from a copy at another path gives the same image |
 | H743 build | Compiles with `CHIP=h743 FAMILY=stm32h7xx PART=STM32H743xx DMA_RAM=0x30000000`: 664-byte vector table (150 device vectors), `.dma` at `0x30000000`. Not run on hardware |
-| Flash | `obs_stm32flash -w build/f767/observer.bin -v`: `Wrote and verified address 0x08000624 (100.00%) Done.`, 16.6 s |
-| `BENCH_HW=1 python -m pytest -q tests/test_hw_observer.py` | 15 passed in 33.5 s: `PING` gives `O 1 f767 4000000 *E07F` and `PINS` gives `P 1 0 *F150`, one line each; CR is ignored; a partial request spoils the next one, and Ctrl+C drops it without a reply; empty lines get no reply; a 96-byte request is read, 97 and 500 bytes give `TOO_LONG`; six malformed requests give `UNKNOWN`; framing errors (bytes sent at 9600 baud) give `RX_ERROR` at the next LF, then normal replies; 50 requests sent at once cause overruns, answered only with `PING` replies and `RX_ERROR`, and replies are normal after Ctrl+C |
+| Flash | `obs_stm32flash -w build/f767/observer.bin -v`: `Wrote and verified address 0x08000810 (100.00%) Done.`, 16.5 s. A write that stops with an error is visible; the tests write again, up to three times (`tests/hwboards.py`) |
+| `BENCH_HW=1 python -m pytest -q tests/test_hw_observer.py tests/test_hw_lines.py -k observer` | 18 passed in 52.8 s, two writes included: `PING` gives `O 1 f767 4000000 *E07F` and `PINS` gives `P 1 0 *F150`, one line each; CR is ignored; a partial request spoils the next one, and Ctrl+C drops it without a reply; empty lines get no reply; a 96-byte request is read, 97 and 500 bytes give `TOO_LONG`; nine malformed or unknown requests give `UNKNOWN`; framing errors (bytes sent at 9600 baud) give `RX_ERROR` at the next LF, then normal replies; 50 requests sent at once cause overruns, answered only with `PING` replies and `RX_ERROR`, and replies are normal after Ctrl+C. The line handling tests are the same on the target (Section 6.2) |
 | USB transfer loss | Lines of 3200 characters from a test build at 115200 8N1: 11 of 300 arrived with bytes missing, each gap starting at a multiple of 32 bytes (the CH340's USB packet size); twice exactly one byte was missing; two lost their LF. With reply checksums: of 500 lines, 489 intact, 9 rejected by the checksum, 2 without LF, none damaged and accepted. The ST-LINK serial port lost nothing in 200 outputs of 1930 bytes. Both devices sit on a 12 Mbit/s hub of the virtual machine's xHCI controller |
 
 ### Section 5.4: wiring check
@@ -220,3 +220,26 @@ Current state of the reference bench. Each entry holds the latest result of its 
 |---|---|
 | `python -m host.wirecheck` | `wiring OK` in 1.4 s, with the GPIO shell on the target and the bench firmware on the observer: 5 of 5 runs, and again after a power cycle of both boards |
 | Readings | Target read back and observer `PINS` equal in every step: `0 0`, `1 0`, `1 1`, `0 1`, `0 0` with PB10 and PB12 driven; `1 0` with both as inputs, where the target pins read the observer's pull-up on PC6 and pull-down on PC7 through the wires |
+
+### Section 6.1: target firmware build
+
+| Item | State |
+|---|---|
+| Source | `firmware/target/core`: `bench.c` (requests `PING` and `MARK`), `control.c` (USART1 by registers: PCLK2 80 MHz, `BRR` 694, 115274 baud, polling), `probe.h` (PB12 push-pull output, low at start, one `BSRR` write per edge); `firmware/common/proto.c`. `firmware/target/zephyr`: `CMakeLists.txt`, `prj.conf`, `app.overlay`, `src/main.c` |
+| Devicetree | `usart1` disabled, `zephyr,console` and `zephyr,shell-uart` removed; `dma1` okay; `usart3` (label `dut`) okay: `pinctrl-0 = < &usart3_tx_pb10 >`, `current-speed = < 0x1c200 >`, `dmas = < &dma1 0x2 0x2 0x20440 >`, `dma-names = "tx"` |
+| Configuration | `CONFIG_DMA_STM32_V2=y`, `CONFIG_UART_ASYNC_API=y`, `CONFIG_UART_USE_RUNTIME_CONFIGURE=y`, `CONFIG_DEBUG_INFO=y`; console, shell, log, printk, boot banner and PM off. No warnings |
+| `zephyr-uart-fixed` | `$WS/zephyr` at `ccf07d45b531ec54cd2fb1eead901c480eecf062`, clean; driver `$WS/zephyr/drivers/serial/uart_stm32.c`. FLASH 21904 B (4.18 %), RAM 7488 B (2.86 %); text 20772, data 1132, bss 7053 |
+| `zephyr-uart-before` | `$WS/zephyr-before` at `56446ffbe80d449628219d3ebe1b4f213ab100f4`, clean; driver `$WS/zephyr-before/drivers/serial/uart_stm32.c`, no path of `$WS/zephyr` in its compile commands. FLASH 21908 B (4.18 %); text 20776, data 1132, bss 7053 |
+| SHA-256 `zephyr.bin` | fixed `4f5765016c83865727719d75ec8c9f0f3f4f285fe26310298f4c1d0b1f340389`, before `26daa1197e379ffba325da0eb29bb57e23705f3a109b88a10dd58a4fd843ed2a`, in `configs/target.sha256`. A build in another directory gives the same image |
+| Difference | Of all symbols, only `uart_stm32_dma_tx_cb` differs in size: 0x5c bytes in fixed, 0x62 in before |
+
+### Section 6.2: target firmware checks
+
+| Item | State |
+|---|---|
+| Target flash command | `build/zephyr-uart-fixed/zephyr/zephyr.elf` through `tgt_ocd`: `** Verified OK **` |
+| `PING` | `T 1 zephyr-uart-fixed 80000000 *13E8` with fixed, `T 1 zephyr-uart-before 80000000 *8EC2` with before |
+| `MARK` | `MARK 1` and `MARK 0` give `OK *F952`; the observer's `PINS` then gives `P 1 1 *E171` and `P 1 0 *F150` |
+| `BENCH_HW=1 python -m pytest -q tests/test_hw_target_firmware.py tests/test_hw_lines.py -k target` | 26 passed in 38.8 s with `zephyr-uart-fixed`, 26 passed in 38.9 s with `TGT_BUILD=zephyr-uart-before`: the line handling tests of Section 5.3; the marker follows `MARK 1` and `MARK 0` (three times) and keeps its level when the same `MARK` repeats; `MARK 2` and `MARK 4294967296` give `RANGE`, `MARK x`, `MARK -1`, `MARK 1 1` and `mark 1` give `UNKNOWN`, and none changes the marker; after the target reset command the marker is low and `PING` answers |
+| Reset | The target port, opened right after a flash and reset, discarded `F 0x80 0x80 0x00`: bytes on the line before the firmware drives PA9. `host.serialport.Port` discards input at open; after a reset during a session the tests drain the port and send Ctrl+C before the next request |
+| Target state | Runs `zephyr-uart-fixed`: PB10 is USART3 TX (idle high), PB12 a low output |

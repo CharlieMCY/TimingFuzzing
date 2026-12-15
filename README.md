@@ -245,10 +245,10 @@ Both ELF files must show a non-zero `text` size, both options must be `y`, and b
 ### 3.4 Host tests
 
 ```bash
-python -m pytest -q tests                  # 41 passed, 20 skipped
+python -m pytest -q tests                  # 83 passed, 49 skipped
 ```
 
-The skipped tests use the boards (Sections 4.2.3, 4.4 and 5.3).
+The skipped tests use the boards (Sections 4.2.3, 4.4, 5.3 and 6.2).
 
 ## 4. Target board
 
@@ -585,7 +585,7 @@ If flashing stops with an error, run it again. The ROM bootloader cannot be over
 3. Host checks on the observer:
 
 ```bash
-BENCH_HW=1 python -m pytest -q tests/test_hw_observer.py    # 15 passed
+BENCH_HW=1 python -m pytest -q tests/test_hw_observer.py tests/test_hw_lines.py -k observer   # 18 passed
 ```
 
 The tests flash the observer again and leave it running.
@@ -620,12 +620,88 @@ wiring OK
 
 The check sets target pins PB10 and PB12 through the shell, reads them back on the target and with the observer's `PINS`, and leaves them as inputs. A failed check prints a hint: swapped wires, touching wires, or a channel that never changes. For other pins, see `python -m host.wirecheck --help`.
 
+## 6. Target firmware
+
+The firmware is in `firmware/target`. `core` holds the bench protocol on the control port (USART1 by registers) and the marker (PB12); it does not depend on the driver framework. `zephyr` builds it with Zephyr and enables the example's test port. `firmware/common` holds the protocol code shared with the observer. The build name, `<framework>-<class>-<version>`, is the second field of the `PING` reply ([docs/protocol.md](docs/protocol.md)).
+
+### 6.1 Build
+
+1. Choose the version:
+
+```bash
+export VARIANT=fixed ZEPHYR_BASE="$WS/zephyr"
+```
+
+or:
+
+```bash
+export VARIANT=before ZEPHYR_BASE="$WS/zephyr-before"
+```
+
+2. Build it:
+
+```bash
+export BLD="$OUT/zephyr-uart-$VARIANT"
+git -C "$ZEPHYR_BASE" rev-parse HEAD        # $FIX or $OLD
+git -C "$ZEPHYR_BASE" status --short        # no output
+cmake -G Ninja -S firmware/target/zephyr -B "$BLD" \
+  -DBOARD=pandora_stm32l496 -DLAB_VARIANT="$VARIANT" \
+  -DZEPHYR_BASE="$ZEPHYR_BASE" \
+  -DZephyr_DIR="$ZEPHYR_BASE/share/zephyr-package/cmake" \
+  -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+cmake --build "$BLD" -j 4
+```
+
+If the build runs out of memory, use `-j 1`.
+
+3. Check it:
+
+```bash
+grep -Fo "$ZEPHYR_BASE/drivers/serial/uart_stm32.c" "$BLD/compile_commands.json" | head -n 1
+grep -A 14 'serial@40004800 {' "$BLD/zephyr/zephyr.dts" | grep -E 'pinctrl-0|dmas|dma-names'
+grep -E '^CONFIG_(DMA_STM32_V2|UART_ASYNC_API|UART_USE_RUNTIME_CONFIGURE|DEBUG_INFO)=y' "$BLD/zephyr/.config"
+unset ZEPHYR_BASE
+```
+
+The driver path lies in the chosen tree. The devicetree shows `usart3_tx_pb10`, `&dma1 0x2 0x2 0x20440` and `"tx"`, and all four options are `y`.
+
+4. Repeat steps 1 to 3 for the other version, then check both images:
+
+```bash
+sha256sum -c configs/target.sha256         # both OK
+```
+
+### 6.2 Flash and check
+
+1. Run the target flash command (Section 4.2.2) with:
+
+```bash
+export TGT_ELF="$OUT/zephyr-uart-fixed/zephyr/zephyr.elf"
+```
+
+2. Host checks on both boards:
+
+```bash
+BENCH_HW=1 python -m pytest -q tests/test_hw_target_firmware.py tests/test_hw_lines.py -k target   # 26 passed
+```
+
+The tests flash the observer and `zephyr-uart-fixed` and leave them running. For the other version, add `TGT_BUILD=zephyr-uart-before` before `BENCH_HW=1`.
+
+3. Optional check by hand. Exit with Ctrl+]:
+
+```bash
+python -m serial.tools.miniterm "$TGT" 115200 --eol LF
+```
+
+`PING` returns `T 1 zephyr-uart-fixed 80000000 *13E8`, and `MARK 1` and `MARK 0` return `OK *F952`. In the observer terminal (Section 5.3, step 4), `PINS` then gives `P 1 1` and `P 1 0`.
+
 ## Example: Zephyr STM32 UART driver
 
 | Item | Value |
 |---|---|
 | Software under test | `drivers/serial/uart_stm32.c`, asynchronous transmit with DMA |
 | Versions | `fixed`: `ccf07d45`, "driver: uart: stm32: Clear buffer length only in UART TC event". `before`: `56446ffb`, its parent |
+| Builds | `zephyr-uart-fixed` and `zephyr-uart-before` (Section 6) |
 | Test case | Two `uart_tx()` calls on USART3; the second call starts at a chosen delay after the first |
 | Observed signals | USART3 TX (PB10), and a marker GPIO (PB12) that is high during each call |
 | Wiring | Section 1.3 |
