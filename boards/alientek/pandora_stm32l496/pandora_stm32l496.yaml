@@ -1,0 +1,12 @@
+identifier: pandora_stm32l496
+name: STM32L496 Pandora
+type: mcu
+arch: arm
+toolchain:
+  - zephyr
+  - gnuarmemb
+ram: 256
+flash: 512
+supported:
+  - gpio
+  - counter

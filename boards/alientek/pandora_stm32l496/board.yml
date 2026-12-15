@@ -1,0 +1,6 @@
+board:
+  name: pandora_stm32l496
+  full_name: STM32L496 Pandora
+  vendor: alientek
+  socs:
+    - name: stm32l496xx

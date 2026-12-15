@@ -7,6 +7,7 @@ export WS="$LAB/.work/z1"
 export OUT="$LAB/build"
 export FIX=ccf07d45b531ec54cd2fb1eead901c480eecf062
 export OLD=56446ffbe80d449628219d3ebe1b4f213ab100f4
+export BOARD_ROOT="$LAB"
 export ZEPHYR_SDK_INSTALL_DIR="$LAB/.work/zephyr-sdk-0.17.0"
 export ZEPHYR_TOOLCHAIN_VARIANT=zephyr
 export SDKHOST="$ZEPHYR_SDK_INSTALL_DIR/sysroots/$(uname -m)-pokysdk-linux/usr"

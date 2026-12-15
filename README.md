@@ -5,7 +5,7 @@ A two-board bench for timing fuzzing of STM32 firmware. The target board runs th
 | Part | Role | Hardware used here |
 |---|---|---|
 | Host | Plans test cases, flashes firmware, collects results | Ubuntu 22.04.5 LTS, ARM64 |
-| Target board | Runs the firmware under test | Alientek Pandora STM32L475 |
+| Target board | Runs the firmware under test | Alientek Pandora STM32L496VET6 |
 | Observer board | Timestamps target signals | Alientek Apollo STM32F767 or STM32H743 |
 
 The repository includes one example: [Zephyr STM32 UART driver](#example-zephyr-stm32-uart-driver).
@@ -26,7 +26,7 @@ Open every terminal in the repository root. Measured results are in [docs/bench.
 ### 1.2 Target board serial jumpers (Pandora)
 
 1. Power off Pandora and turn it with the two USB connectors pointing right.
-2. Find the 2×2 header labelled TXD and RXD. On V2.4, pin 1 is the square pad at the bottom right.
+2. Find the 2×2 header labelled TXD and RXD. Pin 1 is the square pad at the bottom right.
 3. Fit the two jumpers horizontally:
 
 | Jumper | Connects |
@@ -48,7 +48,7 @@ Power off both boards. Connect each target signal to an observer capture input, 
 
 Wiring for the [Zephyr STM32 UART driver](#example-zephyr-stm32-uart-driver) example:
 
-| Observer input | Pandora V2.4 | Target signal |
+| Observer input | Pandora | Target signal |
 |---|---|---|
 | Capture channel 1 | J3-2, PB10 | USART3 TX |
 | Capture channel 2 | J3-3, PB12 | Marker GPIO |
@@ -59,7 +59,7 @@ Wiring for the [Zephyr STM32 UART driver](#example-zephyr-stm32-uart-driver) exa
 
 ### 1.4 Schematics
 
-- Pandora: [documentation](https://www.openedv.com/docs/boards/iot/zdyz_panduola.html), [V2.4 schematic](https://github.com/TrekMax/Pandora_STM32L475_Zephyr/blob/3404772e3bc02a18effaacdf12ba2e064950a598/docs/Hardware/ALIENTEK%E6%BD%98%E5%A4%9A%E6%8B%89STM32L475%E5%BC%80%E5%8F%91%E6%9D%BF%E5%8E%9F%E7%90%86%E5%9B%BE/Pandora_STM32L4_Board_V2.4_SCH.pdf)
+- Pandora: [documentation](https://www.openedv.com/docs/boards/iot/zdyz_panduola.html)
 - Apollo F767: [documentation](https://www.openedv.com/docs/boards/stm32/zdyz_stm32f767_apollo.html)
 - Apollo H743: [documentation](https://www.openedv.com/docs/boards/stm32/zdyz_stm32h743_apollo.html), [V2 documentation](https://www.openedv.com/docs/boards/stm32/zdyz_stm32h743_apolloV2.html)
 
@@ -129,7 +129,7 @@ west --version                     # West version: v1.5.0
 source ./env.sh
 ```
 
-`env.sh` activates `.venv`, puts the ARM toolchain on `PATH`, changes to the repository root, and sets the variables used below: `LAB` (repository root), `WS`, `OUT`, `ZEPHYR_SDK_INSTALL_DIR`, `SDKHOST`, `OCD`, `OPENOCD_SCRIPTS`, and the two Zephyr commits of the example, `FIX` and `OLD`.
+`env.sh` activates `.venv`, puts the ARM toolchain on `PATH`, changes to the repository root, and sets the variables used below: `LAB` (repository root), `WS`, `OUT`, `BOARD_ROOT`, `ZEPHYR_SDK_INSTALL_DIR`, `SDKHOST`, `OCD`, `OPENOCD_SCRIPTS`, and the two Zephyr commits of the example, `FIX` and `OLD`.
 
 ## 3. Zephyr and toolchain (once)
 
@@ -158,7 +158,7 @@ python -m pip install -r zephyr/scripts/requirements-base.txt
 python -m pip install tomli tomli-w natsort tabulate ply junitparser pytest
 python -m pip check                            # No broken requirements found.
 west list -f '{name} {revision}' cmsis cmsis_6 hal_stm32
-west boards | grep pandora                     # pandora_stm32l475
+west boards --board-root "$LAB" | grep pandora_stm32l496   # pandora_stm32l496
 ```
 
 The revisions must start with `cmsis d1b8b20b`, `cmsis_6 783317a3` and `hal_stm32 6e4716f8`.
@@ -207,14 +207,16 @@ sudo udevadm control --reload-rules
 
 ### 3.3 Build two upstream samples
 
+The target board definition is `boards/alientek/pandora_stm32l496`. West finds it through `BOARD_ROOT`, which `env.sh` sets.
+
 1. Build Hello World and the GPIO shell:
 
 ```bash
 cd "$WS"
-west build --build-opt=-j4 -b pandora_stm32l475 -d "$OUT/hello" \
+west build --build-opt=-j4 -b pandora_stm32l496 -d "$OUT/hello" \
   zephyr/samples/hello_world -- \
   -DCONFIG_DEBUG_INFO=y -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-west build --build-opt=-j4 -b pandora_stm32l475 -d "$OUT/shell" \
+west build --build-opt=-j4 -b pandora_stm32l496 -d "$OUT/shell" \
   zephyr/samples/subsys/shell/shell_module -- \
   -DCONFIG_GPIO_SHELL=y -DCONFIG_DEBUG_INFO=y -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 cd "$LAB"
@@ -279,7 +281,7 @@ printf 'export TGT=%q\nexport TGT_SN=%q\nexport TGT_CFG=%q\n' "$TGT" "$TGT_SN" "
   -c init -c 'mdw 0xE0042000' -c 'flash probe 0' -c shutdown
 ```
 
-The value at `0xe0042000` ends in `415` for STM32L475/L476/L486 and in `461` for STM32L496/L4A6. `flash probe` prints the device name and Flash size. Compare the result with the marking on the chip.
+The value at `0xe0042000` ends in `461` (STM32L496). `flash probe` reports `STM32L49/L4Axx` with 512 KB of Flash.
 
 2. Back up the factory firmware:
 
