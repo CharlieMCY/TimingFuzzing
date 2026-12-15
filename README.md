@@ -10,7 +10,7 @@ A two-board bench for timing fuzzing of STM32 firmware. The target board runs th
 
 The repository includes one example: [Zephyr STM32 UART driver](#example-zephyr-stm32-uart-driver).
 
-Open every terminal in the repository root. Measured results are in [docs/bench.md](docs/bench.md).
+Open every terminal in the repository root. The serial protocol of the boards is in [docs/protocol.md](docs/protocol.md). Measured results are in [docs/bench.md](docs/bench.md).
 
 ## 1. Hardware
 
@@ -245,7 +245,7 @@ Both ELF files must show a non-zero `text` size, both options must be `y`, and b
 ### 3.4 Host tests
 
 ```bash
-python -m pytest -q tests                  # 17 passed, 5 skipped
+python -m pytest -q tests                  # 33 passed, 5 skipped
 ```
 
 The five skipped tests use the target board (Sections 4.2.3 and 4.4).

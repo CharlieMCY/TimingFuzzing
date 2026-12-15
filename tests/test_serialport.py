@@ -2,22 +2,11 @@
 
 import os
 import threading
-import tty
 
 import pytest
 import serial
 
 from host.serialport import CANCEL, MAX_LINE, LineTooLong, Port, PortTimeout
-
-
-@pytest.fixture
-def board():
-    """Yield (board_fd, port_path). Bytes written to board_fd arrive at the port."""
-    board_fd, port_fd = os.openpty()
-    tty.setraw(port_fd)
-    yield board_fd, os.ttyname(port_fd)
-    os.close(board_fd)
-    os.close(port_fd)
 
 
 def test_open_discards_output_that_arrives_right_after(board):

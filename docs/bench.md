@@ -6,8 +6,8 @@ Current state of the reference bench. Each entry holds the latest result of its 
 
 | Stage | Sections | State |
 |---|---|---|
-| 1 Environment and wiring | 1 to 5 | Sections 2 to 4.4, 5.1 and 5.2 done; signal wires connected. Next: the protocol (Section 6) and a minimal observer firmware (Section 7.1) for the wiring check (Section 5.3) |
-| 2 Two-board communication | 6, 7, first part of 8 | Not started |
+| 1 Environment and wiring | 1 to 5 | Sections 2 to 4.4, 5.1 and 5.2 done; signal wires connected. Next: a minimal observer firmware (Section 7.1) for the wiring check (Section 5.3) |
+| 2 Two-board communication | 6, 7, first part of 8 | Section 6 (`docs/protocol.md`) done |
 | 3 Two-channel timing | 7.2, 8 (CAL and SKEW) | Not started |
 | 4 Single transmit and decoding | 8, 10 | Not started |
 | 5 Double transmit and timing | 8.3, 10.3 | Not started |
@@ -92,9 +92,10 @@ Current state of the reference bench. Each entry holds the latest result of its 
 
 | Item | State |
 |---|---|
-| `python -m pytest -q tests` | 17 passed, 5 skipped (the target tests in `tests/test_hw_target.py` and `tests/test_hw_shell.py`, Sections 4.2.3 and 4.4) |
+| `python -m pytest -q tests` | 33 passed, 5 skipped (the target tests in `tests/test_hw_target.py` and `tests/test_hw_shell.py`, Sections 4.2.3 and 4.4) |
 | `host/serialport.py` | Tested on a pseudo-terminal: output that arrives right after opening is discarded; NUL and CR dropped from lines; unfinished line returned with the timeout; line over 4096 bytes rejected; lines before the match returned; a reply that arrives after a timeout is drained, and the next request gets its own reply; `cancel_line` sends Ctrl+C twice and discards the reply; a second open is refused |
 | `env.sh` | `tests/test_env.py`: `obs_stm32flash` runs `stm32flash -b 57600 -i "$OBS_GPIO" <arguments> "$OBS"` |
+| `host/protocol.py` | Tested on a pseudo-terminal: CRC-16 check value `0x29B1`; `O 1 f767 4000000` seals to `*E07F`; replies without a checksum, with lower-case digits, with a cut checksum, or with a lost byte or digit are rejected; `ERR` gives the round ID and reason; an unexpected reply is reported; a damaged reply raises, or with retries is sent again after Ctrl+C; `ERR 0 RX_ERROR` is sent again; a request that lost its LF is dropped with Ctrl+C and sent again; a reply without LF is drained |
 | `host/openocd.py` | Tested with a stand-in executable: argument lists equal the target reset and target flash commands and `tgt_ocd` of `env.sh`; a probe without NRST connects with `reset_config none`; OpenOCD runs in its own session; a timeout sends SIGTERM, then SIGKILL when SIGTERM is ignored |
 
 ### Section 4.1: target board identification
