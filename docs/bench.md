@@ -173,7 +173,7 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | Target flash command | `build/shell/zephyr/zephyr.elf` through `tgt_ocd`, from the power-on debug state: `** Verified OK **` |
 | Target reset command | Prompt `uart:~$` (the sample sets `CONFIG_BOOT_BANNER=n`) |
 | `gpio devices` | `gpio@48000000 gpioa`, `gpio@48000400 gpiob`, `gpio@48000800 gpioc`, `gpio@48000c00 gpiod`, `gpio@48001000 gpioe`, `gpio@48001400 gpiof`, `gpio@48001800 gpiog`, `gpio@48001c00 gpioh`, `gpio@48002000 gpioi` |
-| Partial input | After a power cycle the shell held `yy` with the cursor at the line start: its echo `y ESC[1D yy ESC[1D ESC[1D` arrived when the port was first opened, and the next `gpio devices` ran as `gpio devicesyy` and printed the `gpio` help. The writer of that input is not identified |
+| Partial input | After a power cycle before the ModemManager rule was installed (Section 2.1), the shell held `yy` with the cursor at the line start: its echo `y ESC[1D yy ESC[1D ESC[1D` arrived when the port was first opened, and the next `gpio devices` ran as `gpio devicesyy` and printed the `gpio` help. After a power cycle with the rule, nothing arrived at the first open and the first command, sent without Ctrl+C, ran unchanged. The writer of `yy` is not identified; the host sends Ctrl+C at every session start |
 | `BENCH_HW=1 python -m pytest -q tests/test_hw_shell.py` | 2 passed in 7.6 s: the input `y ESC[D y ESC[D` spoils `gpio devices`; after `cancel_line` (Ctrl+C twice) `gpio devices` lists `gpiob` |
 | Target state | Runs the GPIO shell; PB10 and PB12 are inputs without pull (Section 5.4) |
 
@@ -185,7 +185,7 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | `OBS` | `/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0` → `/dev/ttyUSB0`, the only CH340 on the host. The `by-path` names follow the order in which the virtual machine attaches the devices: the CH340 moved from hub port 3.3 to 3.1 when it was attached before the ST-LINK |
 | Access | `stty -F "$OBS" -a` works; `fuser` shows no user |
 | Signal wires | Connected as in Section 1.3 |
-| Power-on state | Not yet measured with the bench firmware. The factory application ran after one power-on and was silent 47 s after another |
+| Power-on state | After a power cycle of both boards the bench firmware runs: nothing arrived at the first open, the first `PING`, sent without Ctrl+C, got `O 1 f767 4000000 *E07F`, and `PINS` gave `P 1 0` |
 | DTR and RTS | DTR off with RTS on holds the MCU in reset with BOOT0 high. Releasing it to DTR on with RTS on starts the ROM bootloader; to DTR off with RTS off, or DTR on with RTS off, the application (10 of 10 each). DTR on with RTS on (an open port), both off (a closed port) and DTR on with RTS off keep the application running: no boot in 8 s each, the first starting at the port open |
 | `OBS_GPIO` | `-dtr&rts,dtr,:-dtr&rts,-rts`, saved in `configs/local.env` |
 | Factory application | Kept in the backup of Section 5.2. At 115200 8N1 prints `LCD ID:ffff`, `g_tpad_default_val:262` and three NAND lines (`total block num: 4096`, `good block num: 4096`, `valid block num: 3809`), the last 2.22 s after reset, then `in:3.7,ex:1.2,ex:0.0` every second. Every boot with the port settings unchanged (30 of 30) printed the last NAND line at 2.22 s. Of 20 boots with a settings change right after the reset, 2 printed it at 1.2 s and 2 not within 5 s (one stopped after the touch-key line) |
@@ -218,5 +218,5 @@ Current state of the reference bench. Each entry holds the latest result of its 
 
 | Item | State |
 |---|---|
-| `python -m host.wirecheck` | `wiring OK` in 1.4 s, 5 of 5 runs, with the GPIO shell on the target and the bench firmware on the observer |
+| `python -m host.wirecheck` | `wiring OK` in 1.4 s, with the GPIO shell on the target and the bench firmware on the observer: 5 of 5 runs, and again after a power cycle of both boards |
 | Readings | Target read back and observer `PINS` equal in every step: `0 0`, `1 0`, `1 1`, `0 1`, `0 0` with PB10 and PB12 driven; `1 0` with both as inputs, where the target pins read the observer's pull-up on PC6 and pull-down on PC7 through the wires |
