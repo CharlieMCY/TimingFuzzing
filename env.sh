@@ -20,6 +20,10 @@ else
   echo "env.sh: $LAB/.venv is missing; create it first (README Section 2.2)" >&2
 fi
 
+if [ -f "$LAB/configs/local.env" ]; then
+  source "$LAB/configs/local.env"
+fi
+
 case ":$PATH:" in
   *":$ZEPHYR_SDK_INSTALL_DIR/arm-zephyr-eabi/bin:"*) ;;
   *) export PATH="$ZEPHYR_SDK_INSTALL_DIR/arm-zephyr-eabi/bin:$PATH" ;;

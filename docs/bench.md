@@ -6,7 +6,7 @@ What was run on the reference bench and what it printed. Each stage appends its 
 
 | Stage | Sections | State |
 |---|---|---|
-| 1 Environment and wiring | 1 to 5 | Sections 2 and 3 done. Sections 4 and 5 need the boards |
+| 1 Environment and wiring | 1 to 5 | Sections 2, 3 and 4.1 done. Section 4.2: the chip reports DEV_ID `0x461` (STM32L49x/L4Ax) instead of `0x415` (STM32L475); flashing waits until the operator has checked the chip marking. Backup and host reset done |
 | 2 Two-board communication | 6, 7, first part of 8 | Not started |
 | 3 Two-channel timing | 7.2, 8 (CAL and SKEW) | Not started |
 | 4 Single transmit and decoding | 8, 10 | Not started |
@@ -17,11 +17,12 @@ What was run on the reference bench and what it printed. Each stage appends its 
 
 | Item | Value |
 |---|---|
-| Host OS | Ubuntu 22.04.5 LTS, kernel 5.15.0-125-generic |
+| Host OS | Ubuntu 22.04.5 LTS, kernel 5.15.0-125-generic, VMware virtual machine |
 | Architecture | aarch64 / arm64 |
 | CPU cores, RAM | 4, 3.8 GiB (plus 3.8 GiB swap) |
 | Python | 3.10.12 |
-| Target board | Alientek Pandora STM32L475, revision to be recorded in Section 5 |
+| Target board | Alientek Pandora, factory firmware RT-Thread IoT Board. Chip DEV_ID `0x461` (STM32L49x/L4Ax Rev B), LQFP100, 512 KB dual-bank Flash. Chip marking and board revision to be recorded |
+| Target probe | On-board ST-LINK/V2-1, firmware V2J27M15, serial `0701061F3030161332303030` |
 | Observer board | Alientek Apollo F767 or H743, to be recorded in Section 5 |
 
 ## Stage 1: Environment and wiring
@@ -135,3 +136,39 @@ sudo udevadm control --reload-rules
 | Devicetree | `zephyr,console` and `zephyr,shell-uart` = `&usart1` (`serial@40013800`); `gpiob: gpio@48000400` |
 | SHA-256 `build/hello/zephyr/zephyr.elf` | `931f6b77429ebf3c605d5450b05dd97fc22ac2a81298c8d776908e36aa1f9bdd` |
 | SHA-256 `build/shell/zephyr/zephyr.elf` | `b6698e5b5aa7137e4f659f0a215834e94de320a9dd058017f74b19d717439531` |
+
+### 2026-12-15, Section 4.1: target board identification
+
+| Check | Result |
+|---|---|
+| `lsusb` | `Bus 002 Device 007: ID 0483:374b STMicroelectronics ST-LINK/V2.1`, passed through by VMware as the whole device |
+| `lsusb -t` | Interfaces: `cdc_acm` (Communications and CDC Data), vendor-specific (debug), `usb-storage` |
+| Kernel log | `usb 2-3.1: Product: STM32 STLink`, `cdc_acm 2-3.1:1.2: ttyACM0: USB ACM device` |
+| `TGT` | `/dev/serial/by-id/usb-STMicroelectronics_STM32_STLink_0701061F3030161332303030-if02` → `/dev/ttyACM0` |
+| by-path | `/dev/serial/by-path/pci-0000:0a:00.0-usb-0:3.1:1.2` |
+| `TGT_SN` | `0701061F3030161332303030`, equal to `iSerial` in `lsusb -v` |
+| Access | `stty -F "$TGT" -a` works (group `dialout` active after re-login); `fuser` shows no user |
+| `configs/local.env` | Written with `TGT`, `TGT_SN` and `TGT_CFG=target/stm32l4x.cfg`; loaded by `env.sh` |
+
+### 2026-12-15, Section 4.2: chip ID, backup and host reset
+
+| Check | Result |
+|---|---|
+| OpenOCD connection | `STLINK V2J27M15 (API v2) VID:PID 0483:374B`, target voltage 3.16 V, `Cortex-M4 r0p1 processor detected` |
+| `mdw 0xE0042000` | `0x20006461`: DEV_ID `0x461`, REV_ID `0x2000`. Expected `0x415` (STM32L475/L476/L486) |
+| `flash probe 0` | `device idcode = 0x20006461 (STM32L49/L4Axx - Rev B : 0x2000)`, `RDP level 0 (0xAA)`, `flash size = 512kbytes`, `flash mode : dual-bank` |
+| Flash size register `0x1FFF75E0` | `0x0200` (512 KB) |
+| Package register `0x1FFF7500` | `0x02ff0002`, PKG `0x02` (LQFP100) |
+| Unique ID `0x1FFF7590` | `0x0018002e 0x41305005 0x20383857` |
+| Factory firmware backup | `runs/pandora/factory-flash-20261215.bin`, 524288 bytes in 7.8 s, SHA-256 `f0282804b2d0304eb7b292411606445ef924e8745142b77921457c1cc1ed6b9a` |
+| Factory firmware content | RT-Thread IoT Board demo (`IOTB_*` log tags): bootloader at `0x08000000`, application at `0x08010000`, "RT-Thread Operating System 4.0.1 build Aug 30 2023" |
+
+Host reset tests. Reset flags in `RCC_CSR` (`0x40021094`) were cleared with `mmw 0x40021094 0x00800000 0` before each test:
+
+| Test | OpenOCD reset configuration | Result |
+|---|---|---|
+| Hardware reset with serial capture | `reset_config srst_only srst_nogate connect_assert_srst`, `adapter srst pulse_width 20`, `adapter srst delay 100`, `reset run` | Command took 0.16 s. 2563 bytes captured on USART1 at 115200: one boot sequence from "RT-Thread Bootloader Starting..." to the RT-Thread banner. `RCC_CSR` read afterwards: `0x00000600`, because the factory firmware clears the flags at boot |
+| Hardware reset, halted at the reset vector | Same, with `reset halt` | `RCC_CSR = 0x04000600`: PINRSTF only, as with the RESET button. PC `0x0800019c` |
+| Software reset, halted at the reset vector | `reset_config none`, `reset halt` | `RCC_CSR = 0x14000600`: SFTRSTF and PINRSTF. PC `0x0800019c` |
+
+Conclusion: the host can reset the target through the NRST line of the on-board ST-LINK; no button press is needed.

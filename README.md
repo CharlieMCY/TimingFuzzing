@@ -232,6 +232,92 @@ grep -E 'gpiob:' "$OUT/shell/zephyr/zephyr.dts"   # gpiob: gpio@48000400 {
 
 Both ELF files must show a non-zero `text` size, and both options must be `y`.
 
+## 4. Target board
+
+### 4.1 Connect and identify
+
+1. Power off the target board, check its serial jumpers (Section 1.2), connect its debugger USB connector to the host, and power it on. If Ubuntu runs in a virtual machine, attach the whole `STM32 STLink` USB device to it.
+
+2. Check that the probe and its serial port appear:
+
+```bash
+lsusb | grep -i 0483               # 0483:374b STMicroelectronics ST-LINK/V2.1
+ls -l /dev/serial/by-id/           # usb-STMicroelectronics_STM32_STLink_<serial>-if02 -> ../../ttyACM0
+```
+
+3. Run this line on its own and paste the full `/dev/serial/by-id/...` path of the target:
+
+```bash
+read -r -p 'Target serial port > ' TGT
+```
+
+4. Set the probe serial number and the OpenOCD target configuration, and check access:
+
+```bash
+export TGT
+export TGT_SN="$(udevadm info --query=property --name="$TGT" | sed -n 's/^ID_SERIAL_SHORT=//p')"
+export TGT_CFG=target/stm32l4x.cfg
+lsusb -v -d 0483: 2>/dev/null | grep iSerial   # same value as $TGT_SN
+stty -F "$TGT" -a | head -n 1                  # no "Permission denied"
+fuser -v "$TGT"                                # no output: the port is free
+```
+
+5. Save the three values; `env.sh` loads them in every new terminal:
+
+```bash
+printf 'export TGT=%q\nexport TGT_SN=%q\nexport TGT_CFG=%q\n' "$TGT" "$TGT_SN" "$TGT_CFG" > configs/local.env
+```
+
+### 4.2 Chip ID, backup and reset
+
+1. Read the chip ID:
+
+```bash
+"$OCD" -s "$OPENOCD_SCRIPTS" -f interface/stlink.cfg \
+  -c "adapter serial $TGT_SN" -c 'transport select hla_swd' \
+  -f "$TGT_CFG" -c 'reset_config none' -c 'adapter speed 1000' \
+  -c init -c 'mdw 0xE0042000' -c 'flash probe 0' -c shutdown
+```
+
+The value at `0xe0042000` ends in `415` for STM32L475/L476/L486 and in `461` for STM32L496/L4A6. `flash probe` prints the device name and Flash size. Compare the result with the marking on the chip.
+
+2. Back up the factory firmware:
+
+```bash
+mkdir -p "$LAB/runs/pandora"
+"$OCD" -s "$OPENOCD_SCRIPTS" -f interface/stlink.cfg \
+  -c "adapter serial $TGT_SN" -c 'transport select hla_swd' \
+  -f "$TGT_CFG" -c 'reset_config none' -c 'adapter speed 1000' \
+  -c init -c "dump_image {$LAB/runs/pandora/factory-flash.bin} 0x08000000 0x80000" -c shutdown
+sha256sum "$LAB/runs/pandora/factory-flash.bin"
+```
+
+To restore the backup:
+
+```bash
+"$OCD" -s "$OPENOCD_SCRIPTS" -f interface/stlink.cfg \
+  -c "adapter serial $TGT_SN" -c 'transport select hla_swd' \
+  -f "$TGT_CFG" -c 'reset_config none' -c 'adapter speed 1000' \
+  -c "program {$LAB/runs/pandora/factory-flash.bin} 0x08000000 verify reset exit"
+```
+
+3. **Target reset command.** Resets the target through the NRST line of its on-board probe, the same as pressing RESET:
+
+```bash
+"$OCD" -s "$OPENOCD_SCRIPTS" -f interface/stlink.cfg \
+  -c "adapter serial $TGT_SN" -c 'transport select hla_swd' \
+  -f "$TGT_CFG" -c 'reset_config srst_only srst_nogate connect_assert_srst' \
+  -c 'adapter srst pulse_width 20' -c 'adapter srst delay 100' -c 'adapter speed 1000' \
+  -c init -c 'reset run' -c shutdown
+```
+
+To watch the boot output, open the serial port in a second terminal first, then run the reset command. Exit with Ctrl+].
+
+```bash
+source ./env.sh
+python -m serial.tools.miniterm "$TGT" 115200
+```
+
 ## Example: Zephyr STM32 UART driver
 
 | Item | Value |
