@@ -57,7 +57,7 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | Driver, `fixed` | `uart_stm32_isr` line 1278, `uart_stm32_dma_tx_cb` line 1516, `uart_stm32_async_tx` line 1612. `uart_stm32_async_tx()` returns `-EBUSY` while `data->dma_tx.buffer_length != 0` |
 | `SDK_VERSION` | `0.17.0` |
 | Modules | `cmsis d1b8b20b6278615b00e136374540eb1c00dcabe7`, `cmsis_6 783317a3072554acbac86cca2ff24928cbf98d30`, `hal_stm32 6e4716f8ac2c6e6159a958a836e1dcca06804456` |
-| Python packages | `pip check`: No broken requirements found. 40 packages pinned in `configs/python-versions.txt` |
+| Python packages | Installed from `configs/python-versions.txt` (40 packages). A new virtual environment installed from it gives the same `pip freeze`. `pip check`: No broken requirements found |
 | Observer headers | `core_cm7.h`, `stm32f767xx.h`, `stm32h743xx.h` present |
 
 ### Section 3.2: Zephyr SDK
@@ -82,8 +82,9 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | `arm-zephyr-eabi-size` | hello: text 14312, data 822, bss 4419. shell: text 68584, data 1202, bss 15522 |
 | Configuration | `CONFIG_BOARD="pandora_stm32l496"`, `CONFIG_SOC_STM32L496XX=y`, `CONFIG_GPIO_SHELL=y`, `CONFIG_SHELL_BACKEND_SERIAL=y` |
 | Devicetree | `model = "STM32L496 Pandora Development Board"`; `zephyr,console` and `zephyr,shell-uart` = `&usart1` (`serial@40013800`); `gpiob: gpio@48000400` |
-| SHA-256 `build/hello/zephyr/zephyr.elf` | `cea8d3d09b7e0e07e69e00459bb0ca9ae05e3d928417684cbc3f60be9a39d227` |
-| SHA-256 `build/shell/zephyr/zephyr.elf` | `e37ab06335c124834fb09c6a087365491d055489489606ff19a178aa6e31c599` |
+| SHA-256 `build/hello/zephyr/zephyr.bin` | `68ba6e2d9022da02f904e34bd5ce42d1ada8ea99b6fc86d488f9446e02357fb4`, in `configs/firmware.sha256` |
+| SHA-256 `build/shell/zephyr/zephyr.bin` | `a6ddaa686464b919a15c465462e3d7d648f94a28db5ff0c78f617fac7808a194`, in `configs/firmware.sha256` |
+| Reproducibility | Rebuilt in a separate west workspace under `/tmp` (Zephyr, modules, board definition and build directories at other paths): same `zephyr.bin` and `zephyr.hex`. The ELF files differ: their debug information holds paths. `zephyr.bin` holds no absolute path (`CONFIG_BUILD_OUTPUT_STRIP_PATHS=y`) |
 
 ### Section 3.4: host tests
 

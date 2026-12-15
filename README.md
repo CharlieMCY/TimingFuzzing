@@ -154,8 +154,7 @@ cat zephyr/SDK_VERSION                         # 0.17.0
 cd "$WS"
 west init -l zephyr
 west update --narrow -o=--depth=1 cmsis cmsis_6 hal_stm32
-python -m pip install -r zephyr/scripts/requirements-base.txt
-python -m pip install tomli tomli-w natsort tabulate ply junitparser pytest
+python -m pip install -r "$LAB/configs/python-versions.txt"
 python -m pip check                            # No broken requirements found.
 west list -f '{name} {revision}' cmsis cmsis_6 hal_stm32
 west boards --board-root "$LAB" | grep pandora_stm32l496   # pandora_stm32l496
@@ -230,9 +229,10 @@ If the build runs out of memory, use `--build-opt=-j1`.
 arm-zephyr-eabi-size "$OUT/hello/zephyr/zephyr.elf" "$OUT/shell/zephyr/zephyr.elf"
 grep -E '^CONFIG_(GPIO_SHELL|SHELL_BACKEND_SERIAL)=y' "$OUT/shell/zephyr/.config"
 grep -E 'gpiob:' "$OUT/shell/zephyr/zephyr.dts"   # gpiob: gpio@48000400 {
+sha256sum -c configs/firmware.sha256
 ```
 
-Both ELF files must show a non-zero `text` size, and both options must be `y`.
+Both ELF files must show a non-zero `text` size, both options must be `y`, and both images must report `OK`.
 
 ### 3.4 Host tests
 
