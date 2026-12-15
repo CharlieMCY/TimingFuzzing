@@ -234,6 +234,14 @@ grep -E 'gpiob:' "$OUT/shell/zephyr/zephyr.dts"   # gpiob: gpio@48000400 {
 
 Both ELF files must show a non-zero `text` size, and both options must be `y`.
 
+### 3.4 Host tests
+
+```bash
+python -m pytest -q tests                  # 13 passed, 2 skipped
+```
+
+The two skipped tests use the target board.
+
 ## 4. Target board
 
 ### 4.1 Connect and identify

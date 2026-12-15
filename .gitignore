@@ -6,3 +6,4 @@ __pycache__/
 *.pyc
 configs/local.toml
 configs/local.env
+.pytest_cache/

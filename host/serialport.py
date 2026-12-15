@@ -1,0 +1,142 @@
+"""Serial ports of the bench boards.
+
+A USB serial bridge can hold output that a board printed while the port was
+closed and deliver it after the next open (seen with the ST-LINK virtual COM
+port), and NUL bytes can appear on the line around a target reset. Port
+therefore discards everything that arrives until the line is quiet, both when
+it opens and after a request fails, and builds lines without NUL and CR bytes.
+"""
+
+from __future__ import annotations
+
+import re
+import time
+
+import serial
+
+MAX_LINE = 4096
+"""Longest accepted line in bytes, without its LF."""
+
+
+class PortError(Exception):
+    """A read did not produce the expected line."""
+
+    def __init__(self, message: str, partial: bytes = b""):
+        super().__init__(message)
+        self.partial = partial
+        """Bytes of an unfinished line."""
+        self.skipped: list[str] = []
+        """Complete lines that arrived before the error and did not match."""
+        self.late = b""
+        """Bytes discarded after a failed request."""
+
+
+class PortTimeout(PortError):
+    """No matching line arrived in time."""
+
+
+class LineTooLong(PortError):
+    """More than MAX_LINE bytes arrived without an LF."""
+
+
+class Port:
+    """One serial port with line-based reads.
+
+    Opening takes an exclusive lock on the port and discards stale input; the
+    discarded bytes are kept in `discarded`.
+    """
+
+    def __init__(self, path: str, baud: int = 115200, *, quiet: float = 0.2, limit: float = 2.0):
+        self.path = path
+        self.quiet = quiet
+        self.limit = limit
+        self._buf = bytearray()
+        self._ser = serial.Serial(path, baud, timeout=0.02, exclusive=True)
+        try:
+            self.discarded = self.drain()
+        except BaseException:
+            self._ser.close()
+            raise
+
+    def __enter__(self) -> Port:
+        return self
+
+    def __exit__(self, *exc_info: object) -> None:
+        self.close()
+
+    def close(self) -> None:
+        self._ser.close()
+
+    def drain(self) -> bytes:
+        """Discard input until none has arrived for `quiet` seconds.
+
+        Stops after `limit` seconds even if input keeps arriving. Returns the
+        discarded bytes, including any unfinished line.
+        """
+        dropped = bytearray(self._buf)
+        self._buf.clear()
+        start = last = time.monotonic()
+        while True:
+            chunk = self._ser.read(4096)
+            now = time.monotonic()
+            if chunk:
+                dropped += chunk
+                last = now
+            if now - last >= self.quiet or now - start >= self.limit:
+                return bytes(dropped)
+
+    def write_line(self, text: str, eol: bytes = b"\n") -> None:
+        """Send `text` and `eol`. The bench protocol ends lines with LF."""
+        self._ser.write(text.encode("ascii") + eol)
+        self._ser.flush()
+
+    def read_line(self, timeout: float) -> str:
+        """Return the next complete line without LF, CR and NUL bytes."""
+        deadline = time.monotonic() + timeout
+        while True:
+            end = self._buf.find(b"\n", 0, MAX_LINE + 1)
+            if end >= 0:
+                raw = bytes(self._buf[:end])
+                del self._buf[:end + 1]
+                return raw.replace(b"\x00", b"").replace(b"\r", b"").decode("ascii", "replace")
+            if len(self._buf) > MAX_LINE:
+                raw = bytes(self._buf)
+                self._buf.clear()
+                raise LineTooLong(f"{self.path}: no LF in {len(raw)} bytes", raw)
+            if time.monotonic() >= deadline:
+                raise PortTimeout(f"{self.path}: no complete line in {timeout:.2f} s",
+                                  bytes(self._buf))
+            self._buf += self._ser.read(self._ser.in_waiting or 1)
+
+    def wait_for(self, pattern: str, timeout: float) -> tuple[re.Match[str], list[str]]:
+        """Read lines until one matches `pattern` (re.search).
+
+        Returns the match and the lines read before it.
+        """
+        regex = re.compile(pattern)
+        deadline = time.monotonic() + timeout
+        skipped: list[str] = []
+        while True:
+            try:
+                line = self.read_line(max(0.0, deadline - time.monotonic()))
+            except PortError as exc:
+                exc.skipped = skipped
+                raise
+            match = regex.search(line)
+            if match:
+                return match, skipped
+            skipped.append(line)
+
+    def request(self, text: str, pattern: str, timeout: float,
+                eol: bytes = b"\n") -> tuple[re.Match[str], list[str]]:
+        """Send one line, then wait for the line that matches `pattern`.
+
+        After a failure the port is drained, so a late reply cannot be taken
+        for the reply to the next request.
+        """
+        self.write_line(text, eol)
+        try:
+            return self.wait_for(pattern, timeout)
+        except PortError as exc:
+            exc.late = self.drain()
+            raise

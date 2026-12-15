@@ -6,7 +6,7 @@ Current state of the reference bench. Each entry holds the latest result of its 
 
 | Stage | Sections | State |
 |---|---|---|
-| 1 Environment and wiring | 1 to 5 | Sections 2 to 4.4 done. Next: Section 5 |
+| 1 Environment and wiring | 1 to 5 | Sections 2 to 4.4 done. Next: the target tests of Section 3.4, then Section 5 |
 | 2 Two-board communication | 6, 7, first part of 8 | Not started |
 | 3 Two-channel timing | 7.2, 8 (CAL and SKEW) | Not started |
 | 4 Single transmit and decoding | 8, 10 | Not started |
@@ -85,6 +85,15 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | SHA-256 `build/hello/zephyr/zephyr.elf` | `cea8d3d09b7e0e07e69e00459bb0ca9ae05e3d928417684cbc3f60be9a39d227` |
 | SHA-256 `build/shell/zephyr/zephyr.elf` | `e37ab06335c124834fb09c6a087365491d055489489606ff19a178aa6e31c599` |
 
+### Section 3.4: host tests
+
+| Item | State |
+|---|---|
+| `python -m pytest -q tests` | 13 passed, 2 skipped (the target tests in `tests/test_hw_target.py`) |
+| `host/serialport.py` | Tested on a pseudo-terminal: output that arrives right after opening is discarded; NUL and CR dropped from lines; unfinished line returned with the timeout; line over 4096 bytes rejected; lines before the match returned; a reply that arrives after a timeout is drained, and the next request gets its own reply; a second open is refused |
+| `host/openocd.py` | Tested with a stand-in executable: argument lists equal the target reset and target flash commands; OpenOCD runs in its own session; a timeout sends SIGTERM, then SIGKILL when SIGTERM is ignored |
+| Target tests | Not run yet: the target was not connected |
+
 ### Section 4.1: target board identification
 
 | Item | State |
@@ -111,7 +120,7 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | Factory firmware | RT-Thread IoT Board demo: bootloader at `0x08000000`, application at `0x08010000`, RT-Thread 4.0.1 built Aug 30 2023 |
 | Host reset | Target reset command (`reset_config srst_only srst_nogate connect_assert_srst`, 20 ms pulse, 100 ms delay): 0.16 s, one complete boot sequence on USART1 at 115200 |
 | Reset cause | Hardware reset halted at the reset vector: `RCC_CSR = 0x04000600` (PINRSTF only, same as the RESET button). Software reset: `0x14000600` (SFTRSTF and PINRSTF). PC `0x0800019c` |
-| Serial port | Output printed while the port is closed can arrive right after the port is opened |
+| Serial port | Output printed while the port is closed can arrive right after the port is opened. Two NUL bytes came before the boot line after a flash and reset |
 
 ### Section 4.2.1: Twister on the target
 
@@ -138,6 +147,7 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | `bt` | `#0  main () at .../samples/hello_world/src/main.c:11` |
 | `info registers pc sp` | `pc 0x80001ac <main>`, `sp 0x20001180 <z_main_stack+1024>` |
 | After the session | Target reset command: one boot, `Hello World! pandora_stm32l496/stm32l496xx` |
+| OpenOCD signals | Started without a controlling terminal, OpenOCD ignores SIGINT; on SIGTERM it prints `shutdown command invoked` and exits. Ctrl+C in a terminal stops it |
 
 ### Section 4.4: GPIO shell
 
