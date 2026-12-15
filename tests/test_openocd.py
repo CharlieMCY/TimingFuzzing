@@ -3,6 +3,7 @@
 import json
 import os
 import signal
+import subprocess
 import sys
 
 import pytest
@@ -29,8 +30,13 @@ while True:
     time.sleep(1)
 """
 
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
 PROBE_ARGS = ["-s", "/scripts", "-f", "interface/stlink.cfg", "-c", "adapter serial SN1",
-              "-c", "transport select hla_swd", "-f", "target/stm32l4x.cfg"]
+              "-c", "transport select hla_swd", "-f", "target/stm32l4x.cfg",
+              "-c", "reset_config srst_only srst_nogate connect_assert_srst",
+              "-c", "adapter srst pulse_width 20", "-c", "adapter srst delay 100",
+              "-c", "adapter speed 1000"]
 
 
 @pytest.fixture
@@ -54,17 +60,29 @@ def test_reset_runs_the_target_reset_command(ocd):
     result = openocd.reset(probe(ocd))
     assert result.ok
     assert first_line(result)["argv"] == PROBE_ARGS + [
-        "-c", "reset_config srst_only srst_nogate connect_assert_srst",
-        "-c", "adapter srst pulse_width 20", "-c", "adapter srst delay 100",
-        "-c", "adapter speed 1000", "-c", "init", "-c", "reset run", "-c", "shutdown"]
+        "-c", "init", "-c", "reset run", "-c", "shutdown"]
 
 
 def test_flash_runs_the_target_flash_command(ocd):
     result = openocd.flash(probe(ocd), "/fw/zephyr.elf")
     assert result.ok
     assert first_line(result)["argv"] == PROBE_ARGS + [
-        "-c", "reset_config none", "-c", "adapter speed 1000",
         "-c", "program {/fw/zephyr.elf} verify reset exit"]
+
+
+def test_probe_without_nrst_connects_without_reset(ocd):
+    no_nrst = Probe(ocd=ocd, scripts="/scripts", serial="SN1", target_cfg="target/stm32f7x.cfg",
+                    srst=False)
+    assert no_nrst.base_args()[-4:] == ["-c", "reset_config none", "-c", "adapter speed 1000"]
+
+
+def test_env_sh_tgt_ocd_uses_the_same_arguments(ocd):
+    script = ('source ./env.sh >/dev/null 2>&1; '
+              'OCD="$1"; OPENOCD_SCRIPTS=/scripts; TGT_SN=SN1; TGT_CFG=target/stm32l4x.cfg; '
+              'tgt_ocd -c init')
+    done = subprocess.run(["bash", "-c", script, "bash", ocd], cwd=REPO,
+                          capture_output=True, text=True, timeout=30)
+    assert json.loads(done.stdout.splitlines()[0])["argv"] == PROBE_ARGS + ["-c", "init"]
 
 
 def test_flash_refuses_braces_in_the_path(ocd):

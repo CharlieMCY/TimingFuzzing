@@ -6,7 +6,7 @@ Current state of the reference bench. Each entry holds the latest result of its 
 
 | Stage | Sections | State |
 |---|---|---|
-| 1 Environment and wiring | 1 to 5 | Sections 2 to 4.4 done. Next: the target tests of Section 3.4, then Section 5 |
+| 1 Environment and wiring | 1 to 5 | Sections 2 to 4.4 done. Next: Section 5 |
 | 2 Two-board communication | 6, 7, first part of 8 | Not started |
 | 3 Two-channel timing | 7.2, 8 (CAL and SKEW) | Not started |
 | 4 Single transmit and decoding | 8, 10 | Not started |
@@ -45,7 +45,7 @@ Current state of the reference bench. Each entry holds the latest result of its 
 
 | Item | State |
 |---|---|
-| `source ./env.sh` | Sets `WS=$LAB/.work/z1`, `OUT=$LAB/build`, `BOARD_ROOT=$LAB`, `SDKHOST=$LAB/.work/zephyr-sdk-0.17.0/sysroots/aarch64-pokysdk-linux/usr`, `OCD`, `OPENOCD_SCRIPTS`, `FIX`, `OLD`; loads `configs/local.env` |
+| `source ./env.sh` | Sets `WS=$LAB/.work/z1`, `OUT=$LAB/build`, `BOARD_ROOT=$LAB`, `SDKHOST=$LAB/.work/zephyr-sdk-0.17.0/sysroots/aarch64-pokysdk-linux/usr`, `OCD`, `OPENOCD_SCRIPTS`, `FIX`, `OLD`; loads `configs/local.env`; defines `tgt_ocd` (OpenOCD on the target probe, connecting under reset) |
 
 ### Section 3.1: Zephyr sources
 
@@ -75,7 +75,7 @@ Current state of the reference bench. Each entry holds the latest result of its 
 
 | Item | State |
 |---|---|
-| Board definition | `pandora_stm32l496`: SoC `stm32l496xx`, `stm32l496Xe.dtsi` (SRAM 256 KB + 64 KB, Flash 512 KB), pinctrl `stm32l496v(e-g)tx`, 80 MHz from the HSI PLL, console and shell on USART1 (PA9, PA10, 115200). Derived from the Zephyr Pandora board files |
+| Board definition | `pandora_stm32l496`: SoC `stm32l496xx`, `stm32l496Xe.dtsi` (SRAM 256 KB + 64 KB, Flash 512 KB), pinctrl `stm32l496v(e-g)tx`, 80 MHz from the HSI PLL, console and shell on USART1 (PA9, PA10, 115200). OpenOCD runner (`support/openocd.cfg`) connects under reset: `srst_only srst_nogate connect_assert_srst`, 20 ms pulse, 100 ms delay. Derived from the Zephyr Pandora board files |
 | `west boards --board-root "$LAB"` | Lists `pandora_stm32l496` |
 | Hello World | FLASH 15136 B of 512 KB (2.89 %), RAM 4544 B of 256 KB (1.73 %) |
 | GPIO shell | FLASH 69796 B of 512 KB (13.31 %), RAM 16000 B of 256 KB (6.10 %), no warnings |
@@ -90,10 +90,9 @@ Current state of the reference bench. Each entry holds the latest result of its 
 
 | Item | State |
 |---|---|
-| `python -m pytest -q tests` | 13 passed, 2 skipped (the target tests in `tests/test_hw_target.py`) |
+| `python -m pytest -q tests` | 15 passed, 3 skipped (the target tests in `tests/test_hw_target.py`, Section 4.2.3) |
 | `host/serialport.py` | Tested on a pseudo-terminal: output that arrives right after opening is discarded; NUL and CR dropped from lines; unfinished line returned with the timeout; line over 4096 bytes rejected; lines before the match returned; a reply that arrives after a timeout is drained, and the next request gets its own reply; a second open is refused |
-| `host/openocd.py` | Tested with a stand-in executable: argument lists equal the target reset and target flash commands; OpenOCD runs in its own session; a timeout sends SIGTERM, then SIGKILL when SIGTERM is ignored |
-| Target tests | Not run yet: the target was not connected |
+| `host/openocd.py` | Tested with a stand-in executable: argument lists equal the target reset and target flash commands and `tgt_ocd` of `env.sh`; a probe without NRST connects with `reset_config none`; OpenOCD runs in its own session; a timeout sends SIGTERM, then SIGKILL when SIGTERM is ignored |
 
 ### Section 4.1: target board identification
 
@@ -112,6 +111,8 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | Item | State |
 |---|---|
 | OpenOCD connection | `STLINK V2J27M15 (API v2)`, target voltage 3.16 V, `Cortex-M4 r0p1 processor detected` |
+| Debug connection after power-on | `DBGMCU_CR` is 0 after power-on, and a firmware that idles in WFI (the Zephyr idle thread) blocks memory access: a connection without reset fails (`examination failed`, `** Unable to reset target **`). A connection under reset works; `stm32l4x.cfg` then sets `DBGMCU_CR` to `0x7` (debug in Sleep, Stop and Standby), and sets it again after every OpenOCD reset, until the next power-on |
+| Commands from the power-on state | With `DBGMCU_CR` cleared while Hello World idles, each target command succeeds: chip ID; backup (524288 bytes, the first 15136 equal `build/hello/zephyr/zephyr.bin`); restore of a `.bin` at `0x08000000` (`** Verified OK **`); target reset (one boot); target flash; GDB stop at `main`; Twister (Section 4.2.1) |
 | `mdw 0xE0042000` | `0x20006461`: DEV_ID `0x461` (STM32L496), REV_ID `0x2000` (Rev B) |
 | `flash probe 0` | `STM32L49/L4Axx - Rev B`, `RDP level 0 (0xAA)`, `flash size = 512kbytes`, `flash mode : dual-bank` |
 | Flash size register `0x1FFF75E0` | `0x0200` (512 KB) |
@@ -119,7 +120,7 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | Unique ID `0x1FFF7590` | `0x0018002e 0x41305005 0x20383857` |
 | Factory firmware backup | `runs/pandora/factory-flash-20261215.bin`, 524288 bytes, SHA-256 `f0282804b2d0304eb7b292411606445ef924e8745142b77921457c1cc1ed6b9a` |
 | Factory firmware | RT-Thread IoT Board demo: bootloader at `0x08000000`, application at `0x08010000`, RT-Thread 4.0.1 built Aug 30 2023 |
-| Host reset | Target reset command (`reset_config srst_only srst_nogate connect_assert_srst`, 20 ms pulse, 100 ms delay): 0.16 s, one complete boot sequence on USART1 at 115200 |
+| Host reset | Target reset command (`tgt_ocd`: `srst_only srst_nogate connect_assert_srst`, 20 ms pulse, 100 ms delay): 0.16 s, one complete boot sequence on USART1 at 115200 |
 | Reset cause | Hardware reset halted at the reset vector: `RCC_CSR = 0x04000600` (PINRSTF only, same as the RESET button). Software reset: `0x14000600` (SFTRSTF and PINRSTF). PC `0x0800019c` |
 | Serial port | Output printed while the port is closed can arrive right after the port is opened. Two NUL bytes came before the boot line after a flash and reset |
 
@@ -127,23 +128,32 @@ Current state of the reference bench. Each entry holds the latest result of its 
 
 | Item | State |
 |---|---|
-| Run directory | `runs/pandora/20261215-134843`: `plan/` (dry run), `run/` (test) |
+| Run directory | `runs/pandora/20261215-143216`: `plan/` (dry run), `run/` (test). Started from the power-on debug state |
 | Plan | `samples/hello_world/sample.basic.helloworld` on `pandora_stm32l496/stm32l496xx`, `"runnable":true`, device serial `$TGT`, west flash `--cmd-pre-init=adapter serial 0701061F3030161332303030` |
-| Result | Exit code 0. "1 of 1 executed test configurations passed (100.00%), 0 built (not run), 0 failed, 0 errored, with no warnings in 13.22 seconds." `twister.json`: `"status":"passed"`. `twister.xml` written |
-| Device output | `device.log`: `wrote 15136 bytes from file .../zephyr.hex`. `handler.log`: `Hello World! pandora_stm32l496/stm32l496xx` |
+| Result | Exit code 0. "1 of 1 executed test configurations passed (100.00%), 0 built (not run), 0 failed, 0 errored, with no warnings in 11.94 seconds." `twister.json`: `"status":"passed"`. `twister.xml` written |
+| Device output | `device.log`: target state `reset` after `init` (connection under reset), `wrote 15136 bytes from file .../zephyr.hex`. `handler.log`: `Hello World! pandora_stm32l496/stm32l496xx` |
 
 ### Section 4.2.2: manual flash
 
 | Item | State |
 |---|---|
-| Target flash command | `build/hello/zephyr/zephyr.elf`: `** Programming Finished **`, `** Verified OK **` |
+| Target flash command | `build/hello/zephyr/zephyr.elf` through `tgt_ocd`, from the power-on debug state: `** Programming Finished **`, `** Verified OK **` |
 | Target reset command | One boot per reset: `*** Booting Zephyr OS build ccf07d45b531 ***`, `Hello World! pandora_stm32l496/stm32l496xx` |
+
+### Section 4.2.3: host checks on the target
+
+| Item | State |
+|---|---|
+| `BENCH_HW=1 python -m pytest -q tests/test_hw_target.py` | 3 passed in 9.4 s, in two runs |
+| One boot per reset | Three rounds of: reset with the port closed, open the port (held output discarded), reset. Each round: one boot line, none in the next second |
+| OpenOCD server stop | `init` without `shutdown`, timeout 3 s: SIGTERM, `shutdown command invoked`, exit status -15 |
+| Power-on debug state | `DBGMCU_CR` cleared while Hello World idles: the connection without reset fails; the target flash command (connection under reset) gives `** Verified OK **` |
 
 ### Section 4.3: GDB
 
 | Item | State |
 |---|---|
-| GDB server | `reset_config none`, `reset halt`: `Listening on port 3333 for gdb connections` |
+| GDB server | `tgt_ocd -c init -c 'reset halt'`, from the power-on debug state: `Listening on port 3333 for gdb connections` |
 | `continue` | `Temporary breakpoint 1, main () at .../samples/hello_world/src/main.c:11` |
 | `bt` | `#0  main () at .../samples/hello_world/src/main.c:11` |
 | `info registers pc sp` | `pc 0x80001ac <main>`, `sp 0x20001180 <z_main_stack+1024>` |
@@ -154,7 +164,7 @@ Current state of the reference bench. Each entry holds the latest result of its 
 
 | Item | State |
 |---|---|
-| Target flash command | `build/shell/zephyr/zephyr.elf`: `** Verified OK **` |
+| Target flash command | `build/shell/zephyr/zephyr.elf` through `tgt_ocd`, from the power-on debug state: `** Verified OK **` |
 | Target reset command | Prompt `uart:~$` (the sample sets `CONFIG_BOOT_BANNER=n`) |
 | `gpio devices` | `gpio@48000000 gpioa`, `gpio@48000400 gpiob`, `gpio@48000800 gpioc`, `gpio@48000c00 gpiod`, `gpio@48001000 gpioe`, `gpio@48001400 gpiof`, `gpio@48001800 gpiog`, `gpio@48001c00 gpioh`, `gpio@48002000 gpioi` |
 | Target state | Runs the GPIO shell; pins in their default state |

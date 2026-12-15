@@ -129,7 +129,7 @@ west --version                     # West version: v1.5.0
 source ./env.sh
 ```
 
-`env.sh` activates `.venv`, puts the ARM toolchain on `PATH`, changes to the repository root, and sets the variables used below: `LAB` (repository root), `WS`, `OUT`, `BOARD_ROOT`, `ZEPHYR_SDK_INSTALL_DIR`, `SDKHOST`, `OCD`, `OPENOCD_SCRIPTS`, and the two Zephyr commits of the example, `FIX` and `OLD`.
+`env.sh` activates `.venv`, puts the ARM toolchain on `PATH`, changes to the repository root, and sets the variables used below: `LAB` (repository root), `WS`, `OUT`, `BOARD_ROOT`, `ZEPHYR_SDK_INSTALL_DIR`, `SDKHOST`, `OCD`, `OPENOCD_SCRIPTS`, and the two Zephyr commits of the example, `FIX` and `OLD`. It also defines `tgt_ocd`, which runs OpenOCD on the target probe (`TGT_SN` and `TGT_CFG`, Section 4.1) and connects under reset.
 
 ## 3. Zephyr and toolchain (once)
 
@@ -237,10 +237,10 @@ Both ELF files must show a non-zero `text` size, both options must be `y`, and b
 ### 3.4 Host tests
 
 ```bash
-python -m pytest -q tests                  # 13 passed, 2 skipped
+python -m pytest -q tests                  # 15 passed, 3 skipped
 ```
 
-The two skipped tests use the target board.
+The three skipped tests use the target board (Section 4.2.3).
 
 ## 4. Target board
 
@@ -283,10 +283,7 @@ printf 'export TGT=%q\nexport TGT_SN=%q\nexport TGT_CFG=%q\n' "$TGT" "$TGT_SN" "
 1. Read the chip ID:
 
 ```bash
-"$OCD" -s "$OPENOCD_SCRIPTS" -f interface/stlink.cfg \
-  -c "adapter serial $TGT_SN" -c 'transport select hla_swd' \
-  -f "$TGT_CFG" -c 'reset_config none' -c 'adapter speed 1000' \
-  -c init -c 'mdw 0xE0042000' -c 'flash probe 0' -c shutdown
+tgt_ocd -c init -c 'reset halt' -c 'mdw 0xE0042000' -c 'flash probe 0' -c 'reset run' -c shutdown
 ```
 
 The value at `0xe0042000` ends in `461` (STM32L496). `flash probe` reports `STM32L49/L4Axx` with 512 KB of Flash.
@@ -295,30 +292,21 @@ The value at `0xe0042000` ends in `461` (STM32L496). `flash probe` reports `STM3
 
 ```bash
 mkdir -p "$LAB/runs/pandora"
-"$OCD" -s "$OPENOCD_SCRIPTS" -f interface/stlink.cfg \
-  -c "adapter serial $TGT_SN" -c 'transport select hla_swd' \
-  -f "$TGT_CFG" -c 'reset_config none' -c 'adapter speed 1000' \
-  -c init -c "dump_image {$LAB/runs/pandora/factory-flash.bin} 0x08000000 0x80000" -c shutdown
+tgt_ocd -c init -c 'reset halt' \
+  -c "dump_image {$LAB/runs/pandora/factory-flash.bin} 0x08000000 0x80000" -c 'reset run' -c shutdown
 sha256sum "$LAB/runs/pandora/factory-flash.bin"
 ```
 
 To restore the backup:
 
 ```bash
-"$OCD" -s "$OPENOCD_SCRIPTS" -f interface/stlink.cfg \
-  -c "adapter serial $TGT_SN" -c 'transport select hla_swd' \
-  -f "$TGT_CFG" -c 'reset_config none' -c 'adapter speed 1000' \
-  -c "program {$LAB/runs/pandora/factory-flash.bin} 0x08000000 verify reset exit"
+tgt_ocd -c "program {$LAB/runs/pandora/factory-flash.bin} 0x08000000 verify reset exit"
 ```
 
 3. **Target reset command.** Resets the target through the NRST line of its on-board probe, the same as pressing RESET:
 
 ```bash
-"$OCD" -s "$OPENOCD_SCRIPTS" -f interface/stlink.cfg \
-  -c "adapter serial $TGT_SN" -c 'transport select hla_swd' \
-  -f "$TGT_CFG" -c 'reset_config srst_only srst_nogate connect_assert_srst' \
-  -c 'adapter srst pulse_width 20' -c 'adapter srst delay 100' -c 'adapter speed 1000' \
-  -c init -c 'reset run' -c shutdown
+tgt_ocd -c init -c 'reset run' -c shutdown
 ```
 
 4. **Target serial terminal.** Open it in a second terminal before running the reset command. Exit with Ctrl+].
@@ -399,10 +387,7 @@ If the test fails, list the logs with `find "$SMOKE/run" -name '*.log'`:
 ```bash
 export TGT_ELF="$OUT/hello/zephyr/zephyr.elf"
 ls -l "$TGT_ELF"
-"$OCD" -s "$OPENOCD_SCRIPTS" -f interface/stlink.cfg \
-  -c "adapter serial $TGT_SN" -c 'transport select hla_swd' \
-  -f "$TGT_CFG" -c 'reset_config none' -c 'adapter speed 1000' \
-  -c "program {$TGT_ELF} verify reset exit"
+tgt_ocd -c "program {$TGT_ELF} verify reset exit"
 ```
 
 The output includes `** Verified OK **`.
@@ -414,15 +399,22 @@ The output includes `** Verified OK **`.
 Hello World! pandora_stm32l496/stm32l496xx
 ```
 
+#### 4.2.3 Host checks on the target
+
+With Hello World on the target (Section 4.2.2), close the target serial terminal, then run:
+
+```bash
+BENCH_HW=1 python -m pytest -q tests/test_hw_target.py   # 3 passed
+```
+
+The tests reset the target and flash Hello World again.
+
 ### 4.3 Stop at `main` with GDB
 
 1. Terminal A: start the GDB server. Leave it running once it prints `Listening on port 3333 for gdb connections`:
 
 ```bash
-"$OCD" -s "$OPENOCD_SCRIPTS" -f interface/stlink.cfg \
-  -c "adapter serial $TGT_SN" -c 'transport select hla_swd' \
-  -f "$TGT_CFG" -c 'reset_config none' -c 'adapter speed 1000' \
-  -c init -c 'reset halt'
+tgt_ocd -c init -c 'reset halt'
 ```
 
 2. Terminal B: open the ELF that is on the target:

@@ -1,10 +1,12 @@
 """Checks of the target serial port and probe on the connected bench.
 
-Run with BENCH_HW=1 after `source ./env.sh`. The target must run a firmware
-that prints a line matching TGT_BOOT_RE (default "Booting Zephyr OS") at every
-start, for example Hello World. The tests reset the target; they do not flash it.
+Run with BENCH_HW=1 after `source ./env.sh`. The target must run Hello World
+(TGT_TEST_ELF, default build/hello/zephyr/zephyr.elf): it prints a line
+matching TGT_BOOT_RE (default "Booting Zephyr OS") at every start and then
+idles in WFI. The tests reset the target and flash TGT_TEST_ELF again.
 """
 
+import dataclasses
 import os
 import signal
 
@@ -18,6 +20,8 @@ pytestmark = pytest.mark.skipif(os.environ.get("BENCH_HW") != "1",
                                 reason="set BENCH_HW=1 to use the connected target")
 
 BOOT_RE = os.environ.get("TGT_BOOT_RE", r"Booting Zephyr OS")
+TEST_ELF = os.environ.get("TGT_TEST_ELF",
+                          os.path.join(os.environ.get("OUT", "build"), "hello/zephyr/zephyr.elf"))
 
 
 @pytest.fixture
@@ -38,8 +42,21 @@ def test_each_reset_gives_exactly_one_boot(probe):
 
 
 def test_server_that_never_exits_is_stopped_on_timeout(probe):
-    args = probe.base_args() + ["-c", "reset_config none", "-c", "adapter speed 1000", "-c", "init"]
-    result = openocd.run(args, timeout=3.0)
+    result = openocd.run(probe.base_args() + ["-c", "init"], timeout=3.0)
     assert result.timed_out
     assert result.returncode == -signal.SIGTERM
     assert "shutdown command invoked" in result.output
+
+
+def test_flash_connects_from_the_power_on_state(probe):
+    # Clear DBGMCU_CR while the firmware idles, as after power-on.
+    clear = probe.base_args() + ["-c", "init", "-c", "reset run", "-c", "sleep 300",
+                                 "-c", "mww 0xE0042004 0", "-c", "shutdown"]
+    assert openocd.run(clear, timeout=15.0).ok
+    without_reset = dataclasses.replace(probe, srst=False).base_args()
+    result = openocd.run(without_reset + ["-c", "init", "-c", "mdw 0xE0042000", "-c", "shutdown"],
+                         timeout=15.0)
+    assert not result.ok
+    result = openocd.flash(probe, TEST_ELF)
+    assert result.ok, result.output
+    assert "** Verified OK **" in result.output

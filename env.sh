@@ -25,6 +25,17 @@ if [ -f "$LAB/configs/local.env" ]; then
   source "$LAB/configs/local.env"
 fi
 
+# OpenOCD on the target probe (TGT_SN, TGT_CFG), followed by the given
+# arguments. It connects under reset: after power-on, a firmware that idles
+# in WFI blocks a connection without reset.
+tgt_ocd() {
+  "$OCD" -s "$OPENOCD_SCRIPTS" -f interface/stlink.cfg \
+    -c "adapter serial $TGT_SN" -c 'transport select hla_swd' -f "$TGT_CFG" \
+    -c 'reset_config srst_only srst_nogate connect_assert_srst' \
+    -c 'adapter srst pulse_width 20' -c 'adapter srst delay 100' \
+    -c 'adapter speed 1000' "$@"
+}
+
 case ":$PATH:" in
   *":$ZEPHYR_SDK_INSTALL_DIR/arm-zephyr-eabi/bin:"*) ;;
   *) export PATH="$ZEPHYR_SDK_INSTALL_DIR/arm-zephyr-eabi/bin:$PATH" ;;
