@@ -1,9 +1,5 @@
 # Environment for every new terminal (README Section 2.3).
-# Usage, from any directory:  source /path/to/STMFuzzing/env.sh
-#
-# LAB is derived from the location of this file, so the repository can live
-# anywhere. The host architecture comes from `uname -m` (aarch64 on the
-# reference bench), which selects the matching Zephyr SDK host tools.
+# Usage, from the repository root:  source ./env.sh
 
 LAB="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export LAB
