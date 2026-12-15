@@ -485,16 +485,17 @@ The tests flash the GPIO shell again and leave it running.
 
 ```bash
 lsusb | grep -i 1a86               # 1a86:7523 QinHeng Electronics CH340 serial converter
-ls -l /dev/serial/by-path/         # pci-...-usb-...-port0 -> ../../ttyUSB0
+lsusb -d 1a86:7523 | wc -l         # 1
+ls -l /dev/serial/by-id/           # usb-1a86_USB_Serial-if00-port0 -> ../../ttyUSB0
 ```
 
-3. Run this line on its own and paste the full `/dev/serial/by-path/...` path that points to `ttyUSB0`:
+3. Run this line on its own and paste the full `/dev/serial/by-id/...` path of the observer:
 
 ```bash
 read -r -p 'Observer serial port > ' OBS
 ```
 
-The bridge has no serial number, so the path names the USB socket: keep the observer on that socket.
+The bridge has no serial number, so this name identifies it only while no other CH340 is connected.
 
 4. Set the bootloader sequences and check access:
 

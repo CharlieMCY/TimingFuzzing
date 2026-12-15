@@ -6,7 +6,7 @@ Current state of the reference bench. Each entry holds the latest result of its 
 
 | Stage | Sections | State |
 |---|---|---|
-| 1 Environment and wiring | 1 to 5 | Sections 2 to 4.4 done. Section 5.1 and 5.2 done before the signal wires were connected. Next: signal wires, then a minimal observer firmware (Section 7.1) for the wiring check (Section 5.3) |
+| 1 Environment and wiring | 1 to 5 | Sections 2 to 4.4, 5.1 and 5.2 done; signal wires connected. Next: the protocol (Section 6) and a minimal observer firmware (Section 7.1) for the wiring check (Section 5.3) |
 | 2 Two-board communication | 6, 7, first part of 8 | Not started |
 | 3 Two-channel timing | 7.2, 8 (CAL and SKEW) | Not started |
 | 4 Single transmit and decoding | 8, 10 | Not started |
@@ -34,7 +34,7 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | Packages | Every package of the Section 2.1 list is installed. `cmake gperf python3-dev python3-venv` were installed on this bench with `sudo apt install --yes cmake gperf python3-dev python3-venv` |
 | Versions | cmake `3.22.1-1ubuntu1.22.04.2`, gperf `3.1-1build1`, python3-dev and python3-venv `3.10.6-1~22.04.1`, ninja `1.10.1`, dtc `1.6.1`, ccache `4.5.1`, stm32flash `0.5+git20200914+2b0f078-1` |
 | Groups | User in `dialout` and `plugdev` |
-| ModemManager | 1.20.0, active. Without `configs/90-bench-serial.rules` it probed both bench serial ports 2.5 s after they appeared (`couldn't check support for device ... not supported by any plugin`). The rule is not installed yet |
+| ModemManager | 1.20.0, active. `configs/90-bench-serial.rules` is installed: both bench serial ports carry `ID_MM_DEVICE_IGNORE=1`, and ModemManager logged nothing when the boards were attached again (twice). Without the rule it probed both ports 2.5 s after they appeared (`couldn't check support for device ... not supported by any plugin`) |
 
 ### Section 2.2: Python environment
 
@@ -180,9 +180,10 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | Item | State |
 |---|---|
 | `lsusb` | `ID 1a86:7523 QinHeng Electronics CH340 serial converter` |
-| `OBS` | `/dev/serial/by-path/pci-0000:0a:00.0-usb-0:3.3:1.0-port0` → `/dev/ttyUSB0`. The `by-id` name `usb-1a86_USB_Serial-if00-port0` has no serial number |
+| `OBS` | `/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0` → `/dev/ttyUSB0`, the only CH340 on the host. The `by-path` names follow the order in which the virtual machine attaches the devices: the CH340 moved from hub port 3.3 to 3.1 when it was attached before the ST-LINK |
 | Access | `stty -F "$OBS" -a` works; `fuser` shows no user |
-| Signal wires | Not connected yet |
+| Signal wires | Connected as in Section 1.3 |
+| Power-on state | The factory application ran after one power-on (its status lines arrived 2.5 min later) and was silent 47 s after another; not examined further, because Section 7 replaces this firmware |
 | DTR and RTS | DTR off with RTS on holds the MCU in reset with BOOT0 high. Releasing it to DTR on with RTS on starts the ROM bootloader; to DTR off with RTS off, or DTR on with RTS off, the application (10 of 10 each). DTR on with RTS on (an open port), both off (a closed port) and DTR on with RTS off keep the application running: no boot in 8 s each, the first starting at the port open |
 | `OBS_GPIO` | `-dtr&rts,dtr,:-dtr&rts,-rts`, saved in `configs/local.env` |
 | Factory application | At 115200 8N1 prints `LCD ID:ffff`, `g_tpad_default_val:262` and three NAND lines (`total block num: 4096`, `good block num: 4096`, `valid block num: 3809`), the last 2.22 s after reset, then `in:3.7,ex:1.2,ex:0.0` every second. Every boot with the port settings unchanged (30 of 30) printed the last NAND line at 2.22 s. Of 20 boots with a settings change right after the reset, 2 printed it at 1.2 s and 2 not within 5 s (one stopped after the touch-key line) |
@@ -194,3 +195,4 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | `obs_stm32flash` | `Interface serial_posix: 57600 8E1`, `Version : 0x31`, `Device ID : 0x0451 (STM32F76xxx/77xxx)`, exit status 0; the application restarts. The same `stm32flash` command identified the chip and restarted the application in 10 of 10 runs |
 | Bootloader baud rate | Clean sessions (sync, Get ID, Get) at 8E1: 115200, 12 of 20; 57600, 100 of 100; 38400, 100 of 100; 19200, 20 of 20. At 115200 the bootloader replies too fast: the high bits of its bytes are wrong |
 | Bootloader commands | Get: protocol version 3.1, commands `00 01 02 11 21 31 44 63 73 82 92` |
+| Bootloader Read Memory | Flash (`0x08000000`: `0x2007f2b0`, the factory application's initial stack pointer) and SRAM are readable; RCC, GPIOC and DBGMCU addresses get a NACK, so the pins are read through the observer firmware |
