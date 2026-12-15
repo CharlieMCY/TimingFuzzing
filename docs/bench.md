@@ -6,7 +6,7 @@ Current state of the reference bench. Each entry holds the latest result of its 
 
 | Stage | Sections | State |
 |---|---|---|
-| 1 Environment and wiring | 1 to 5 | Sections 2 to 4.2 done. Next: Section 4.2.1 |
+| 1 Environment and wiring | 1 to 5 | Sections 2 to 4.4 done. Next: Section 5 |
 | 2 Two-board communication | 6, 7, first part of 8 | Not started |
 | 3 Two-channel timing | 7.2, 8 (CAL and SKEW) | Not started |
 | 4 Single transmit and decoding | 8, 10 | Not started |
@@ -111,3 +111,39 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | Factory firmware | RT-Thread IoT Board demo: bootloader at `0x08000000`, application at `0x08010000`, RT-Thread 4.0.1 built Aug 30 2023 |
 | Host reset | Target reset command (`reset_config srst_only srst_nogate connect_assert_srst`, 20 ms pulse, 100 ms delay): 0.16 s, one complete boot sequence on USART1 at 115200 |
 | Reset cause | Hardware reset halted at the reset vector: `RCC_CSR = 0x04000600` (PINRSTF only, same as the RESET button). Software reset: `0x14000600` (SFTRSTF and PINRSTF). PC `0x0800019c` |
+| Serial port | Output printed while the port is closed can arrive right after the port is opened |
+
+### Section 4.2.1: Twister on the target
+
+| Item | State |
+|---|---|
+| Run directory | `runs/pandora/20261215-134843`: `plan/` (dry run), `run/` (test) |
+| Plan | `samples/hello_world/sample.basic.helloworld` on `pandora_stm32l496/stm32l496xx`, `"runnable":true`, device serial `$TGT`, west flash `--cmd-pre-init=adapter serial 0701061F3030161332303030` |
+| Result | Exit code 0. "1 of 1 executed test configurations passed (100.00%), 0 built (not run), 0 failed, 0 errored, with no warnings in 13.22 seconds." `twister.json`: `"status":"passed"`. `twister.xml` written |
+| Device output | `device.log`: `wrote 15136 bytes from file .../zephyr.hex`. `handler.log`: `Hello World! pandora_stm32l496/stm32l496xx` |
+
+### Section 4.2.2: manual flash
+
+| Item | State |
+|---|---|
+| Target flash command | `build/hello/zephyr/zephyr.elf`: `** Programming Finished **`, `** Verified OK **` |
+| Target reset command | One boot per reset: `*** Booting Zephyr OS build ccf07d45b531 ***`, `Hello World! pandora_stm32l496/stm32l496xx` |
+
+### Section 4.3: GDB
+
+| Item | State |
+|---|---|
+| GDB server | `reset_config none`, `reset halt`: `Listening on port 3333 for gdb connections` |
+| `continue` | `Temporary breakpoint 1, main () at .../samples/hello_world/src/main.c:11` |
+| `bt` | `#0  main () at .../samples/hello_world/src/main.c:11` |
+| `info registers pc sp` | `pc 0x80001ac <main>`, `sp 0x20001180 <z_main_stack+1024>` |
+| After the session | Target reset command: one boot, `Hello World! pandora_stm32l496/stm32l496xx` |
+
+### Section 4.4: GPIO shell
+
+| Item | State |
+|---|---|
+| Target flash command | `build/shell/zephyr/zephyr.elf`: `** Verified OK **` |
+| Target reset command | Prompt `uart:~$` (the sample sets `CONFIG_BOOT_BANNER=n`) |
+| `gpio devices` | `gpio@48000000 gpioa`, `gpio@48000400 gpiob`, `gpio@48000800 gpioc`, `gpio@48000c00 gpiod`, `gpio@48001000 gpioe`, `gpio@48001400 gpiof`, `gpio@48001800 gpiog`, `gpio@48001c00 gpioh`, `gpio@48002000 gpioi` |
+| Target state | Runs the GPIO shell; pins in their default state |

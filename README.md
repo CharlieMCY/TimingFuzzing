@@ -313,12 +313,150 @@ To restore the backup:
   -c init -c 'reset run' -c shutdown
 ```
 
-To watch the boot output, open the serial port in a second terminal first, then run the reset command. Exit with Ctrl+].
+4. **Target serial terminal.** Open it in a second terminal before running the reset command. Exit with Ctrl+].
 
 ```bash
 source ./env.sh
-python -m serial.tools.miniterm "$TGT" 115200
+python -m serial.tools.miniterm "$TGT" 115200 --eol CR
 ```
+
+#### 4.2.1 Automated test with Twister
+
+Close every serial terminal and OpenOCD session on the target first.
+
+1. Check the test case, and check that the serial port and the probe are free:
+
+```bash
+cd "$WS/zephyr"
+export ZEPHYR_BASE="$WS/zephyr"
+grep -A1 regex samples/hello_world/sample.yaml   # - "Hello World! (.*)"
+fuser -v "$TGT"                                  # no output
+pgrep -a openocd                                 # no output
+```
+
+2. Plan the run. Nothing is flashed:
+
+```bash
+export SMOKE="$LAB/runs/pandora/$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$SMOKE"
+python scripts/twister -T samples/hello_world -p pandora_stm32l496/stm32l496xx \
+  --board-root "$LAB/boards" \
+  --device-testing --device-serial "$TGT" --device-serial-baud 115200 \
+  --west-runner openocd --west-flash="--cmd-pre-init=adapter serial $TGT_SN" \
+  -j 1 --dry-run -O "$SMOKE/plan"
+grep -E '"(name|runnable)"' "$SMOKE/plan/testplan.json"
+```
+
+Expected:
+
+```text
+"name":"samples/hello_world/sample.basic.helloworld",
+"runnable":true,
+```
+
+3. Run the test. It flashes the target:
+
+```bash
+python scripts/twister -T samples/hello_world -p pandora_stm32l496/stm32l496xx \
+  --board-root "$LAB/boards" \
+  --device-testing --device-serial "$TGT" --device-serial-baud 115200 \
+  --west-runner openocd --west-flash="--cmd-pre-init=adapter serial $TGT_SN" \
+  -j 1 --inline-logs -O "$SMOKE/run"
+echo "Twister exit code $?"
+```
+
+The output ends with `1 of 1 executed test configurations passed (100.00%)` and `Twister exit code 0`.
+
+4. Check the result, then leave the Zephyr tree:
+
+```bash
+grep -E '"status"' "$SMOKE/run/twister.json"                                # "status":"passed"
+find "$SMOKE/run" -name handler.log -exec grep -ah -F 'Hello World!' {} +   # Hello World! pandora_stm32l496/stm32l496xx
+unset ZEPHYR_BASE
+cd "$LAB"
+```
+
+If the test fails, list the logs with `find "$SMOKE/run" -name '*.log'`:
+
+| Failure | Log |
+|---|---|
+| Build | `twister.log`, `build.log` |
+| Flash | `device.log` |
+| No `Hello World!` | `handler.log`; check the serial jumpers (Section 1.2) |
+
+#### 4.2.2 Manual flash
+
+1. **Target flash command.** Set `TGT_ELF` to the firmware file, then flash it:
+
+```bash
+export TGT_ELF="$OUT/hello/zephyr/zephyr.elf"
+ls -l "$TGT_ELF"
+"$OCD" -s "$OPENOCD_SCRIPTS" -f interface/stlink.cfg \
+  -c "adapter serial $TGT_SN" -c 'transport select hla_swd' \
+  -f "$TGT_CFG" -c 'reset_config none' -c 'adapter speed 1000' \
+  -c "program {$TGT_ELF} verify reset exit"
+```
+
+The output includes `** Verified OK **`.
+
+2. Open the target serial terminal (Section 4.2, step 4), then run the target reset command. The output ends with:
+
+```text
+*** Booting Zephyr OS build ccf07d45b531 ***
+Hello World! pandora_stm32l496/stm32l496xx
+```
+
+### 4.3 Stop at `main` with GDB
+
+1. Terminal A: start the GDB server. Leave it running once it prints `Listening on port 3333 for gdb connections`:
+
+```bash
+"$OCD" -s "$OPENOCD_SCRIPTS" -f interface/stlink.cfg \
+  -c "adapter serial $TGT_SN" -c 'transport select hla_swd' \
+  -f "$TGT_CFG" -c 'reset_config none' -c 'adapter speed 1000' \
+  -c init -c 'reset halt'
+```
+
+2. Terminal B: open the ELF that is on the target:
+
+```bash
+source ./env.sh
+arm-zephyr-eabi-gdb -q "$OUT/hello/zephyr/zephyr.elf"
+```
+
+3. Enter at the `(gdb)` prompt:
+
+```gdb
+target extended-remote 127.0.0.1:3333
+monitor reset halt
+tbreak main
+continue
+bt
+list
+info registers pc sp
+detach
+quit
+```
+
+`continue` stops at `main () at .../samples/hello_world/src/main.c:11`, and `pc` shows `<main>`.
+
+4. Stop the server with Ctrl+C in terminal A, then run the target reset command.
+
+### 4.4 GPIO shell
+
+1. Run the target flash command (Section 4.2.2) with:
+
+```bash
+export TGT_ELF="$OUT/shell/zephyr/zephyr.elf"
+```
+
+2. Open the target serial terminal, run the target reset command, and press Enter. At the `uart:~$` prompt, enter:
+
+```text
+gpio devices
+```
+
+The list includes `gpio@48000400    gpiob`. Leave the pins in their default state and exit with Ctrl+].
 
 ## Example: Zephyr STM32 UART driver
 
