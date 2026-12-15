@@ -1,0 +1,7 @@
+.work/
+.venv/
+build/
+runs/
+__pycache__/
+*.pyc
+configs/local.toml
