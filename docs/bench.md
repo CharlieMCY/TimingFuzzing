@@ -6,8 +6,8 @@ Current state of the reference bench. Each entry holds the latest result of its 
 
 | Stage | Sections | State |
 |---|---|---|
-| 1 Environment and wiring | 1 to 5 | Sections 2 to 4.4, 5.1 and 5.2 done; signal wires connected. Next: a minimal observer firmware (Section 7.1) for the wiring check (Section 5.3) |
-| 2 Two-board communication | 6, 7, first part of 8 | Section 6 (`docs/protocol.md`) done |
+| 1 Environment and wiring | 1 to 5 | Done |
+| 2 Two-board communication | 6, 7, first part of 8 | Section 6 (`docs/protocol.md`) and Section 7.1 (observer `PING` and `PINS`) done. Next: the target firmware's `PING` and `MARK` (Section 8) |
 | 3 Two-channel timing | 7.2, 8 (CAL and SKEW) | Not started |
 | 4 Single transmit and decoding | 8, 10 | Not started |
 | 5 Double transmit and timing | 8.3, 10.3 | Not started |
@@ -92,10 +92,11 @@ Current state of the reference bench. Each entry holds the latest result of its 
 
 | Item | State |
 |---|---|
-| `python -m pytest -q tests` | 33 passed, 5 skipped (the target tests in `tests/test_hw_target.py` and `tests/test_hw_shell.py`, Sections 4.2.3 and 4.4) |
+| `python -m pytest -q tests` | 41 passed, 20 skipped (the board tests in `tests/test_hw_target.py`, `tests/test_hw_shell.py` and `tests/test_hw_observer.py`, Sections 4.2.3, 4.4 and 5.3) |
 | `host/serialport.py` | Tested on a pseudo-terminal: output that arrives right after opening is discarded; NUL and CR dropped from lines; unfinished line returned with the timeout; line over 4096 bytes rejected; lines before the match returned; a reply that arrives after a timeout is drained, and the next request gets its own reply; `cancel_line` sends Ctrl+C twice and discards the reply; a second open is refused |
 | `env.sh` | `tests/test_env.py`: `obs_stm32flash` runs `stm32flash -b 57600 -i "$OBS_GPIO" <arguments> "$OBS"` |
 | `host/protocol.py` | Tested on a pseudo-terminal: CRC-16 check value `0x29B1`; `O 1 f767 4000000` seals to `*E07F`; replies without a checksum, with lower-case digits, with a cut checksum, or with a lost byte or digit are rejected; `ERR` gives the round ID and reason; an unexpected reply is reported; a damaged reply raises, or with retries is sent again after Ctrl+C; `ERR 0 RX_ERROR` is sent again; a request that lost its LF is dropped with Ctrl+C and sent again; a reply without LF is drained |
+| `host/wirecheck.py` | Tested with a model of the wires: correct wiring passes all six steps; swapped wires, touching wires and a missing wire each give their hint; the target pins become inputs again after an error. On a pseudo-terminal playing the Zephyr shell: echo lines are skipped and `gpio get` values read; a shell error is raised by the next `gpio get`; no reply raises |
 | `host/openocd.py` | Tested with a stand-in executable: argument lists equal the target reset and target flash commands and `tgt_ocd` of `env.sh`; a probe without NRST connects with `reset_config none`; OpenOCD runs in its own session; a timeout sends SIGTERM, then SIGKILL when SIGTERM is ignored |
 
 ### Section 4.1: target board identification
@@ -108,7 +109,7 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | `TGT_SN` | `0701061F3030161332303030`, equal to `iSerial` |
 | `TGT_CFG` | `target/stm32l4x.cfg` |
 | Access | `stty -F "$TGT" -a` works; `fuser` shows no user |
-| `configs/local.env` | Holds `TGT`, `TGT_SN`, `TGT_CFG`, and `OBS`, `OBS_GPIO` of Section 5.1 |
+| `configs/local.env` | Holds `TGT`, `TGT_SN`, `TGT_CFG`; `OBS`, `OBS_GPIO` of Section 5.1; `CHIP`, `FAMILY`, `PART`, `DMA_RAM` of Section 5.2 |
 
 ### Section 4.2: chip ID, backup and host reset
 
@@ -149,7 +150,7 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | Item | State |
 |---|---|
 | `BENCH_HW=1 python -m pytest -q tests/test_hw_target.py` | 3 passed in 10.4 s, after flashing Hello World |
-| `BENCH_HW=1 python -m pytest -q tests` | 22 passed in 23.8 s, with the GPIO shell running at the start |
+| `BENCH_HW=1 python -m pytest -q tests` | 61 passed in 58.8 s. Afterwards the target runs Hello World; `tests/test_hw_shell.py` flashes the GPIO shell again |
 | One boot per reset | Three rounds of: reset with the port closed, open the port (held output discarded), reset. Each round: one boot line, none in the next second |
 | OpenOCD server stop | `init` without `shutdown`, timeout 3 s: SIGTERM, `shutdown command invoked`, exit status -15 |
 | Power-on debug state | `DBGMCU_CR` cleared while Hello World idles: the connection without reset fails; the target flash command (connection under reset) gives `** Verified OK **` |
@@ -174,7 +175,7 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | `gpio devices` | `gpio@48000000 gpioa`, `gpio@48000400 gpiob`, `gpio@48000800 gpioc`, `gpio@48000c00 gpiod`, `gpio@48001000 gpioe`, `gpio@48001400 gpiof`, `gpio@48001800 gpiog`, `gpio@48001c00 gpioh`, `gpio@48002000 gpioi` |
 | Partial input | After a power cycle the shell held `yy` with the cursor at the line start: its echo `y ESC[1D yy ESC[1D ESC[1D` arrived when the port was first opened, and the next `gpio devices` ran as `gpio devicesyy` and printed the `gpio` help. The writer of that input is not identified |
 | `BENCH_HW=1 python -m pytest -q tests/test_hw_shell.py` | 2 passed in 7.6 s: the input `y ESC[D y ESC[D` spoils `gpio devices`; after `cancel_line` (Ctrl+C twice) `gpio devices` lists `gpiob` |
-| Target state | Runs the GPIO shell; pins in their default state |
+| Target state | Runs the GPIO shell; PB10 and PB12 are inputs without pull (Section 5.4) |
 
 ### Section 5.1: observer board identification
 
@@ -184,10 +185,10 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | `OBS` | `/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0` → `/dev/ttyUSB0`, the only CH340 on the host. The `by-path` names follow the order in which the virtual machine attaches the devices: the CH340 moved from hub port 3.3 to 3.1 when it was attached before the ST-LINK |
 | Access | `stty -F "$OBS" -a` works; `fuser` shows no user |
 | Signal wires | Connected as in Section 1.3 |
-| Power-on state | The factory application ran after one power-on (its status lines arrived 2.5 min later) and was silent 47 s after another; not examined further, because Section 7 replaces this firmware |
+| Power-on state | Not yet measured with the bench firmware. The factory application ran after one power-on and was silent 47 s after another |
 | DTR and RTS | DTR off with RTS on holds the MCU in reset with BOOT0 high. Releasing it to DTR on with RTS on starts the ROM bootloader; to DTR off with RTS off, or DTR on with RTS off, the application (10 of 10 each). DTR on with RTS on (an open port), both off (a closed port) and DTR on with RTS off keep the application running: no boot in 8 s each, the first starting at the port open |
 | `OBS_GPIO` | `-dtr&rts,dtr,:-dtr&rts,-rts`, saved in `configs/local.env` |
-| Factory application | At 115200 8N1 prints `LCD ID:ffff`, `g_tpad_default_val:262` and three NAND lines (`total block num: 4096`, `good block num: 4096`, `valid block num: 3809`), the last 2.22 s after reset, then `in:3.7,ex:1.2,ex:0.0` every second. Every boot with the port settings unchanged (30 of 30) printed the last NAND line at 2.22 s. Of 20 boots with a settings change right after the reset, 2 printed it at 1.2 s and 2 not within 5 s (one stopped after the touch-key line) |
+| Factory application | Kept in the backup of Section 5.2. At 115200 8N1 prints `LCD ID:ffff`, `g_tpad_default_val:262` and three NAND lines (`total block num: 4096`, `good block num: 4096`, `valid block num: 3809`), the last 2.22 s after reset, then `in:3.7,ex:1.2,ex:0.0` every second. Every boot with the port settings unchanged (30 of 30) printed the last NAND line at 2.22 s. Of 20 boots with a settings change right after the reset, 2 printed it at 1.2 s and 2 not within 5 s (one stopped after the touch-key line) |
 
 ### Section 5.2: observer chip ID
 
@@ -197,3 +198,25 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | Bootloader baud rate | Clean sessions (sync, Get ID, Get) at 8E1: 115200, 12 of 20; 57600, 100 of 100; 38400, 100 of 100; 19200, 20 of 20. At 115200 the bootloader replies too fast: the high bits of its bytes are wrong |
 | Bootloader commands | Get: protocol version 3.1, commands `00 01 02 11 21 31 44 63 73 82 92` |
 | Bootloader Read Memory | Flash (`0x08000000`: `0x2007f2b0`, the factory application's initial stack pointer) and SRAM are readable; RCC, GPIOC and DBGMCU addresses get a NACK, so the pins are read through the observer firmware |
+| Bootloader reads over USB | Every phase of each 256-byte Read Memory block is acknowledged, but USB transfers from the CH340 get lost (Section 5.3): of 3000 blocks, 15 arrived short (127 to 255 bytes) and none differed from the backup. `stm32flash` stops at such a block with `Failed to read memory at address ...`: one of four 1 MB reads completed, the others stopped after 86784, 676864 and 77824 bytes. A write checks each block (checksum and verify), so a failed flash is visible |
+| Chip variables | `CHIP=f767 FAMILY=stm32f7xx PART=STM32F767xx DMA_RAM=0x20020000`, in `configs/local.env` |
+| Factory firmware backup | `runs/apollo/factory-flash-20261215.bin`, 1048576 bytes, SHA-256 `832e9d003fac278f367a70fe00ed00d8003607ab16afd3c8fcad1d6ce9e2a289`, read in 236 s. 713476 bytes used, the rest erased; initial stack pointer `0x2007f2b0`, reset vector `0x08001a11`. Every used byte was read at least twice with the same result |
+
+### Section 5.3: observer firmware
+
+| Item | State |
+|---|---|
+| Source | `firmware/observer`: `link.ld`, `startup.S`, `board.c`, `board.h`, `main.c`, `build.sh`. Requests `PING` and `PINS`; line handling and reply checksums as in `docs/protocol.md`. HSI 16 MHz, USART1 `BRR` 139 (115108 baud), polling, data cache off |
+| Build | `firmware/observer/build.sh` (GCC 12.2.0, `-O2 -Werror`): text 1572, data 0, bss 116. `.isr_vector` at `0x08000000` (504 bytes: 16 core and 110 device vectors), `.dma` at `0x20020000` (empty), stack top `0x20010000`. No calls to `memcpy` or `memset` |
+| SHA-256 `build/f767/observer.bin` | `40fd1c46493ef4e61d2f0b68ef15e9d85f478ffa7e959e326fa3ae5f5ff6801b`, in `configs/observer.sha256`. A build from a copy at another path gives the same image |
+| H743 build | Compiles with `CHIP=h743 FAMILY=stm32h7xx PART=STM32H743xx DMA_RAM=0x30000000`: 664-byte vector table (150 device vectors), `.dma` at `0x30000000`. Not run on hardware |
+| Flash | `obs_stm32flash -w build/f767/observer.bin -v`: `Wrote and verified address 0x08000624 (100.00%) Done.`, 16.6 s |
+| `BENCH_HW=1 python -m pytest -q tests/test_hw_observer.py` | 15 passed in 33.5 s: `PING` gives `O 1 f767 4000000 *E07F` and `PINS` gives `P 1 0 *F150`, one line each; CR is ignored; a partial request spoils the next one, and Ctrl+C drops it without a reply; empty lines get no reply; a 96-byte request is read, 97 and 500 bytes give `TOO_LONG`; six malformed requests give `UNKNOWN`; framing errors (bytes sent at 9600 baud) give `RX_ERROR` at the next LF, then normal replies; 50 requests sent at once cause overruns, answered only with `PING` replies and `RX_ERROR`, and replies are normal after Ctrl+C |
+| USB transfer loss | Lines of 3200 characters from a test build at 115200 8N1: 11 of 300 arrived with bytes missing, each gap starting at a multiple of 32 bytes (the CH340's USB packet size); twice exactly one byte was missing; two lost their LF. With reply checksums: of 500 lines, 489 intact, 9 rejected by the checksum, 2 without LF, none damaged and accepted. The ST-LINK serial port lost nothing in 200 outputs of 1930 bytes. Both devices sit on a 12 Mbit/s hub of the virtual machine's xHCI controller |
+
+### Section 5.4: wiring check
+
+| Item | State |
+|---|---|
+| `python -m host.wirecheck` | `wiring OK` in 1.4 s, 5 of 5 runs, with the GPIO shell on the target and the bench firmware on the observer |
+| Readings | Target read back and observer `PINS` equal in every step: `0 0`, `1 0`, `1 1`, `0 1`, `0 0` with PB10 and PB12 driven; `1 0` with both as inputs, where the target pins read the observer's pull-up on PC6 and pull-down on PC7 through the wires |

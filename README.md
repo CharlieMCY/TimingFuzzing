@@ -245,10 +245,10 @@ Both ELF files must show a non-zero `text` size, both options must be `y`, and b
 ### 3.4 Host tests
 
 ```bash
-python -m pytest -q tests                  # 33 passed, 5 skipped
+python -m pytest -q tests                  # 41 passed, 20 skipped
 ```
 
-The five skipped tests use the target board (Sections 4.2.3 and 4.4).
+The skipped tests use the boards (Sections 4.2.3, 4.4 and 5.3).
 
 ## 4. Target board
 
@@ -515,13 +515,110 @@ printf 'export TGT=%q\nexport TGT_SN=%q\nexport TGT_CFG=%q\nexport OBS=%q\nexpor
   "$TGT" "$TGT_SN" "$TGT_CFG" "$OBS" "$OBS_GPIO" > configs/local.env
 ```
 
-### 5.2 Chip ID through the ROM bootloader
+### 5.2 Chip ID and backup
+
+1. Read the chip ID through the ROM bootloader:
 
 ```bash
 obs_stm32flash
 ```
 
 The output includes `Device ID    : 0x0451 (STM32F76xxx/77xxx)` (H743: `0x0450`). The observer then restarts its application.
+
+2. Set the chip variables of the observer firmware, then add them to `configs/local.env`.
+
+**F767**
+
+```bash
+export CHIP=f767 FAMILY=stm32f7xx PART=STM32F767xx DMA_RAM=0x20020000
+```
+
+**H743**
+
+```bash
+export CHIP=h743 FAMILY=stm32h7xx PART=STM32H743xx DMA_RAM=0x30000000
+```
+
+```bash
+printf 'export CHIP=%s FAMILY=%s PART=%s DMA_RAM=%s\n' "$CHIP" "$FAMILY" "$PART" "$DMA_RAM" >> configs/local.env
+tail -n 1 configs/local.env    # export CHIP=f767 FAMILY=stm32f7xx PART=STM32F767xx DMA_RAM=0x20020000
+```
+
+3. Back up the factory firmware (F767: 1 MB, H743: 2 MB):
+
+```bash
+mkdir -p "$LAB/runs/apollo"
+obs_stm32flash -r "$LAB/runs/apollo/factory-flash.bin" -S 0x08000000:1048576    # H743: 0x08000000:2097152
+sha256sum "$LAB/runs/apollo/factory-flash.bin"
+```
+
+The read takes about 4 minutes and ends with `Done.`. If it stops with `Failed to read memory at address ...`, run it again: bytes were lost on the USB side.
+
+To restore the backup:
+
+```bash
+obs_stm32flash -w "$LAB/runs/apollo/factory-flash.bin" -v
+```
+
+### 5.3 Observer firmware
+
+The firmware is in `firmware/observer`.
+
+1. Build it:
+
+```bash
+firmware/observer/build.sh
+sha256sum -c configs/observer.sha256                                # build/f767/observer.bin: OK
+arm-zephyr-eabi-objdump -h "$OUT/$CHIP/observer.elf" | grep -E 'isr_vector|\.dma'
+```
+
+`.isr_vector` starts at `08000000` and `.dma` at `DMA_RAM`. The checksum file holds the F767 image.
+
+2. Flash it:
+
+```bash
+obs_stm32flash -w "$OUT/$CHIP/observer.bin" -v    # ... (100.00%) Done.
+```
+
+If flashing stops with an error, run it again. The ROM bootloader cannot be overwritten.
+
+3. Host checks on the observer:
+
+```bash
+BENCH_HW=1 python -m pytest -q tests/test_hw_observer.py    # 15 passed
+```
+
+The tests flash the observer again and leave it running.
+
+4. Optional check by hand. Exit with Ctrl+]:
+
+```bash
+python -m serial.tools.miniterm "$OBS" 115200 --eol LF
+```
+
+`PING` returns `O 1 f767 4000000 *E07F` and `PINS` returns `P 1 0 *F150`. Every reply ends with a checksum ([docs/protocol.md](docs/protocol.md)).
+
+### 5.4 Wiring check
+
+The target runs the GPIO shell (Section 4.4) and the observer runs its firmware (Section 5.3). Close all serial terminals, then run:
+
+```bash
+python -m host.wirecheck
+```
+
+```text
+observer: O 1 f767 4000000
+step  target                 target 10 12   observer PINS  expected  result
+1     10 and 12 output low   0 0            P 0 0          0 0       OK
+2     10 high                1 0            P 1 0          1 0       OK
+3     12 high                1 1            P 1 1          1 1       OK
+4     10 low                 0 1            P 0 1          0 1       OK
+5     12 low                 0 0            P 0 0          0 0       OK
+6     10 and 12 input        1 0            P 1 0          1 0       OK
+wiring OK
+```
+
+The check sets target pins PB10 and PB12 through the shell, reads them back on the target and with the observer's `PINS`, and leaves them as inputs. A failed check prints a hint: swapped wires, touching wires, or a channel that never changes. For other pins, see `python -m host.wirecheck --help`.
 
 ## Example: Zephyr STM32 UART driver
 
