@@ -1,0 +1,47 @@
+STM32Cube HAL 1.13.5, HAL_I2C_Master_Abort_IT: an interrupt of the transfer while the abort
+holds the lock is refused by __HAL_LOCK and stays pending, so it fires without end; a
+transfer that ends between the check of the mode and the change of the state leaves the
+state at ABORT for ever.
+
+--- a/modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_i2c.c
++++ b/modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_i2c.c
+@@ -4573,12 +4573,22 @@
+   */
+ HAL_StatusTypeDef HAL_I2C_Master_Abort_IT(I2C_HandleTypeDef *hi2c, uint16_t DevAddress)
+ {
+-  HAL_I2C_ModeTypeDef tmp_mode = hi2c->Mode;
++  uint32_t primask = __get_PRIMASK();
++  HAL_I2C_ModeTypeDef tmp_mode;
++
++  /* No interrupt of the transfer between the check of the mode and the stop request */
++  __disable_irq();
++  tmp_mode = hi2c->Mode;
+ 
+   if ((tmp_mode == HAL_I2C_MODE_MASTER) || (tmp_mode == HAL_I2C_MODE_MEM))
+   {
+     /* Process Locked */
+-    __HAL_LOCK(hi2c);
++    if (hi2c->Lock == HAL_LOCKED)
++    {
++      __set_PRIMASK(primask);
++      return HAL_BUSY;
++    }
++    hi2c->Lock = HAL_LOCKED;
+ 
+     /* Disable Interrupts and Store Previous state */
+     if (hi2c->State == HAL_I2C_STATE_BUSY_TX)
+@@ -4611,12 +4621,14 @@
+               process unlock */
+     I2C_Enable_IRQ(hi2c, I2C_XFER_CPLT_IT);
+ 
++    __set_PRIMASK(primask);
+     return HAL_OK;
+   }
+   else
+   {
+     /* Wrong usage of abort function */
+     /* This function should be used only in case of abort monitored by master device */
++    __set_PRIMASK(primask);
+     return HAL_ERROR;
+   }
+ }

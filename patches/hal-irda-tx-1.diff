@@ -1,0 +1,25 @@
+STM32Cube HAL 1.13.5, HAL_IRDA_AbortTransmit_IT: if the DMA completes between the clearing
+of TCIE and the check of DMAT, its handler sets TCIE again; the transfer is reported aborted
+and later also complete.
+
+--- a/modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_irda.c
++++ b/modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_irda.c
+@@ -1764,6 +1764,10 @@
+   */
+ HAL_StatusTypeDef HAL_IRDA_AbortTransmit_IT(IRDA_HandleTypeDef *hirda)
+ {
++  /* No transfer complete interrupt between the steps of the abort */
++  uint32_t primask = __get_PRIMASK();
++  __disable_irq();
++
+   /* Disable TXEIE and TCIE interrupts */
+ #if defined(USART_CR1_FIFOEN)
+   CLEAR_BIT(hirda->Instance->CR1, (USART_CR1_TXEIE_TXFNFIE | USART_CR1_TCIE));
+@@ -1826,6 +1830,7 @@
+ #endif /* USE_HAL_IRDA_REGISTER_CALLBACK */
+   }
+ 
++  __set_PRIMASK(primask);
+   return HAL_OK;
+ }
+ 

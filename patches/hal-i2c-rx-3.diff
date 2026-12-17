@@ -1,0 +1,23 @@
+STM32Cube HAL 1.13.5, I2C_ITMasterCplt, after hal-i2c-rx-2.diff: if the transfer has ended
+on the bus before HAL_I2C_Master_Abort_IT requests a stop, the request stays set and stops
+the next transfer after its address; that transfer is never reported.
+
+--- a/modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_i2c.c
++++ b/modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_i2c.c
+@@ -6222,6 +6222,16 @@
+   /* Clear Configuration Register 2 */
+   I2C_RESET_CR2(hi2c);
+ 
++  /* A stop request that came after the end of the transfer can only be removed by a software reset */
++  if ((hi2c->Instance->CR2 & I2C_CR2_STOP) != 0U)
++  {
++    __HAL_I2C_DISABLE(hi2c);
++    while ((hi2c->Instance->CR1 & I2C_CR1_PE) != 0U)
++    {
++    }
++    __HAL_I2C_ENABLE(hi2c);
++  }
++
+   /* Reset handle parameters */
+   hi2c->XferISR       = NULL;
+   hi2c->XferOptions   = I2C_NO_OPTION_FRAME;

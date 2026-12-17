@@ -1,0 +1,20 @@
+STM32Cube HAL 1.13.5, HAL_SPI_Abort_IT, after hal-spi-tx-2.diff: in full duplex the transmit
+DMA ends before the receive DMA, and an abort in between takes the finished transmit DMA for
+an error. It leaves its request and the error code set, so the next abort returns HAL_ERROR
+although it succeeds, and it switches the SPI off in the middle of a byte, which can block
+the caller for 100 ms.
+
+--- a/modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_spi.c
++++ b/modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_spi.c
+@@ -2603,8 +2603,10 @@
+       /* Abort DMA Tx Handle linked to SPI Peripheral */
+       if (HAL_DMA_Abort_IT(hspi->hdmatx) != HAL_OK)
+       {
++        /* The DMA has already moved all data: the last bytes are on their way */
+         hspi->hdmatx->XferAbortCallback = NULL;
+-        hspi->ErrorCode = HAL_SPI_ERROR_ABORT;
++        CLEAR_BIT(hspi->Instance->CR2, SPI_CR2_TXDMAEN);
++        (void)SPI_EndRxTxTransaction(hspi, SPI_DEFAULT_TIMEOUT, HAL_GetTick());
+       }
+       else
+       {

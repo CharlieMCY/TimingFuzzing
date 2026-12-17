@@ -1,0 +1,25 @@
+STM32Cube HAL 1.13.5, HAL_UART_AbortTransmit_IT: if the DMA completes between the clearing
+of TCIE and the check of DMAT, its handler sets TCIE again; the transfer is reported aborted
+and later also complete.
+
+--- a/modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_uart.c
++++ b/modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_uart.c
+@@ -2095,6 +2095,10 @@
+   */
+ HAL_StatusTypeDef HAL_UART_AbortTransmit_IT(UART_HandleTypeDef *huart)
+ {
++  /* No transfer complete interrupt between the steps of the abort */
++  uint32_t primask = __get_PRIMASK();
++  __disable_irq();
++
+   /* Disable interrupts */
+ #if defined(USART_CR1_FIFOEN)
+   ATOMIC_CLEAR_BIT(huart->Instance->CR1, (USART_CR1_TCIE | USART_CR1_TXEIE_TXFNFIE));
+@@ -2173,6 +2177,7 @@
+ #endif /* USE_HAL_UART_REGISTER_CALLBACKS */
+   }
+ 
++  __set_PRIMASK(primask);
+   return HAL_OK;
+ }
+ 
