@@ -1,0 +1,13 @@
+{
+  "calls": [
+    {"name": "HAL_CAN_AddTxMessage", "type": "start", "ok": 0, "full": null,
+     "quotes": {"ok": "@retval HAL status ... HAL_OK       = 0x00"}},
+    {"name": "HAL_CAN_AbortTxRequest", "type": "stop", "ok": 0, "idle": null, "reports": "request",
+     "quotes": {"ok": "@retval HAL status ... HAL_OK       = 0x00",
+                "reports": "List of the Tx Mailboxes to abort. ... Transmission Mailbox 0 Cancellation callback. ... Transmission Mailbox 1 Cancellation callback. ... Transmission Mailbox 2 Cancellation callback."}}
+  ],
+  "whole": "C", "cut": "A", "capacity": 3,
+  "quotes": {"whole": "Transmission Mailbox 0 complete callback.",
+             "cut": "Transmission Mailbox 0 Cancellation callback.",
+             "capacity": "Add a message to the first free Tx mailbox ... Transmission Mailbox 0 complete callback. ... Transmission Mailbox 1 complete callback. ... Transmission Mailbox 2 complete callback."}
+}

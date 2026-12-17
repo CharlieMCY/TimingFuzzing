@@ -1,0 +1,10 @@
+{
+  "calls": [
+    {"name": "spi_transceive_cb", "type": "start", "ok": 0, "full": null,
+     "quotes": {"ok": "@retval 0 If successful in master mode."}}
+  ],
+  "whole": "C", "cut": "E", "capacity": 1,
+  "quotes": {"whole": "@param result Result code of the transfer request. 0 is success",
+             "cut": "@param result Result code of the transfer request. 0 is success, -errno for failure.",
+             "capacity": "Note that asynchronous API calls can still be blocking if the bus is already busy. ... The functions will block until the bus is available to start the requested transfer."}
+}

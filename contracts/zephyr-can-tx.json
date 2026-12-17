@@ -1,0 +1,14 @@
+{
+  "calls": [
+    {"name": "can_send", "type": "start", "ok": 0, "full": -11,
+     "quotes": {"ok": "@retval 0 if successful.",
+                "full": "Timeout waiting for a empty TX mailbox ... @retval -EAGAIN on timeout."}},
+    {"name": "can_stop", "type": "stop", "ok": 0, "idle": 0, "reports": "request",
+     "quotes": {"ok": "@retval 0 if successful.",
+                "idle": "abort any pending CAN frame transmissions ... @retval 0 if successful.",
+                "reports": "Status of the performed send operation. See the list of ... return values for @a can_send() for value descriptions. ... abort any pending CAN frame transmissions ... @retval -ENETDOWN if the CAN controller is in stopped state."}}
+  ],
+  "whole": "C", "cut": "E", "capacity": null,
+  "quotes": {"whole": "Status of the performed send operation. See the list of ... return values for @a can_send() for value descriptions. ... @retval 0 if successful.",
+             "cut": "Status of the performed send operation. See the list of ... return values for @a can_send() for value descriptions. ... @retval -ENETDOWN if the CAN controller is in stopped state. ... @retval -EIO if a general transmit error occurred"}
+}

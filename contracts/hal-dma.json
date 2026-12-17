@@ -1,0 +1,10 @@
+{
+  "calls": [
+    {"name": "HAL_DMA_Start_IT", "type": "start", "ok": 0, "full": null,
+     "quotes": {"ok": "@retval HAL status ... HAL_OK       = 0x00"}},
+    {"name": "HAL_DMA_Abort_IT", "type": "stop", "ok": 0, "idle": null, "reports": null,
+     "quotes": {"ok": "@retval HAL status ... HAL_OK       = 0x00"}}
+  ],
+  "whole": "C", "cut": "AE", "capacity": null,
+  "quotes": {"whole": "DMA transfer complete callback", "cut": "DMA transfer error callback ... DMA transfer abort callback"}
+}

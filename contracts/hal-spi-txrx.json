@@ -1,0 +1,10 @@
+{
+  "calls": [
+    {"name": "HAL_SPI_TransmitReceive_DMA", "type": "start", "ok": 0, "full": null,
+     "quotes": {"ok": "@retval HAL status ... HAL_OK       = 0x00"}},
+    {"name": "HAL_SPI_Abort_IT", "type": "stop", "ok": 0, "idle": null, "reports": "stop",
+     "quotes": {"ok": "@retval HAL status ... HAL_OK       = 0x00", "reports": "abort procedure could be ... considered as completed only when user abort complete callback is executed (not when exiting function)."}}
+  ],
+  "whole": "C", "cut": "AE", "capacity": null,
+  "quotes": {"whole": "Tx and Rx Transfer completed callback.", "cut": "The HAL_SPI_ErrorCallback()user callback will be executed when a communication error is detected ... At abort completion, call user abort complete callback"}
+}

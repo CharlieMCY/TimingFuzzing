@@ -1,0 +1,10 @@
+{
+  "calls": [
+    {"name": "HAL_IRDA_Transmit_DMA", "type": "start", "ok": 0, "full": null,
+     "quotes": {"ok": "@retval HAL status ... HAL_OK       = 0x00"}},
+    {"name": "HAL_IRDA_AbortTransmit_IT", "type": "stop", "ok": 0, "idle": null, "reports": "stop",
+     "quotes": {"ok": "@retval HAL status ... HAL_OK       = 0x00", "reports": "This procedure performs following operations : ... At abort completion, call user abort complete callback"}}
+  ],
+  "whole": "C", "cut": "AE", "capacity": null,
+  "quotes": {"whole": "At transmission end of transfer HAL_IRDA_TxCpltCallback() is executed", "cut": "a set of Abort Complete Callbacks are provided: ... HAL_IRDA_AbortTransmitCpltCallback() ... Transfer could not be completed properly and is aborted. ... all errors in DMA mode. ... HAL_IRDA_ErrorCallback() user callback is executed."}
+}

@@ -1,0 +1,10 @@
+{
+  "calls": [
+    {"name": "HAL_QSPI_Receive_DMA", "type": "start", "ok": 0, "full": null,
+     "quotes": {"ok": "@retval HAL status ... HAL_OK       = 0x00"}},
+    {"name": "HAL_QSPI_Abort_IT", "type": "stop", "ok": 0, "idle": null, "reports": "request",
+     "quotes": {"ok": "@retval HAL status ... HAL_OK       = 0x00", "reports": "HAL_QSPI_Abort_IT() functions aborts any on-going operation ... In interrupt mode, HAL_QSPI_AbortCpltCallback() will be called when ... the transfer complete bit is set."}}
+  ],
+  "whole": "C", "cut": "AE", "capacity": null,
+  "quotes": {"whole": "HAL_QSPI_RxCpltCallback() will be called when the transfer is complete.", "cut": "AbortCpltCallback : callback when abort is completed. ... Transfer Error callback."}
+}

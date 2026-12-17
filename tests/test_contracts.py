@@ -1,0 +1,124 @@
+"""Tests of the contracts: the model's input, its answers and their check."""
+
+import copy
+import os
+
+import pytest
+
+from host import contracts
+from host.contracts import CONTRACTS, DRIVERS, answer_of, contract_of, documentation, faults, lines_of, places
+
+SOURCE = """\
+#define BLOCK(x) do { x; } while (0)
+#ifdef __cplusplus
+extern "C" {
+#endif
+/** @brief What the caller reads. */
+typedef struct { int State; } Handle;
+/**
+  * @brief  Sends a
+  *         block; "{" is no brace.
+  * @retval 0 Accepted.
+  */
+#if defined(WIDE)
+int Tape_Write(Handle *h, long n)
+#else
+int Tape_Write(Handle *h, int n)
+#endif
+{
+  /* the secret { of the code */
+  if (n == '}') { return 1; }
+  return 0;
+}
+/** @brief The inside of the driver. */
+static void Tape_Irq(Handle *h)
+{
+  h->State = 0;
+}
+__weak void Tape_Done(Handle *h)
+{
+  (void)h;
+}
+#ifdef __cplusplus
+}
+#endif
+"""
+
+ANSWER = {
+    "calls": [{"name": "Tape_Write", "type": "start", "ok": 0, "full": None, "quotes": {"ok": "@retval 0 Accepted."}}],
+    "whole": "C", "cut": "", "capacity": None, "quotes": {"whole": "Sends a block"},
+}
+
+
+@pytest.fixture
+def tape(tmp_path, monkeypatch):
+    """An invented driver with one call and its documentation."""
+    (tmp_path / "tape.c").write_text(SOURCE)
+    monkeypatch.setenv("WS", str(tmp_path))
+    monkeypatch.setitem(DRIVERS, "tape", {"documentation": ["tape.c"], "speeds": [1000], "most": 4, "clocks": [1, 2]})
+    monkeypatch.setattr(contracts, "adapter", lambda driver: "const adapter_call adapter_calls[] = { tx };\n"
+                                                             "HAL_NOTE('C', Tape_Done, Handle)\n")
+    return str(tmp_path / "tape.c")
+
+
+def test_the_documentation_holds_no_code(tape):
+    text = documentation(tape)
+    assert "int Tape_Write(Handle *h, int n)\n#endif\n;" in text and "__weak void Tape_Done(Handle *h)\n;" in text
+    assert "typedef struct { int State; } Handle;" in text and "do { x; } while (0)" in text
+    for hidden in ("secret", "return", "Tape_Irq", "inside of the driver", "(void)h"):
+        assert hidden not in text
+
+
+def test_the_prompt_holds_the_task_the_adapter_and_the_documentation(tape):
+    text = contracts.prompt("tape")
+    assert text.startswith("# Task") and "HAL_NOTE('C', Tape_Done, Handle)" in text
+    assert "# Documentation: tape.c" in text and "@retval 0 Accepted." in text
+
+
+def test_a_quotation_is_found_whatever_the_white_space(tape):
+    assert lines_of("Sends a block;", SOURCE) == [8]
+    assert lines_of("block; \"{\" is", SOURCE) == [9]
+    assert lines_of("@brief", SOURCE) == [5, 8, 22]
+    assert lines_of("Sends two blocks", SOURCE) == []
+    assert places("tape", "Sends a block ... @retval 0 Accepted. ... secret") == ["tape.c:8", "tape.c:10", None]
+
+
+def test_a_repeated_passage_is_taken_from_the_function(tape):
+    assert places("tape", "@brief") == ["tape.c:5"]
+    assert places("tape", "@brief", "Tape_Write") == ["tape.c:8"]
+
+
+def test_an_answer_becomes_a_contract(tape):
+    contract = contract_of(ANSWER, DRIVERS["tape"])
+    assert (contract.calls[0].ok, contract.calls[0].full, contract.calls[0].most) == (0, None, 4)
+    assert (contract.whole, contract.capacity, contract.duration(3), contract.speeds) == ("C", None, 7, (1000,))
+
+
+@pytest.mark.parametrize("change, text", [
+    (lambda a: None, None),
+    (lambda a: a["calls"].append(a["calls"][0]), "2 calls, the adapter has 1"),
+    (lambda a: a.update(cut="Z", quotes={**a["quotes"], "cut": "Sends a"}), "letter Z"),
+    (lambda a: a.update(cut="C", quotes={**a["quotes"], "cut": "Sends a"}), "given twice"),
+    (lambda a: a["calls"][0].update(full=2), "full is 2, its quotation is None"),
+    (lambda a: a.update(capacity=None, quotes={**a["quotes"], "capacity": "Sends a"}), "capacity is None"),
+    (lambda a: a["quotes"].update(whole="Sends the block"), "not in the documentation: Sends the block"),
+    (lambda a: a["quotes"].update(whole="the secret"), "not in the documentation: the secret"),
+    (lambda a: a["calls"][0].update(ok=None, quotes={}), "ok is needed"),
+])
+def test_the_check_finds_what_is_wrong(tape, change, text):
+    answer = copy.deepcopy(ANSWER)
+    change(answer)
+    bad = faults("tape", answer)
+    assert len(bad) == (text is not None) and (text is None or text in bad[0])
+
+
+def test_every_driver_has_an_adapter_and_a_contract():
+    adapters = os.path.join(contracts.REPO, "firmware", "target", "adapters")
+    assert {name for name in os.listdir(adapters) if os.path.isdir(os.path.join(adapters, name))} == set(DRIVERS) == set(CONTRACTS)
+
+
+@pytest.mark.parametrize("driver", DRIVERS)
+def test_every_quotation_is_in_the_documentation(driver):
+    if not all(os.path.exists(path) for path in contracts.sources(driver)):
+        pytest.skip("the sources of the driver are not there (README Section 2.1)")
+    assert faults(driver, answer_of(driver)) == []

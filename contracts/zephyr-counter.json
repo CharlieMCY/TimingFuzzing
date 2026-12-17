@@ -1,0 +1,10 @@
+{
+  "calls": [
+    {"name": "counter_set_channel_alarm", "type": "start", "ok": 0, "full": -16,
+     "quotes": {"ok": "@retval 0 If successful.", "full": "@retval -EBUSY  if alarm is already active."}},
+    {"name": "counter_cancel_channel_alarm", "type": "stop", "ok": 0, "idle": null, "reports": "return",
+     "quotes": {"ok": "@retval 0 If successful.", "reports": "Cancel an alarm on a channel. ... @retval 0 If successful."}}
+  ],
+  "whole": "C", "cut": null, "capacity": 1,
+  "quotes": {"whole": "Callback called on alarm (cannot be NULL). ... Number of ticks that triggers the alarm.", "capacity": "Set a single shot alarm on a channel. ... @retval -EBUSY  if alarm is already active."}
+}

@@ -1,0 +1,10 @@
+{
+  "calls": [
+    {"name": "HAL_DMA2D_Start_IT", "type": "start", "ok": 0, "full": null,
+     "quotes": {"ok": "@retval HAL status ... HAL_OK       = 0x00"}},
+    {"name": "HAL_DMA2D_Abort", "type": "stop", "ok": 0, "idle": null, "reports": null,
+     "quotes": {"ok": "@retval HAL status ... HAL_OK       = 0x00"}}
+  ],
+  "whole": "C", "cut": "E", "capacity": null,
+  "quotes": {"whole": "XferCpltCallback : callback for transfer complete.", "cut": "XferErrorCallback : callback for transfer error."}
+}
