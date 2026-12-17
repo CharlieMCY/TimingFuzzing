@@ -1,12 +1,15 @@
 """Tests of host.serialport, with a pseudo-terminal playing the board."""
 
 import os
+import termios
 import threading
+import time
 
 import pytest
 import serial
 
-from host.serialport import CANCEL, MAX_LINE, LineTooLong, Port, PortTimeout
+from host import serialport
+from host.serialport import CANCEL, MAX_LINE, LineTooLong, Port, PortStuck, PortTimeout
 
 
 def test_open_discards_output_that_arrives_right_after(board):
@@ -95,3 +98,26 @@ def test_second_open_is_refused(board):
     with Port(path, quiet=0.05):
         with pytest.raises(serial.SerialException):
             Port(path, quiet=0.05)
+
+
+def test_a_bridge_that_takes_no_data_raises_instead_of_waiting_forever(board, monkeypatch):
+    _, path = board
+    monkeypatch.setattr(serialport, "SEND_LIMIT", 0.1)
+    with Port(path, quiet=0.05) as port:
+        monkeypatch.setattr(type(port._ser), "out_waiting", property(lambda self: 5))
+        start = time.monotonic()
+        with pytest.raises(PortStuck):
+            port.write_line("PING")
+        assert time.monotonic() - start < 1.0
+
+
+def test_a_full_output_buffer_raises_instead_of_waiting_forever(board, monkeypatch):
+    _, path = board
+    monkeypatch.setattr(serialport, "SEND_LIMIT", 0.1)
+    with Port(path, quiet=0.05) as port:
+        termios.tcflow(port._ser.fd, termios.TCOOFF)  # the kernel accepts no more output
+        start = time.monotonic()
+        for _ in range(3):
+            with pytest.raises(PortStuck):
+                port.write_line("PING")
+        assert time.monotonic() - start < 1.0

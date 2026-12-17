@@ -20,6 +20,9 @@ import serial
 MAX_LINE = 4096
 """Longest accepted line in bytes, without its LF."""
 
+SEND_LIMIT = 2.0
+"""Longest time in seconds for a request to leave the host."""
+
 CANCEL = b"\x03\x03"
 """Ctrl+C twice. Ctrl+C makes the board drop its partial input line; the
 second one acts if the first only ends an unfinished escape sequence."""
@@ -46,6 +49,10 @@ class LineTooLong(PortError):
     """More than MAX_LINE bytes arrived without an LF."""
 
 
+class PortStuck(PortError):
+    """The serial bridge does not take data."""
+
+
 class Port:
     """One serial port with line-based reads.
 
@@ -58,7 +65,7 @@ class Port:
         self.quiet = quiet
         self.limit = limit
         self._buf = bytearray()
-        self._ser = serial.Serial(path, baud, timeout=0.02, exclusive=True)
+        self._ser = serial.Serial(path, baud, timeout=0.02, write_timeout=SEND_LIMIT, exclusive=True)
         try:
             self.discarded = self.drain()
         except BaseException:
@@ -98,14 +105,31 @@ class Port:
         Input that reached the board before this session stays in its line
         buffer and would join the next request. Returns the discarded output.
         """
-        self._ser.write(keys)
-        self._ser.flush()
+        self._send(keys)
         return self.drain()
 
     def write_line(self, text: str, eol: bytes = b"\n") -> None:
         """Send `text` and `eol`. The bench protocol ends lines with LF."""
-        self._ser.write(text.encode("ascii") + eol)
-        self._ser.flush()
+        self._send(text.encode("ascii") + eol)
+
+    def _send(self, data: bytes) -> None:
+        """Write `data` and wait until the serial bridge has taken it.
+
+        A bridge can stop taking data (seen with the ST-LINK virtual COM port).
+        Without a time limit, a write then waits forever once the kernel's
+        buffer is full, and so does tcdrain, which pyserial's flush uses.
+        """
+        deadline = time.monotonic() + SEND_LIMIT
+        try:
+            self._ser.write(data)
+            while self._ser.out_waiting:
+                if time.monotonic() >= deadline:
+                    raise serial.SerialTimeoutException
+                time.sleep(0.0005)
+        except serial.SerialTimeoutException:
+            self._ser.reset_output_buffer()
+            raise PortStuck(f"{self.path}: the serial bridge took no data for {SEND_LIMIT:.0f} s, "
+                            "unplug the board and plug it in again") from None
 
     def read_line(self, timeout: float) -> str:
         """Return the next complete line without LF, CR and NUL bytes."""
