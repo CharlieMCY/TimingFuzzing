@@ -54,7 +54,7 @@ A second abort is accepted while the first one is still running, and both share 
 | [hal-spi-tx-2](../patches/hal-spi-tx-2.diff) | `HAL_SPI_Abort_IT` | The same, from another cause: a write to `CR2` takes back a change of the interrupt | no | none found |
 | [hal-spi-txrx-1](../patches/hal-spi-txrx-1.diff) | `HAL_SPI_Abort_IT` | Full duplex: the finished transmit DMA is taken for an error. A later abort returns `HAL_ERROR` although it succeeds, and the caller can be blocked for 100 ms | no | none found |
 | [hal-i2c-rx-1](../patches/hal-i2c-rx-1.diff) | `HAL_I2C_Master_Abort_IT` | An interrupt during the call is never served and the firmware freezes, or the driver stays in its abort state for ever | yes | none found |
-| [hal-i2c-rx-2](../patches/hal-i2c-rx-2.diff) | `HAL_I2C_Master_Abort_IT` | An abort while the address is being sent is never reported | yes | none found |
+| [hal-i2c-rx-2](../patches/hal-i2c-rx-2.diff) | `HAL_I2C_Master_Abort_IT` | An abort while the address is being sent is never reported. At the end of the address it is reported, but after the next abort transfers are reported complete one byte too early | yes | none found |
 | [hal-i2c-rx-3](../patches/hal-i2c-rx-3.diff) | `I2C_ITMasterCplt` | A late stop ends the next transfer after its address, and that transfer is never reported | yes | none found |
 | [hal-qspi-rx-1](../patches/hal-qspi-rx-1.diff) | `HAL_QSPI_Abort_IT` | One abort is reported twice | no | none found |
 

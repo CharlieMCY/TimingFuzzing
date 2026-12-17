@@ -66,16 +66,7 @@ A value that the documentation leaves open is `null`. The oracle then counts onl
 
 The shortest duration of a request and the range to test (clock rates, largest size) are set by hand: they come from the format on the wire and are no promise of the driver.
 
-## Comparison
-
-The same cases can run with other ways to choose the moment:
-
-| `--method` | Moments |
-|---|---|
-| `search` | The search above |
-| `random` | Any moment |
-| `order`, `took` | The search with one of its two signs |
-| `calm` | All calls far apart. An alarm here is a fault of the adapter or the contract, so every new driver starts with this run |
+## Baseline
 
 The baseline is a check for crashes, hangs and timeouts on the same rounds: the firmware no longer answers; the last request, long after the others, is refused; or an accepted call never gets its report. It is the usual criterion of fuzzing tools, written for this bench; it is not the program of a publication.
 

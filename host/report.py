@@ -13,7 +13,7 @@ import glob
 import json
 from dataclasses import dataclass, field
 
-from host.campaign import CPU, METHODS, adapter_of, hangs, parse
+from host.campaign import CPU, adapter_of, hangs, parse
 from host.contracts import CONTRACTS
 from host.method import Contract, judge
 
@@ -83,7 +83,7 @@ def main() -> None:
     result = summarize(paths)
     print("| Build | Method | Rounds | Crash, hang, timeout: rounds | Oracle: rounds | Oracle: cases | Broken promises |")
     print("| --- | --- | --- | --- | --- | --- | --- |")
-    for (build, method), s in sorted(result.items(), key=lambda kv: (kv[0][0], METHODS.index(kv[0][1]))):
+    for (build, method), s in sorted(result.items(), key=lambda kv: kv[0]):
         promises = "; ".join(f"{text} ({n})" for text, n in s.promises.most_common())
         print(f"| {build} | {method} | {s.rounds} | {s.hung} | {s.flagged} | {s.hit} of {s.cases} | {promises} |")
 

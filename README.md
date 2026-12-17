@@ -351,19 +351,12 @@ python -m host.campaign $(basename -s .hex firmware/images/*.hex) --out runs/all
 python -m host.report runs/all
 ```
 
-### 4.3 Comparison with random moments
-
-```bash
-python -m host.campaign hal-usart-tx-1.13.5 --method search random --seed 1 2 3 --out runs/compare
-python -m host.report runs/compare
-```
-
-### 4.4 Options
+### 4.3 Options
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--method` | `search` | `search`: the method of this tool. `random`: any moment. `order`, `took`: the search with one of its two signs. `calm`: all calls far apart |
-| `--seed` | `1` | Selects the test cases. With the same seed every method gets the same cases |
+| `--method` | `search` | `search`: the method of this tool. `calm`: all calls far apart (Section 3.4) |
+| `--seed` | `1` | Selects the test cases |
 | `--cases` | `120` | Number of test cases |
 | `--rounds` | `60` | Rounds for each test case |
 | `--out` | `runs/campaign` | Folder for the logs |

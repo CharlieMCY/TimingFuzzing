@@ -5,8 +5,8 @@ import random
 import pytest
 
 from host.contracts import CONTRACTS
-from host.method import (SIGNS, Call, Contract, Note, Search, Start, Stop, judge, new_case, order,
-                         outcome, took)
+from host.method import (Call, Contract, Note, Search, Start, Stop, judge, new_case, order, outcome,
+                         took)
 
 CLOCK = 100
 """Cycles per clock: a byte takes 1000 on the UART and 800 on the SPI bus."""
@@ -127,12 +127,13 @@ def racy(gap, low=41234, high=41244):
     return outcome(calls, [Note("C", 0, None, 0 if late else 10**6)])
 
 
-@pytest.mark.parametrize("method, least, most", [("search", 8, 20), ("order", 18, 20), ("random", 0, 2)])
-def test_the_search_narrows_down_to_a_window(method, least, most):
-    """A window of 10 in 80000 cycles that only the order of events leads to; 60 rounds, 20 runs."""
+@pytest.mark.parametrize("signs, least, most", [((order, took), 8, 20), ((), 0, 2)])
+def test_the_search_narrows_down_to_a_window(signs, least, most):
+    """A window of 10 in 80000 cycles that only the order of events leads to; 60 rounds, 20 runs.
+    Without the signs it is found by chance only."""
     found = 0
     for seed in range(20):
-        search = Search(random.Random(seed), 80000, SIGNS[method])
+        search = Search(random.Random(seed), 80000, signs)
         moments = []
         for i in range(60):
             moments.append(search.choose(i))

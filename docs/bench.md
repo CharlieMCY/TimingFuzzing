@@ -7,7 +7,7 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | Platform, installation and wiring | 1 | Done |
 | Drivers, versions and images | 2 | Done: 17 drivers, 33 images |
 | Contracts | 3 | Done: 17 contracts, written by a language model |
-| Fuzzing | 4 | Done: one campaign per image. Running: comparison with random moments, seeds 1 to 3 |
+| Fuzzing | 4 | Done: one campaign per image, seed 1 |
 | Audit | 5 | Done: 15 causes of alarms, 14 problems. Results in [findings.md](findings.md) |
 | Observer board | [observer.md](observer.md) | Firmware and wiring done. Input capture not started |
 
@@ -26,9 +26,9 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | Zephyr board | `pandora_stm32l496` in `boards/alientek/pandora_stm32l496`, 80 MHz from the HSI PLL, derived from the Zephyr Pandora board files |
 | Debug connection | Under reset. Without reset it fails after power-on while a firmware idles in WFI, because `DBGMCU_CR` is 0 then |
 | Factory firmware | `runs/pandora/factory-flash-20261215.bin`, 524288 bytes, SHA-256 `f0282804b2d0304eb7b292411606445ef924e8745142b77921457c1cc1ed6b9a` (not in the repository) |
-| Host tests | 197 passed, 61 skipped: the skipped ones need a board |
+| Host tests | 196 passed, 61 skipped: the skipped ones need a board |
 | Installation from the README | Repeated in an empty directory on 2026-12-17, without the board: SDK checksums OK, six sources unmodified, host tests without failures |
-| Target tests | 38 passed in 40.4 s, with the observer |
+| Target tests | 38 passed in 40 s with the observer; 29 passed, 9 skipped in 22 s without it |
 | Target serial port | Can stop taking data after hours of use. Unplugging and plugging in the USB cable restores it |
 
 ## Section 2: drivers, versions and images
@@ -54,7 +54,7 @@ Current state of the reference bench. Each entry holds the latest result of its 
 
 | Item | State |
 |---|---|
-| Method | `host/method.py`, `firmware/target/core/bench.c` and `firmware/target/core/adapter.h` unchanged since 2026-12-17 13:13, before all campaigns, except for one comment in `adapter.h` and two cases of the oracle: a stop whose `reports` is `null`, and a stop documented to succeed with nothing open. None of them changes an image or a result |
+| Method | `host/method.py`, `firmware/target/core/bench.c` and `firmware/target/core/adapter.h` unchanged since 2026-12-17 13:13, before all campaigns, except for one comment in `adapter.h`, two cases of the oracle (a stop whose `reports` is `null`, a stop documented to succeed with nothing open) and the removal of other ways to choose the moment. None of them changes an image or a result |
 | `search`, seed 1 | 33 images with 7200 rounds each, about 3 minutes per image. Logs in `runs/drivers-2026-12-17` (not in the repository) |
 | `python -m host.minimal` | 18 builds with HAL 1.13.6, 8000 rounds each, about 1 minute per build |
 
@@ -69,4 +69,4 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | Firmware | `build/f767/observer.bin`, SHA-256 in `configs/observer.sha256`; HSI 16 MHz, USART1 at 115108 baud. The H743 variant compiles and has not run |
 | Serial transfers | The CH340 loses USB packets: 11 of 300 lines of 3200 characters arrived with bytes missing. The reply checksums catch every loss: of 500 lines, 489 intact, 11 rejected, none damaged and accepted |
 | Wiring check | `wiring OK` in 5 of 5 runs and after a power cycle of both boards |
-| Tests with both boards | 206 passed in 124 s |
+| Tests with both boards | 257 passed in 125 s |

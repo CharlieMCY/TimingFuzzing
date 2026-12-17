@@ -1,10 +1,9 @@
 """Run test cases on the target board and log every round (README Section 4).
 
-    python -m host.campaign <build>... [--method search random calm] [--seed 1 2 3] [--out runs/<name>]
+    python -m host.campaign <build>... [--method calm] [--seed 1 2 3] [--out runs/<name>]
 
-Methods: `search` is the method of docs/method.md. For comparison, `random`
-tries any moment, `order` and `took` use one of its two signs. `calm` keeps all
-calls far apart: an alarm there is a fault of the adapter or the contract.
+Methods: `search` is the method of docs/method.md. `calm` tries any moment and
+keeps all calls far apart: an alarm there is a fault of the adapter or the contract.
 
 Each combination of build, method and seed gives one log. Finished logs are
 kept, so the same command continues after a stop.
@@ -23,7 +22,7 @@ import time
 
 from host import openocd
 from host.contracts import CONTRACTS
-from host.method import SIGNS, Call, Contract, Note, Search, Start, new_case, outcome
+from host.method import Call, Contract, Note, Search, Start, new_case, outcome
 from host.openocd import Probe
 from host.protocol import Board, BoardError
 from host.serialport import Port, PortError, PortStuck
@@ -34,7 +33,7 @@ LAST = 8
 """Size of the last request of a round, which shows whether the driver still works."""
 PAUSE = CPU // 2000
 """0.5 ms: more than any driver needs after a transfer."""
-METHODS = [*SIGNS, "calm"]
+METHODS = ["search", "calm"]
 IMAGES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "firmware", "images")
 """The images used for the results."""
 
@@ -149,7 +148,9 @@ def campaign(target, contract: Contract, method: str, seed: int, cases: int, rou
         busy = clock * sum(contract.duration(size) for kind, size in calls
                            if isinstance(contract.calls[kind], Start))
         settle = round((busy + clock * contract.duration(last)) / CPU * 1.1e6) + 1000
-        search = Search(random.Random(f"{method} {seed} {number}"), high, SIGNS.get(method, ()))
+        search = Search(random.Random(f"{method} {seed} {number}"), high)
+        if method == "calm":
+            search.signs = ()
         for i in range(rounds):
             gaps[varied] = search.choose(i)
             steps = [(kind, size, round(gap + apart) if j else 0)

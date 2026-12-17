@@ -240,10 +240,6 @@ class Search:
         insort(self.points, (moment, what))
 
 
-SIGNS = {"search": (order, took), "order": (order,), "took": (took,), "random": ()}
-"""Signs of the method and, for comparison, of its parts and of random moments."""
-
-
 # ---- test cases: any calls in any order -------------------------------------
 
 CALLS_MIN, CALLS_MAX = 2, 4
