@@ -13,10 +13,9 @@ import pytest
 from host.protocol import Board, seal
 from host.serialport import Port
 
-from hwboards import OBSERVER_PING, flash_observer, reply
+from hwboards import OBSERVER_PING, flash_observer, needs, reply
 
-pytestmark = pytest.mark.skipif(os.environ.get("BENCH_HW") != "1",
-                                reason="set BENCH_HW=1 to use the connected boards")
+pytestmark = needs("OBS")
 
 
 @pytest.fixture(scope="module")

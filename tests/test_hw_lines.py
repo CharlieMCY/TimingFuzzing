@@ -1,4 +1,4 @@
-"""Line handling of docs/protocol.md on both bench boards.
+"""Line handling of docs/protocol.md on each connected board.
 
 Run with BENCH_HW=1 after `source ./env.sh`. The tests flash the observer and
 target firmware (tests/hwboards.py) and leave them running.
@@ -13,17 +13,14 @@ import serial
 from host.protocol import ChecksumError, seal, unseal
 from host.serialport import Port, PortError
 
-from hwboards import OBSERVER_PING, TARGET_PING, flash_observer, flash_target, reply
-
-pytestmark = pytest.mark.skipif(os.environ.get("BENCH_HW") != "1",
-                                reason="set BENCH_HW=1 to use the connected boards")
+from hwboards import OBSERVER_PING, TARGET_PING, flash_observer, flash_target, needs, reply
 
 BOARDS = {"observer": ("OBS", flash_observer, OBSERVER_PING),
           "target": ("TGT", flash_target, TARGET_PING)}
 UNKNOWN = seal("ERR 0 UNKNOWN")
 
 
-@pytest.fixture(scope="module", params=sorted(BOARDS))
+@pytest.fixture(scope="module", params=[pytest.param(name, marks=needs(BOARDS[name][0])) for name in BOARDS])
 def board(request):
     env, flash, ping = BOARDS[request.param]
     flash()
