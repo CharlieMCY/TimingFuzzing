@@ -1,707 +1,506 @@
 # STM32 Timing Fuzzing Bench
 
-A two-board bench for timing fuzzing of STM32 firmware. The target board runs the firmware under test and issues API calls at chosen moments. The observer board timestamps the target's signals with timer input capture. The host plans the test cases, flashes the firmware versions to compare, and collects the results.
+This tool finds timing problems in STM32 peripheral drivers that work in the background: a call starts a transfer and returns, and an interrupt reports the end later. It makes the calls of a driver at chosen moments on the real chip, and compares every return value and every callback with what the documentation of the driver promises.
 
-| Part | Role | Hardware used here |
-|---|---|---|
-| Host | Plans test cases, flashes firmware, collects results | Ubuntu 22.04.5 LTS, ARM64 |
-| Target board | Runs the firmware under test | Alientek Pandora STM32L496VET6 |
-| Observer board | Timestamps target signals | Alientek Apollo STM32F767 or STM32H743 |
-
-The repository includes one example: [Zephyr STM32 UART driver](#example-zephyr-stm32-uart-driver).
-
-Open every terminal in the repository root. The serial protocol of the boards is in [docs/protocol.md](docs/protocol.md). Measured results are in [docs/bench.md](docs/bench.md).
-
-## 1. Hardware
-
-### 1.1 Parts
-
-| Part | Connects |
+| Part | Place |
 |---|---|
-| USB data cable | Host to the target board's on-board debugger and serial port (Pandora: `ST_LINK` connector, next to the ON/OFF switch) |
-| USB data cable | Host to the observer board's USB-to-serial connector, also used to flash the observer |
-| Jumper wires, 10 to 15 cm | Target signals to observer inputs, and ground to ground |
+| Method: test cases, search and oracle. The same for every driver | [host/method.py](host/method.py), described in [docs/method.md](docs/method.md) |
+| Firmware core. The same for every driver | [firmware/target/core](firmware/target/core) |
+| Adapter: the calls and callbacks of one driver, in C | [firmware/target/adapters](firmware/target/adapters) |
+| Contract: what the documentation of one driver promises, written by a language model | [contracts](contracts) |
 
-### 1.2 Target board serial jumpers (Pandora)
+The results are in [docs/findings.md](docs/findings.md), the state of the reference bench in [docs/bench.md](docs/bench.md).
 
-1. Power off Pandora and turn it with the two USB connectors pointing right.
-2. Find the 2×2 header labelled TXD and RXD. Pin 1 is the square pad at the bottom right.
-3. Fit the two jumpers horizontally:
+## 1. Platform, installation and wiring
+
+### 1.1 Platform
+
+| Part | Used here |
+|---|---|
+| Host | Ubuntu 22.04.5 LTS, ARM64, Python 3.10, 8 GB of free disk space |
+| Board | Alientek Pandora with STM32L496VET6 and on-board ST-LINK ([documentation](https://www.openedv.com/docs/boards/iot/zdyz_panduola.html)) |
+| Cable | One USB data cable |
+
+### 1.2 Wiring
+
+1. Power off the board and turn it with the two USB connectors pointing right.
+2. Find the 2×2 header labelled TXD and RXD. Pin 1 is the square pad at the bottom right. Fit the two jumpers horizontally:
 
 | Jumper | Connects |
 |---|---|
 | Top row, pin 3 to pin 2 | `UART1_RX` (PA10) to `STLINK_TX` |
 | Bottom row, pin 4 to pin 1 | `UART1_TX` (PA9) to `STLINK_RX` |
 
-Leave the `USB_OTG` connector unused. Boot from internal Flash.
+3. Connect the `ST_LINK` USB connector, next to the ON/OFF switch, to the host, and switch the board on. If Ubuntu runs in a virtual machine, attach the whole `STM32 STLink` USB device to it.
 
-### 1.3 Signal connections
+Leave all other pins and the `USB_OTG` connector unconnected. A second board can watch the signals of this one; no result needs it ([docs/observer.md](docs/observer.md)).
 
-Power off both boards. Connect each target signal to an observer capture input, and connect the grounds. If both Apollo boards are available, use the F767.
-
-| Observer input | Apollo F767 | Apollo H743 |
-|---|---|---|
-| Capture channel 1 (TIM3 CH1) | PC6 | PC6 |
-| Capture channel 2 (TIM3 CH2) | PC7 | PC7 |
-| Ground | GND | GND |
-
-Wiring for the [Zephyr STM32 UART driver](#example-zephyr-stm32-uart-driver) example:
-
-| Observer input | Pandora | Target signal |
-|---|---|---|
-| Capture channel 1 | J3-2, PB10 | USART3 TX |
-| Capture channel 2 | J3-3, PB12 | Marker GPIO |
-| Ground | J3-10, GND | Ground |
-
-- **Pandora J3** runs along the top edge. In its inner row, pin 1 is the square pad at the right end. Counting to the left: PC4, PB10, PB12, PB14. Pin 10, at the left end, is GND. Leave pin 11 (3V3) unconnected.
-- **Apollo** pins are labelled PC6 and PC7. On older F767 base boards use connector P7: `DCMI_D0` is PC6 and `DCMI_D1` is PC7. On the H743, find PC6 and PC7 in the base-board schematic. Remove any expansion module that uses these pins.
-- **Apollo serial jumpers** connect the USB-to-serial bridge to USART1: RXD to PA9, TXD to PA10. Keep BOOT0 at the normal-boot position. The bridge's DTR and RTS lines drive reset and BOOT0, so the host resets and flashes the observer over this cable (Section 5).
-
-### 1.4 Schematics
-
-- Pandora: [documentation](https://www.openedv.com/docs/boards/iot/zdyz_panduola.html)
-- Apollo F767: [documentation](https://www.openedv.com/docs/boards/stm32/zdyz_stm32f767_apollo.html)
-- Apollo H743: [documentation](https://www.openedv.com/docs/boards/stm32/zdyz_stm32h743_apollo.html), [V2 documentation](https://www.openedv.com/docs/boards/stm32/zdyz_stm32h743_apolloV2.html)
-
-## 2. Ubuntu setup
-
-### 2.1 Install tools (once)
-
-1. Check the system:
-
-```bash
-grep PRETTY_NAME /etc/os-release   # Ubuntu 22.04.5 LTS
-uname -m                           # aarch64
-python3 --version                  # Python 3.10.x
-df -h "$HOME"                      # 8 GB or more available
-```
-
-2. Check that the arm64 `jammy-updates` source is enabled:
-
-```bash
-grep -rhE '^deb .*ubuntu-ports/? +jammy-updates' /etc/apt/sources.list /etc/apt/sources.list.d/
-```
-
-If nothing is printed, add it:
-
-```bash
-echo 'deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports/ jammy-updates main restricted universe multiverse' \
-  | sudo tee /etc/apt/sources.list.d/ports-jammy-updates.list
-```
-
-3. Install the packages:
+### 1.3 Packages
 
 ```bash
 sudo apt update
-sudo apt install --yes git curl wget ca-certificates xz-utils file nano \
-  build-essential cmake ninja-build gperf ccache device-tree-compiler \
-  python3-dev python3-pip python3-venv python3-setuptools python3-wheel \
-  libmagic1 libusb-1.0-0 libtinfo6 libncursesw6 usbutils udev telnet unzip psmisc stm32flash
-cmake --version                    # cmake version 3.22.1
-dpkg-query -W stm32flash           # stm32flash 0.5+git20200914+2b0f078-1
+sudo apt install --yes git curl wget ca-certificates xz-utils file build-essential cmake ninja-build \
+  python3-dev python3-venv libusb-1.0-0 usbutils
+sudo usermod -aG dialout,plugdev "$USER"         # then log out and log in again
 ```
 
-4. Add your user to the serial-port and debug-probe groups:
+### 1.4 Python environment and toolchain
 
-```bash
-sudo usermod -aG dialout,plugdev "$USER"
-```
-
-5. Keep ModemManager off the bench serial ports:
-
-```bash
-sudo install -m 0644 configs/90-bench-serial.rules /etc/udev/rules.d/90-bench-serial.rules
-sudo udevadm control --reload-rules
-```
-
-6. Log out of the Ubuntu session, log back in, and check:
-
-```bash
-id -nG                             # includes dialout and plugdev
-```
-
-### 2.2 Python environment (once)
+1. Create the environment. Open every terminal in the repository root and start it with `source ./env.sh`:
 
 ```bash
 mkdir -p .work/downloads .work/z1 build runs
 python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install 'west==1.5.0'
-west --version                     # West version: v1.5.0
-```
-
-### 2.3 Every new terminal
-
-```bash
 source ./env.sh
+python -m pip install -r configs/python-versions.txt
 ```
 
-`env.sh` activates `.venv`, puts the ARM toolchain on `PATH`, changes to the repository root, and sets the variables used below: `LAB` (repository root), `WS`, `OUT`, `BOARD_ROOT`, `ZEPHYR_SDK_INSTALL_DIR`, `SDKHOST`, `OCD`, `OPENOCD_SCRIPTS`, and the two Zephyr commits of the example, `FIX` and `OLD`. It also defines `tgt_ocd`, which runs OpenOCD on the target probe (`TGT_SN` and `TGT_CFG`, Section 4.1) and connects under reset, and `obs_stm32flash`, which runs `stm32flash` on the observer's ROM bootloader (`OBS` and `OBS_GPIO`, Section 5.1).
-
-## 3. Zephyr and toolchain (once)
-
-### 3.1 Download Zephyr
-
-1. Fetch each Zephyr version under test into its own tree. For the example, fetch `$FIX` and add `$OLD` as a second worktree:
+2. Install the Zephyr SDK 0.17.0 with compiler and OpenOCD:
 
 ```bash
-cd "$WS"
-git init zephyr
-git -C zephyr remote add origin https://github.com/zephyrproject-rtos/zephyr.git
-git -C zephyr fetch --depth=2 origin "$FIX"
-git -C zephyr checkout --detach "$FIX"
-git -C zephyr worktree add --detach "$WS/zephyr-before" "$OLD"
-git -C zephyr diff --name-only "$OLD" "$FIX"   # drivers/serial/uart_stm32.c
-cat zephyr/SDK_VERSION                         # 0.17.0
-```
-
-2. Fetch the modules and the Python requirements:
-
-```bash
-cd "$WS"
-west init -l zephyr
-west update --narrow -o=--depth=1 cmsis cmsis_6 hal_stm32
-python -m pip install -r "$LAB/configs/python-versions.txt"
-python -m pip check                            # No broken requirements found.
-west list -f '{name} {revision}' cmsis cmsis_6 hal_stm32
-west boards --board-root "$LAB" | grep pandora_stm32l496   # pandora_stm32l496
-```
-
-The revisions must start with `cmsis d1b8b20b`, `cmsis_6 783317a3` and `hal_stm32 6e4716f8`.
-
-### 3.2 Install the Zephyr SDK 0.17.0
-
-1. Download and verify:
-
-```bash
-cd "$LAB/.work/downloads"
-SDK_URL=https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v0.17.0
-BASE_PKG="zephyr-sdk-0.17.0_linux-$(uname -m)_minimal.tar.xz"
-ARM_PKG="toolchain_linux-$(uname -m)_arm-zephyr-eabi.tar.xz"
-curl -fL --retry 3 -o sha256.sum "$SDK_URL/sha256.sum"
-curl -fL --retry 3 -o "$BASE_PKG" "$SDK_URL/$BASE_PKG"
-curl -fL --retry 3 -o "$ARM_PKG" "$SDK_URL/$ARM_PKG"
-grep -F "  $BASE_PKG" sha256.sum | sha256sum -c -   # OK
-grep -F "  $ARM_PKG" sha256.sum | sha256sum -c -    # OK
-```
-
-2. Extract and install the host tools:
-
-```bash
-tar -xJf "$BASE_PKG" -C "$LAB/.work"
-tar -xJf "$ARM_PKG" -C "$ZEPHYR_SDK_INSTALL_DIR"
-cd "$ZEPHYR_SDK_INSTALL_DIR"
-./setup.sh -h
+cd .work/downloads
+for file in sha256.sum "zephyr-sdk-0.17.0_linux-$(uname -m)_minimal.tar.xz" "toolchain_linux-$(uname -m)_arm-zephyr-eabi.tar.xz"; do
+  curl -fLO --retry 3 "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v0.17.0/$file"
+done
+sha256sum -c --ignore-missing sha256.sum         # two files OK
+tar -xJf zephyr-sdk-*.tar.xz -C "$LAB/.work"
+tar -xJf toolchain_*.tar.xz -C "$ZEPHYR_SDK_INSTALL_DIR"
+"$ZEPHYR_SDK_INSTALL_DIR/setup.sh" -h            # All done.
 cd "$LAB"
+arm-zephyr-eabi-gcc --version | head -n 1        # arm-zephyr-eabi-gcc (Zephyr SDK 0.17.0) 12.2.0
+"$OCD" --version                                 # Open On-Chip Debugger 0.11.0+dev-00728-gb6f95a16c
 ```
 
-3. Check the tools:
+### 1.5 Connect the board
+
+1. Allow access to the probe and the serial port, then unplug the board and plug it in again:
 
 ```bash
-arm-zephyr-eabi-gcc --version | head -n 1    # arm-zephyr-eabi-gcc (Zephyr SDK 0.17.0) 12.2.0
-arm-zephyr-eabi-gdb --version | head -n 1    # GNU gdb (Zephyr SDK 0.17.0) 12.1
-"$OCD" --version                             # Open On-Chip Debugger 0.11.0+dev-00728-gb6f95a16c
-ls "$OPENOCD_SCRIPTS"/target/stm32{l4x,f7x,h7x}.cfg
-```
-
-4. Install the ST-LINK udev rules, then unplug and replug any connected probe:
-
-```bash
-sudo install -m 0644 "$SDKHOST/share/openocd/contrib/60-openocd.rules" /etc/udev/rules.d/60-openocd.rules
+sudo install -m 0644 configs/90-bench-serial.rules "$SDKHOST/share/openocd/contrib/60-openocd.rules" /etc/udev/rules.d/
 sudo udevadm control --reload-rules
 ```
 
-### 3.3 Build two upstream samples
-
-The target board definition is `boards/alientek/pandora_stm32l496`. West finds it through `BOARD_ROOT`, which `env.sh` sets.
-
-1. Build Hello World and the GPIO shell:
+2. Save the names of the port and the probe. `env.sh` loads them in every new terminal:
 
 ```bash
-cd "$WS"
-west build --build-opt=-j4 -b pandora_stm32l496 -d "$OUT/hello" \
-  zephyr/samples/hello_world -- \
-  -DCONFIG_DEBUG_INFO=y -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-west build --build-opt=-j4 -b pandora_stm32l496 -d "$OUT/shell" \
-  zephyr/samples/subsys/shell/shell_module -- \
-  -DCONFIG_GPIO_SHELL=y -DCONFIG_DEBUG_INFO=y -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-cd "$LAB"
-```
-
-If the build runs out of memory, use `--build-opt=-j1`.
-
-2. Check the output:
-
-```bash
-arm-zephyr-eabi-size "$OUT/hello/zephyr/zephyr.elf" "$OUT/shell/zephyr/zephyr.elf"
-grep -E '^CONFIG_(GPIO_SHELL|SHELL_BACKEND_SERIAL)=y' "$OUT/shell/zephyr/.config"
-grep -E 'gpiob:' "$OUT/shell/zephyr/zephyr.dts"   # gpiob: gpio@48000400 {
-sha256sum -c configs/firmware.sha256
-```
-
-Both ELF files must show a non-zero `text` size, both options must be `y`, and both images must report `OK`.
-
-### 3.4 Host tests
-
-```bash
-python -m pytest -q tests                  # 83 passed, 49 skipped
-```
-
-The skipped tests use the boards (Sections 4.2.3, 4.4, 5.3 and 6.2).
-
-## 4. Target board
-
-### 4.1 Connect and identify
-
-1. Power off the target board, check its serial jumpers (Section 1.2), connect its debugger USB connector to the host, and power it on. If Ubuntu runs in a virtual machine, attach the whole `STM32 STLink` USB device to it.
-
-2. Check that the probe and its serial port appear:
-
-```bash
-lsusb | grep -i 0483               # 0483:374b STMicroelectronics ST-LINK/V2.1
-ls -l /dev/serial/by-id/           # usb-STMicroelectronics_STM32_STLink_<serial>-if02 -> ../../ttyACM0
-```
-
-3. Run this line on its own and paste the full `/dev/serial/by-id/...` path of the target:
-
-```bash
-read -r -p 'Target serial port > ' TGT
-```
-
-4. Set the probe serial number and the OpenOCD target configuration, and check access:
-
-```bash
-export TGT
-export TGT_SN="$(udevadm info --query=property --name="$TGT" | sed -n 's/^ID_SERIAL_SHORT=//p')"
+lsusb | grep 0483:374b                           # STMicroelectronics ST-LINK/V2.1
+export TGT=$(ls /dev/serial/by-id/usb-STMicroelectronics_STM32_STLink_*-if02)
+export TGT_SN=$(udevadm info --query=property --name="$TGT" | sed -n 's/^ID_SERIAL_SHORT=//p')
 export TGT_CFG=target/stm32l4x.cfg
-lsusb -v -d 0483: 2>/dev/null | grep iSerial   # same value as $TGT_SN
-stty -F "$TGT" -a | head -n 1                  # no "Permission denied"
-fuser -v "$TGT"                                # no output: the port is free
-udevadm info --query=property --name="$TGT" | grep MM_DEVICE_IGNORE   # ID_MM_DEVICE_IGNORE=1
-```
-
-5. Save the three values; `env.sh` loads them in every new terminal:
-
-```bash
 printf 'export TGT=%q\nexport TGT_SN=%q\nexport TGT_CFG=%q\n' "$TGT" "$TGT_SN" "$TGT_CFG" > configs/local.env
 ```
 
-### 4.2 Chip ID, backup and reset
-
-1. Read the chip ID:
+3. Check the connection. `tgt_ocd` runs OpenOCD on the probe:
 
 ```bash
-tgt_ocd -c init -c 'reset halt' -c 'mdw 0xE0042000' -c 'flash probe 0' -c 'reset run' -c shutdown
+tgt_ocd -c init -c 'reset halt' -c 'flash probe 0' -c 'reset run' -c shutdown    # STM32L49/L4Axx, 512kbytes
 ```
 
-The value at `0xe0042000` ends in `461` (STM32L496). `flash probe` reports `STM32L49/L4Axx` with 512 KB of Flash.
-
-2. Back up the factory firmware:
+4. The tests overwrite the factory firmware. To keep a copy, and to write it back later:
 
 ```bash
-mkdir -p "$LAB/runs/pandora"
-tgt_ocd -c init -c 'reset halt' \
-  -c "dump_image {$LAB/runs/pandora/factory-flash.bin} 0x08000000 0x80000" -c 'reset run' -c shutdown
-sha256sum "$LAB/runs/pandora/factory-flash.bin"
-```
-
-To restore the backup:
-
-```bash
+mkdir -p runs/pandora
+tgt_ocd -c init -c 'reset halt' -c "dump_image {$LAB/runs/pandora/factory-flash.bin} 0x08000000 0x80000" -c 'reset run' -c shutdown
 tgt_ocd -c "program {$LAB/runs/pandora/factory-flash.bin} 0x08000000 verify reset exit"
 ```
 
-3. **Target reset command.** Resets the target through the NRST line of its on-board probe, the same as pressing RESET:
+### 1.6 Check the installation
 
 ```bash
-tgt_ocd -c init -c 'reset run' -c shutdown
+python -m pytest -q tests                        # no failures; tests that need a board are skipped
+BENCH_HW=1 python -m pytest -q tests/test_hw_target_firmware.py tests/test_hw_lines.py -k target    # with the board, no failures
 ```
 
-4. **Target serial terminal.** Open it in a second terminal before running the reset command. Exit with Ctrl+].
+## 2. Drivers under test
+
+### 2.1 Sources
+
+| Source | Version | Download |
+|---|---|---|
+| Zephyr, build label `fixed` | 4.1.99 | [zephyrproject-rtos/zephyr at ccf07d45](https://github.com/zephyrproject-rtos/zephyr/tree/ccf07d45b531ec54cd2fb1eead901c480eecf062) |
+| Zephyr, one commit earlier, build label `before` | 4.1.99 | [zephyrproject-rtos/zephyr at 56446ffb](https://github.com/zephyrproject-rtos/zephyr/tree/56446ffbe80d449628219d3ebe1b4f213ab100f4) |
+| STM32Cube HAL for the STM32L4 as Zephyr ships it, build label `1.13.5` | 1.13.5 | [zephyrproject-rtos/hal_stm32 at 6e4716f8](https://github.com/zephyrproject-rtos/hal_stm32/tree/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx) |
+| CMSIS core headers | 5.9.0 | [zephyrproject-rtos/cmsis at d1b8b20b](https://github.com/zephyrproject-rtos/cmsis/tree/d1b8b20b6278615b00e136374540eb1c00dcabe7) |
+| STM32Cube HAL for the STM32L4, newest release on 2026-12-17, for Section 5.4 | 1.13.6 | [STMicroelectronics/stm32l4xx-hal-driver at 047a8610](https://github.com/STMicroelectronics/stm32l4xx-hal-driver/tree/047a8610c7dc0dcfdb4cd63b86cd3a2cbd3e5899) |
+| CMSIS device files for the STM32L4, for Section 5.4 | 1.7.5 | [STMicroelectronics/cmsis-device-l4 at dc04e41a](https://github.com/STMicroelectronics/cmsis-device-l4/tree/dc04e41afbd7c204cd09f2fa5dd29658efbaff6c) |
+
+Download all of them into `$WS` (`.work/z1`), 1.7 GB on disk. The script also checks that no file differs from its commit:
 
 ```bash
-source ./env.sh
-python -m serial.tools.miniterm "$TGT" 115200 --eol CR
+firmware/sources.sh                              # six lines that end in "unmodified"
 ```
 
-#### 4.2.1 Automated test with Twister
+The sources stay unmodified. A corrected driver is built from a copy.
 
-Close every serial terminal and OpenOCD session on the target first.
+### 2.2 Drivers
 
-1. Check the test case, and check that the serial port and the probe are free:
+A driver has the same name everywhere: adapter, contract, builds and logs.
+
+| Driver | Calls | Source file | Hardware |
+|---|---|---|---|
+| `zephyr-uart-tx` | `uart_tx`, `uart_tx_abort` | [uart_stm32.c](https://github.com/zephyrproject-rtos/zephyr/blob/ccf07d45b531ec54cd2fb1eead901c480eecf062/drivers/serial/uart_stm32.c) | USART3 TX on PB10 |
+| `zephyr-spi` | `spi_transceive_cb` | [spi_ll_stm32.c](https://github.com/zephyrproject-rtos/zephyr/blob/ccf07d45b531ec54cd2fb1eead901c480eecf062/drivers/spi/spi_ll_stm32.c) | SPI2 on PB13, PB15 |
+| `zephyr-can-tx` | `can_send`, `can_stop` with `can_start` | [can_stm32_bxcan.c](https://github.com/zephyrproject-rtos/zephyr/blob/ccf07d45b531ec54cd2fb1eead901c480eecf062/drivers/can/can_stm32_bxcan.c) | CAN1, internal loopback |
+| `zephyr-counter` | `counter_set_channel_alarm`, `counter_cancel_channel_alarm` | [counter_ll_stm32_timer.c](https://github.com/zephyrproject-rtos/zephyr/blob/ccf07d45b531ec54cd2fb1eead901c480eecf062/drivers/counter/counter_ll_stm32_timer.c) | TIM2 |
+| `zephyr-dma` | `dma_config` with `dma_start`, `dma_stop` | [dma_stm32.c](https://github.com/zephyrproject-rtos/zephyr/blob/ccf07d45b531ec54cd2fb1eead901c480eecf062/drivers/dma/dma_stm32.c) | DMA1, memory to memory |
+| `hal-uart-tx` | `HAL_UART_Transmit_DMA`, `HAL_UART_AbortTransmit_IT` | [stm32l4xx_hal_uart.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_uart.c) | USART3 TX on PB10 |
+| `hal-usart-tx` | `HAL_USART_Transmit_DMA`, `HAL_USART_Abort_IT` | [stm32l4xx_hal_usart.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_usart.c) | USART3 TX on PB10 |
+| `hal-irda-tx` | `HAL_IRDA_Transmit_DMA`, `HAL_IRDA_AbortTransmit_IT` | [stm32l4xx_hal_irda.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_irda.c) | USART3 TX on PB10 |
+| `hal-smartcard-tx` | `HAL_SMARTCARD_Transmit_DMA`, `HAL_SMARTCARD_AbortTransmit_IT` | [stm32l4xx_hal_smartcard.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_smartcard.c) | USART3 TX on PB10 |
+| `hal-spi-tx` | `HAL_SPI_Transmit_DMA`, `HAL_SPI_Abort_IT` | [stm32l4xx_hal_spi.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_spi.c) | SPI2 on PB13, PB15 |
+| `hal-spi-txrx` | `HAL_SPI_TransmitReceive_DMA`, `HAL_SPI_Abort_IT` | [stm32l4xx_hal_spi.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_spi.c) | SPI2 on PB13, PB15 |
+| `hal-i2c-rx` | `HAL_I2C_Master_Receive_DMA`, `HAL_I2C_Master_Abort_IT` | [stm32l4xx_hal_i2c.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_i2c.c) | I2C3 on PC0, PC1, on-board sensor |
+| `hal-qspi-rx` | `HAL_QSPI_Command` with `HAL_QSPI_Receive_DMA`, `HAL_QSPI_Abort_IT` | [stm32l4xx_hal_qspi.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_qspi.c) | On-board flash on PE10 to PE15 |
+| `hal-can-tx` | `HAL_CAN_AddTxMessage`, `HAL_CAN_AbortTxRequest` | [stm32l4xx_hal_can.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_can.c) | CAN1, internal loopback |
+| `hal-adc` | `HAL_ADC_Start_DMA`, `HAL_ADC_Stop_DMA` | [stm32l4xx_hal_adc.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_adc.c) | ADC1, internal reference |
+| `hal-dma` | `HAL_DMA_Start_IT`, `HAL_DMA_Abort_IT` | [stm32l4xx_hal_dma.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_dma.c) | DMA1, memory to memory |
+| `hal-dma2d` | `HAL_DMA2D_Start_IT`, `HAL_DMA2D_Abort` | [stm32l4xx_hal_dma2d.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_dma2d.c) | DMA2D, memory to memory |
+
+### 2.3 Firmware images
+
+The 33 images used for the results are in [firmware/images](firmware/images). `<driver>-<version>.hex` holds the released driver, and `.p1`, `.p12` and `.p123` after the version the driver with its patches 1, 1 and 2, and 1 to 3 from [patches](patches).
 
 ```bash
-cd "$WS/zephyr"
-export ZEPHYR_BASE="$WS/zephyr"
-grep -A1 regex samples/hello_world/sample.yaml   # - "Hello World! (.*)"
-fuser -v "$TGT"                                  # no output
-pgrep -a openocd                                 # no output
+sha256sum -c --quiet configs/target.sha256       # no output
+firmware/images/build.sh hal-spi-tx-1.13.5.p12   # builds it again: hal-spi-tx-1.13.5.p12: same
+firmware/images/build.sh                         # all 33, about 20 minutes
 ```
 
-2. Plan the run. Nothing is flashed:
+To build one driver with a version label of your choice, for another Zephyr tree, or with patches:
 
 ```bash
-export SMOKE="$LAB/runs/pandora/$(date +%Y%m%d-%H%M%S)"
-mkdir -p "$SMOKE"
-python scripts/twister -T samples/hello_world -p pandora_stm32l496/stm32l496xx \
-  --board-root "$LAB/boards" \
-  --device-testing --device-serial "$TGT" --device-serial-baud 115200 \
-  --west-runner openocd --west-flash="--cmd-pre-init=adapter serial $TGT_SN" \
-  -j 1 --dry-run -O "$SMOKE/plan"
-grep -E '"(name|runnable)"' "$SMOKE/plan/testplan.json"
+firmware/target/build.sh hal-spi-tx 1.13.5
+ZEPHYR_BASE="$WS/zephyr-before" firmware/target/build.sh zephyr-uart-tx before
+firmware/target/build.sh hal-spi-tx 1.13.5.p12 patches/hal-spi-tx-1.diff patches/hal-spi-tx-2.diff
 ```
 
-Expected:
+The image is `$OUT/<driver>-<version>/zephyr/zephyr.hex`. The commands of Section 4 take it from there, or from `firmware/images` if there is no such build.
 
-```text
-"name":"samples/hello_world/sample.basic.helloworld",
-"runnable":true,
+## 3. Contracts
+
+### 3.1 Structure
+
+The contract of a driver is the file `contracts/<driver>.json`. It holds what the method needs to know about the driver, and nothing about the inside of the driver or about known problems. This is `contracts/zephyr-uart-tx.json`:
+
+```json
+{
+  "calls": [
+    {"name": "uart_tx", "type": "start", "ok": 0, "full": -16,
+     "quotes": {"ok": "@retval 0 If successful.", "full": "@retval -EBUSY If There is already an ongoing transfer."}},
+    {"name": "uart_tx_abort", "type": "stop", "ok": 0, "idle": -14, "reports": "request",
+     "quotes": {"ok": "@retval 0 If successful.", "idle": "@retval -EFAULT There is no active transmission.", "reports": "Transmitting can be aborted using @ref uart_tx_abort ... #UART_TX_ABORTED event will be generated."}}
+  ],
+  "whole": "D", "cut": "X", "capacity": 1,
+  "quotes": {"whole": "If whole buffer was transmitted #UART_TX_DONE is generated.", "cut": "Transmitting aborted due to timeout or uart_tx_abort call ... UART_TX_ABORTED", "capacity": "@retval -EBUSY If There is already an ongoing transfer."}
+}
 ```
 
-3. Run the test. It flashes the target:
+The oracle has two rules: every answer is right for at least one state the device can be in (rule 1); every accepted request ends exactly once, and what is reported is true (rule 2).
 
-```bash
-python scripts/twister -T samples/hello_world -p pandora_stm32l496/stm32l496xx \
-  --board-root "$LAB/boards" \
-  --device-testing --device-serial "$TGT" --device-serial-baud 115200 \
-  --west-runner openocd --west-flash="--cmd-pre-init=adapter serial $TGT_SN" \
-  -j 1 --inline-logs -O "$SMOKE/run"
-echo "Twister exit code $?"
-```
+| Field | Meaning | Needed for |
+|---|---|---|
+| `calls` | The calls of the adapter, in its order | Test cases |
+| `type` | `start`: the call opens a request, for example a transfer. `stop`: it ends the open requests early | Test cases, both rules |
+| `ok` | Return value that accepts the call | Both rules |
+| `full` | Start: return value when no more request fits | Rule 1 |
+| `idle` | Stop: return value when no request is open | Rule 1 |
+| `capacity` | Number of requests that can be open at the same time | Rule 1 |
+| `reports` | Stop: what tells the caller that the requests have ended. `request`: one callback for each open request. `stop`: one callback for each stop. `return`: the return of the call | Rule 2 |
+| `whole`, `cut` | Callbacks that mean "all data was transferred" and "ended early", as letters of the adapter | Rule 2 |
+| `quotes` | The text of the documentation that states each value | Audit (Section 5.3) |
 
-The output ends with `1 of 1 executed test configurations passed (100.00%)` and `Twister exit code 0`.
+`null` means that the documentation leaves the value open. The oracle then does not judge it.
 
-4. Check the result, then leave the Zephyr tree:
+[contracts/drivers.json](contracts/drivers.json) has one entry for each driver. It is written by hand and promises nothing about the driver:
 
-```bash
-grep -E '"status"' "$SMOKE/run/twister.json"                                # "status":"passed"
-find "$SMOKE/run" -name handler.log -exec grep -ah -F 'Hello World!' {} +   # Hello World! pandora_stm32l496/stm32l496xx
-unset ZEPHYR_BASE
-cd "$LAB"
-```
-
-If the test fails, list the logs with `find "$SMOKE/run" -name '*.log'`:
-
-| Failure | Log |
+| Field | Meaning |
 |---|---|
-| Build | `twister.log`, `build.log` |
-| Flash | `device.log` |
-| No `Hello World!` | `handler.log`; check the serial jumpers (Section 1.2) |
+| `documentation` | Files that the language model reads, below `$WS` |
+| `speeds` | Clock rates to test, in Hz |
+| `most` | Largest request to test, in data units |
+| `clocks` | Shortest duration of a request in clocks: fixed part, part for each data unit. `why` says where it comes from |
 
-#### 4.2.2 Manual flash
+### 3.2 Files for the language model
 
-1. **Target flash command.** Set `TGT_ELF` to the firmware file, then flash it:
-
-```bash
-export TGT_ELF="$OUT/hello/zephyr/zephyr.elf"
-ls -l "$TGT_ELF"
-tgt_ocd -c "program {$TGT_ELF} verify reset exit"
-```
-
-The output includes `** Verified OK **`.
-
-2. Open the target serial terminal (Section 4.2, step 4), then run the target reset command. The output ends with:
-
-```text
-*** Booting Zephyr OS build ccf07d45b531 ***
-Hello World! pandora_stm32l496/stm32l496xx
-```
-
-#### 4.2.3 Host checks on the target
-
-Close the target serial terminal, then run:
-
-```bash
-BENCH_HW=1 python -m pytest -q tests/test_hw_target.py   # 3 passed
-```
-
-The tests flash Hello World, reset the target, and leave Hello World running.
-
-### 4.3 Stop at `main` with GDB
-
-1. Terminal A: start the GDB server. Leave it running once it prints `Listening on port 3333 for gdb connections`:
-
-```bash
-tgt_ocd -c init -c 'reset halt'
-```
-
-2. Terminal B: open the ELF that is on the target:
-
-```bash
-source ./env.sh
-arm-zephyr-eabi-gdb -q "$OUT/hello/zephyr/zephyr.elf"
-```
-
-3. Enter at the `(gdb)` prompt:
-
-```gdb
-target extended-remote 127.0.0.1:3333
-monitor reset halt
-tbreak main
-continue
-bt
-list
-info registers pc sp
-detach
-quit
-```
-
-`continue` stops at `main () at .../samples/hello_world/src/main.c:11`, and `pc` shows `<main>`.
-
-4. Stop the server with Ctrl+C in terminal A, then run the target reset command.
-
-### 4.4 GPIO shell
-
-1. Run the target flash command (Section 4.2.2) with:
-
-```bash
-export TGT_ELF="$OUT/shell/zephyr/zephyr.elf"
-```
-
-2. Open the target serial terminal, run the target reset command, and press Enter. At the `uart:~$` prompt, enter:
-
-```text
-gpio devices
-```
-
-The list includes `gpio@48000400    gpiob`. Leave the pins in their default state and exit with Ctrl+].
-
-3. Host checks on the shell:
-
-```bash
-BENCH_HW=1 python -m pytest -q tests/test_hw_shell.py    # 2 passed
-```
-
-The tests flash the GPIO shell again and leave it running.
-
-## 5. Observer board
-
-### 5.1 Connect and identify
-
-1. Power off both boards, make the signal connections (Section 1.3), connect the observer's USB-to-serial connector to the host, and power both boards on. If Ubuntu runs in a virtual machine, also attach the `USB Serial` device to it.
-
-2. Check that the serial port appears:
-
-```bash
-lsusb | grep -i 1a86               # 1a86:7523 QinHeng Electronics CH340 serial converter
-lsusb -d 1a86:7523 | wc -l         # 1
-ls -l /dev/serial/by-id/           # usb-1a86_USB_Serial-if00-port0 -> ../../ttyUSB0
-```
-
-3. Run this line on its own and paste the full `/dev/serial/by-id/...` path of the observer:
-
-```bash
-read -r -p 'Observer serial port > ' OBS
-```
-
-The bridge has no serial number, so this name identifies it only while no other CH340 is connected.
-
-4. Set the bootloader sequences and check access:
-
-```bash
-export OBS OBS_GPIO='-dtr&rts,dtr,:-dtr&rts,-rts'
-stty -F "$OBS" -a | head -n 1                  # no "Permission denied"
-fuser -v "$OBS"                                # no output: the port is free
-udevadm info --query=property --name="$OBS" | grep MM_DEVICE_IGNORE   # ID_MM_DEVICE_IGNORE=1
-```
-
-`OBS_GPIO` holds the stm32flash `-i` sequences of the Apollo, entry then exit: DTR off with RTS on holds the MCU in reset with BOOT0 high; DTR on starts the ROM bootloader; RTS off starts the application.
-
-5. Save the target and observer values:
-
-```bash
-printf 'export TGT=%q\nexport TGT_SN=%q\nexport TGT_CFG=%q\nexport OBS=%q\nexport OBS_GPIO=%q\n' \
-  "$TGT" "$TGT_SN" "$TGT_CFG" "$OBS" "$OBS_GPIO" > configs/local.env
-```
-
-### 5.2 Chip ID and backup
-
-1. Read the chip ID through the ROM bootloader:
-
-```bash
-obs_stm32flash
-```
-
-The output includes `Device ID    : 0x0451 (STM32F76xxx/77xxx)` (H743: `0x0450`). The observer then restarts its application.
-
-2. Set the chip variables of the observer firmware, then add them to `configs/local.env`.
-
-**F767**
-
-```bash
-export CHIP=f767 FAMILY=stm32f7xx PART=STM32F767xx DMA_RAM=0x20020000
-```
-
-**H743**
-
-```bash
-export CHIP=h743 FAMILY=stm32h7xx PART=STM32H743xx DMA_RAM=0x30000000
-```
-
-```bash
-printf 'export CHIP=%s FAMILY=%s PART=%s DMA_RAM=%s\n' "$CHIP" "$FAMILY" "$PART" "$DMA_RAM" >> configs/local.env
-tail -n 1 configs/local.env    # export CHIP=f767 FAMILY=stm32f7xx PART=STM32F767xx DMA_RAM=0x20020000
-```
-
-3. Back up the factory firmware (F767: 1 MB, H743: 2 MB):
-
-```bash
-mkdir -p "$LAB/runs/apollo"
-obs_stm32flash -r "$LAB/runs/apollo/factory-flash.bin" -S 0x08000000:1048576    # H743: 0x08000000:2097152
-sha256sum "$LAB/runs/apollo/factory-flash.bin"
-```
-
-The read takes about 4 minutes and ends with `Done.`. If it stops with `Failed to read memory at address ...`, run it again: bytes were lost on the USB side.
-
-To restore the backup:
-
-```bash
-obs_stm32flash -w "$LAB/runs/apollo/factory-flash.bin" -v
-```
-
-### 5.3 Observer firmware
-
-The firmware is in `firmware/observer`.
-
-1. Build it:
-
-```bash
-firmware/observer/build.sh
-sha256sum -c configs/observer.sha256                                # build/f767/observer.bin: OK
-arm-zephyr-eabi-objdump -h "$OUT/$CHIP/observer.elf" | grep -E 'isr_vector|\.dma'
-```
-
-`.isr_vector` starts at `08000000` and `.dma` at `DMA_RAM`. The checksum file holds the F767 image.
-
-2. Flash it:
-
-```bash
-obs_stm32flash -w "$OUT/$CHIP/observer.bin" -v    # ... (100.00%) Done.
-```
-
-If flashing stops with an error, run it again. The ROM bootloader cannot be overwritten.
-
-3. Host checks on the observer:
-
-```bash
-BENCH_HW=1 python -m pytest -q tests/test_hw_observer.py tests/test_hw_lines.py -k observer   # 18 passed
-```
-
-The tests flash the observer again and leave it running.
-
-4. Optional check by hand. Exit with Ctrl+]:
-
-```bash
-python -m serial.tools.miniterm "$OBS" 115200 --eol LF
-```
-
-`PING` returns `O 1 f767 4000000 *E07F` and `PINS` returns `P 1 0 *F150`. Every reply ends with a checksum ([docs/protocol.md](docs/protocol.md)).
-
-### 5.4 Wiring check
-
-The target runs the GPIO shell (Section 4.4) and the observer runs its firmware (Section 5.3). Close all serial terminals, then run:
-
-```bash
-python -m host.wirecheck
-```
-
-```text
-observer: O 1 f767 4000000
-step  target                 target 10 12   observer PINS  expected  result
-1     10 and 12 output low   0 0            P 0 0          0 0       OK
-2     10 high                1 0            P 1 0          1 0       OK
-3     12 high                1 1            P 1 1          1 1       OK
-4     10 low                 0 1            P 0 1          0 1       OK
-5     12 low                 0 0            P 0 0          0 0       OK
-6     10 and 12 input        1 0            P 1 0          1 0       OK
-wiring OK
-```
-
-The check sets target pins PB10 and PB12 through the shell, reads them back on the target and with the observer's `PINS`, and leaves them as inputs. A failed check prints a hint: swapped wires, touching wires, or a channel that never changes. For other pins, see `python -m host.wirecheck --help`.
-
-## 6. Target firmware
-
-The firmware is in `firmware/target`. `core` holds the bench protocol on the control port (USART1 by registers) and the marker (PB12); it does not depend on the driver framework. `zephyr` builds it with Zephyr and enables the example's test port. `firmware/common` holds the protocol code shared with the observer. The build name, `<framework>-<class>-<version>`, is the second field of the `PING` reply ([docs/protocol.md](docs/protocol.md)).
-
-### 6.1 Build
-
-1. Choose the version:
-
-```bash
-export VARIANT=fixed ZEPHYR_BASE="$WS/zephyr"
-```
-
-or:
-
-```bash
-export VARIANT=before ZEPHYR_BASE="$WS/zephyr-before"
-```
-
-2. Build it:
-
-```bash
-export BLD="$OUT/zephyr-uart-$VARIANT"
-git -C "$ZEPHYR_BASE" rev-parse HEAD        # $FIX or $OLD
-git -C "$ZEPHYR_BASE" status --short        # no output
-cmake -G Ninja -S firmware/target/zephyr -B "$BLD" \
-  -DBOARD=pandora_stm32l496 -DLAB_VARIANT="$VARIANT" \
-  -DZEPHYR_BASE="$ZEPHYR_BASE" \
-  -DZephyr_DIR="$ZEPHYR_BASE/share/zephyr-package/cmake" \
-  -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-cmake --build "$BLD" -j 4
-```
-
-If the build runs out of memory, use `-j 1`.
-
-3. Check it:
-
-```bash
-grep -Fo "$ZEPHYR_BASE/drivers/serial/uart_stm32.c" "$BLD/compile_commands.json" | head -n 1
-grep -A 14 'serial@40004800 {' "$BLD/zephyr/zephyr.dts" | grep -E 'pinctrl-0|dmas|dma-names'
-grep -E '^CONFIG_(DMA_STM32_V2|UART_ASYNC_API|UART_USE_RUNTIME_CONFIGURE|DEBUG_INFO)=y' "$BLD/zephyr/.config"
-unset ZEPHYR_BASE
-```
-
-The driver path lies in the chosen tree. The devicetree shows `usart3_tx_pb10`, `&dma1 0x2 0x2 0x20440` and `"tx"`, and all four options are `y`.
-
-4. Repeat steps 1 to 3 for the other version, then check both images:
-
-```bash
-sha256sum -c configs/target.sha256         # both OK
-```
-
-### 6.2 Flash and check
-
-1. Run the target flash command (Section 4.2.2) with:
-
-```bash
-export TGT_ELF="$OUT/zephyr-uart-fixed/zephyr/zephyr.elf"
-```
-
-2. Host checks on both boards:
-
-```bash
-BENCH_HW=1 python -m pytest -q tests/test_hw_target_firmware.py tests/test_hw_lines.py -k target   # 26 passed
-```
-
-The tests flash the observer and `zephyr-uart-fixed` and leave them running. For the other version, add `TGT_BUILD=zephyr-uart-before` before `BENCH_HW=1`.
-
-3. Optional check by hand. Exit with Ctrl+]:
-
-```bash
-python -m serial.tools.miniterm "$TGT" 115200 --eol LF
-```
-
-`PING` returns `T 1 zephyr-uart-fixed 80000000 *13E8`, and `MARK 1` and `MARK 0` return `OK *F952`. In the observer terminal (Section 5.3, step 4), `PINS` then gives `P 1 1` and `P 1 0`.
-
-## Example: Zephyr STM32 UART driver
-
-| Item | Value |
+| File | Content |
 |---|---|
-| Software under test | `drivers/serial/uart_stm32.c`, asynchronous transmit with DMA |
-| Versions | `fixed`: `ccf07d45`, "driver: uart: stm32: Clear buffer length only in UART TC event". `before`: `56446ffb`, its parent |
-| Builds | `zephyr-uart-fixed` and `zephyr-uart-before` (Section 6) |
-| Test case | Two `uart_tx()` calls on USART3; the second call starts at a chosen delay after the first |
-| Observed signals | USART3 TX (PB10), and a marker GPIO (PB12) that is high during each call |
-| Wiring | Section 1.3 |
+| [contracts/prompt.md](contracts/prompt.md) | The task (Section 3.3). The same for every driver |
+| `firmware/target/adapters/<driver>/adapter.c` | Which calls and callbacks the contract is about |
+| Zephyr drivers: `zephyr/include/zephyr/drivers/<api>.h` | Documentation of the driver interface: `uart.h`, `spi.h`, `can.h`, `counter.h` or `dma.h` |
+| HAL drivers: `src/stm32l4xx_hal_<module>.c` | Documentation of the functions and callbacks |
+| HAL drivers: `include/stm32l4xx_hal_def.h` | Status codes |
+| `hal-dma` only: `include/stm32l4xx_hal_dma.h` | Documentation of the callbacks |
+
+The documentation comes with the sources of Section 2.1 and lies below `$WS`, the HAL files in `modules/hal/stm32/stm32cube/stm32l4xx/drivers`. `contracts/drivers.json` holds the exact paths of each driver.
+
+`python -m host.contracts prompt <driver>` joins all files into one text. It leaves out function bodies and internal (static) functions, so the model sees the documentation and not the code.
+
+### 3.3 Prompt
+
+````markdown
+# Task
+
+Write the contract of one driver interface: what its documentation promises to the caller. A test bench calls the driver at chosen moments on the real chip and compares every return value and every notification with this contract.
+
+Below you find the adapter, the C file through which the bench calls the driver, and the documentation of the driver: its header or source file without the code.
+
+# Rules
+
+1. Take every value from the documentation. The adapter only shows which calls and notifications are used. Do not use anything you know about this driver or about drivers in general.
+2. Write `null` if no sentence of the documentation states the value for this call. That a code, a state or a name exists states nothing about a call. Only `ok` is always needed: if nothing else is said, it is the success code of the return type.
+3. Give a quotation for every value that is not `null`: the shortest text that shows the value to a reader, copied exactly from the documentation. Join two passages with ` ... `.
+
+# Terms
+
+- Request: the work that the driver does after a call has returned. It is open from the call that accepts it until the driver reports its end.
+- Start: a call that opens a request.
+- Stop: a call that ends the open requests early.
+- Notification: a letter that the adapter passes to `bench_note`. `HAL_NOTE('C', f, type)` defines the callback `f`, which passes on `C`.
+
+# Fields
+
+| Field | Value |
+|---|---|
+| `calls` | One entry for each element of `adapter_calls`, in the same order |
+| `name` | The driver function that the call is about |
+| `type` | `"start"` or `"stop"` |
+| `ok` | Return value that accepts the call |
+| `full` | Start: return value when the driver can take no more requests |
+| `idle` | Stop: return value when no request is open |
+| `reports` | Stop: how the caller learns that the requests have ended. `"request"`: one notification for each request that was open. `"stop"`: one notification for each accepted stop, also when no request was open. `"return"`: no notification, the requests have ended when the call returns |
+| `whole` | Letters that mean: all data of a request was transferred |
+| `cut` | Letters that mean: a request ended early, because it was stopped or failed |
+| `capacity` | Number of requests that can be open at the same time |
+
+Write return values as numbers, for example `-16` for `-EBUSY`. Leave a letter out of `whole` and `cut` if it does not end a request of this adapter.
+
+# Answer
+
+Answer with one JSON object and nothing else. This is the form, for an invented driver:
+
+```json
+{
+  "calls": [
+    {"name": "tape_write", "type": "start", "ok": 0, "full": -11,
+     "quotes": {"ok": "@retval 0 Writing has started.", "full": "@retval -EAGAIN The tape is still busy."}},
+    {"name": "tape_cancel", "type": "stop", "ok": 0, "idle": null, "reports": "return",
+     "quotes": {"ok": "@retval 0 The block is dropped.", "reports": "The tape has stopped when the function returns."}}
+  ],
+  "whole": "D", "cut": "F", "capacity": 1,
+  "quotes": {"whole": "TAPE_DONE: the block is on the tape.", "cut": "TAPE_FAILED: writing ended early.", "capacity": "The tape takes one block at a time."}
+}
+```
+````
+
+The adapter and the documentation follow, each under its own heading.
+
+### 3.4 Generate and check a contract
+
+1. Write the input for the model:
+
+```bash
+python -m host.contracts prompt hal-usart-tx > runs/prompt.txt
+```
+
+2. Give `runs/prompt.txt` to the model in a new conversation, with no other file and no web access. Save the answer as `contracts/hal-usart-tx.json`.
+
+3. Check the form of the answer, and that every quotation stands in the documentation:
+
+```bash
+python -m host.contracts check hal-usart-tx      # hal-usart-tx: ok
+```
+
+4. Run the driver with all calls far apart. An alarm here is a fault of the contract or of the adapter, not a timing problem:
+
+```bash
+python -m host.campaign hal-usart-tx-1.13.5 --method calm --cases 20 --rounds 10 --out runs/calm
+python -m host.report runs/calm                  # Oracle: 0 rounds
+```
+
+5. If there is an alarm, print the round with `python -m host.audit runs/calm/<log>` and send it to the model in the same conversation. Then repeat steps 3 and 4:
+
+```text
+With all calls far apart, so that they cannot disturb each other, the driver did this:
+
+<the round>
+
+The last line is the promise of your contract that the test bench found broken. Read the
+documentation again. If it allows what the driver did, correct the contract. If it forbids it,
+leave the contract as it is. Answer with the whole JSON object and nothing else.
+```
+
+The contracts in this repository were written by Claude Fable 5.2 (`claude-fable-5-2`) on 2026-12-17, in one new conversation for each driver. Two of their 133 values were changed later: `reports` of `hal-qspi-rx`, by the model in step 5, and `reports` of `hal-i2c-rx`, in the audit of Section 5.3.
+
+## 4. Run the fuzzing
+
+Only one program can use the board at a time.
+
+### 4.1 One driver
+
+```bash
+python -m host.campaign hal-usart-tx-1.13.5 --out runs/first    # flashes the image, 7200 rounds, about 3 minutes
+python -m host.report runs/first
+```
+
+### 4.2 All results
+
+33 images, about 1 hour and 40 minutes:
+
+```bash
+python -m host.campaign $(basename -s .hex firmware/images/*.hex) --out runs/all
+python -m host.report runs/all
+```
+
+### 4.3 Comparison with random moments
+
+```bash
+python -m host.campaign hal-usart-tx-1.13.5 --method search random --seed 1 2 3 --out runs/compare
+python -m host.report runs/compare
+```
+
+### 4.4 Options
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--method` | `search` | `search`: the method of this tool. `random`: any moment. `order`, `took`: the search with one of its two signs. `calm`: all calls far apart |
+| `--seed` | `1` | Selects the test cases. With the same seed every method gets the same cases |
+| `--cases` | `120` | Number of test cases |
+| `--rounds` | `60` | Rounds for each test case |
+| `--out` | `runs/campaign` | Folder for the logs |
+
+Several builds, methods and seeds can stand in one command. Finished logs are kept, so the same command continues after a stop. If a campaign stops with `the serial bridge took no data`, unplug the board, plug it in and start the same command again.
+
+## 5. Results and audit
+
+### 5.1 Logs
+
+Each build, method and seed gives one file, `<build>.<method>.<seed>.jsonl`, with one JSON object on each line. The first line names the campaign:
+
+```json
+{"build": "hal-usart-tx-1.13.5", "method": "search", "seed": 1, "cases": 120, "rounds": 60, "image_sha256": "..."}
+```
+
+Every other line is one round:
+
+```json
+{"case": 0, "varied": 2, "speed": 921600, "steps": [[0, 2, 0], [0, 46, 18365], [1, 0, 38203], [0, 2, 39130], [0, 8, 83403]], "reply": "R 39 5 31 596 0 18971 19225 0 57436 57849 0 96989 97518 0 180934 181188 0 0 5 C -1 -1 2183 A -1 -1 57745 O -1 -1 59392 C -1 -1 99120 C -1 -1 188296"}
+```
+
+| Field | Meaning |
+|---|---|
+| `case` | Number of the test case |
+| `varied` | Index of the call whose gap changes from round to round |
+| `speed` | Clock rate of the peripheral in Hz |
+| `steps` | The calls: index in `calls` of the contract, size in data units, gap after the return of the call before in CPU cycles of 12.5 ns. The last call is one more request long after the others |
+| `reply` | Raw answer of the board, `null` if the firmware no longer answers: round number, number of calls; start, return and return value of each call; number of lost notifications, number of notifications; letter, request, amount and time of each notification. Times are CPU cycles, `-1` means "not given" |
+
+### 5.2 Report
+
+`python -m host.report <folder>...` judges the raw logs and prints one line for each build and method:
+
+```text
+| Build | Method | Rounds | Crash, hang, timeout: rounds | Oracle: rounds | Oracle: cases | Broken promises |
+| hal-usart-tx-1.13.5 | search | 7200 | 0 | 33 | 12 of 120 | end: reported without an open request (33) |
+| hal-usart-tx-1.13.5.p1 | search | 7200 | 0 | 0 | 0 of 120 |  |
+```
+
+| Column | Meaning |
+|---|---|
+| Crash, hang, timeout | Rounds in which the firmware no longer answers, the driver refuses the last request, or an accepted call is never reported. This check is the baseline |
+| Oracle: rounds | Rounds with an alarm: a broken promise of the contract, or no answer |
+| Oracle: cases | Test cases with at least one such round |
+| Broken promises | Each kind with its number of rounds, explained in [docs/method.md](docs/method.md#oracle) |
+
+After a change of a contract the same logs can be judged again.
+
+### 5.3 Audit an alarm
+
+1. Print one round of each kind of alarm as a timeline, followed by the contract:
+
+```bash
+python -m host.audit runs/first/hal-usart-tx-1.13.5.search.1.jsonl
+```
+
+```text
+hal-usart-tx-1.13.5, line 40: 921600 Hz, 86.8056 cycles per clock
+     cycle  call
+        31  1  HAL_USART_Transmit_DMA, 2 units
+       596  1  returns 0
+      1767       call 1 cannot be complete before this
+      2183       notification C
+     18971  2  HAL_USART_Transmit_DMA, 46 units
+     19225  2  returns 0
+     57436  3  HAL_USART_Abort_IT
+     57745       notification A
+     57849  3  returns 0
+     58902       call 2 cannot be complete before this
+     59392       notification O
+     96989  4  HAL_USART_Transmit_DMA, 2 units
+     97518  4  returns 0
+     98725       call 4 cannot be complete before this
+     99120       notification C
+    180934  5  HAL_USART_Transmit_DMA, 8 units
+    181188  5  returns 0
+    187878       call 5 cannot be complete before this
+    188296       notification C
+  -> end: reported without an open request
+
+firmware/target/adapters/hal-usart-tx/adapter.c
+  HAL_NOTE('C', HAL_USART_TxCpltCallback, USART_HandleTypeDef)
+  HAL_NOTE('A', HAL_USART_AbortCpltCallback, USART_HandleTypeDef)
+  HAL_NOTE('E', HAL_USART_ErrorCallback, USART_HandleTypeDef)
+  HAL_NOTE('O', HAL_USART_RxCpltCallback, USART_HandleTypeDef)
+  HAL_NOTE('O', HAL_USART_TxRxCpltCallback, USART_HandleTypeDef)
+contracts/hal-usart-tx.json
+  HAL_USART_Abort_IT: reports = "stop"
+      "This procedure performs following operations : ... At abort completion, call user abort complete callback"
+      stm32l4xx_hal_usart.c:2042, stm32l4xx_hal_usart.c:2047
+  ...
+```
+
+Here call 3 aborts the transfer of call 2, and `A` reports its end. Then the same transfer ends a second time, with `O`.
+
+2. Answer the questions in this order. A problem of the driver passes all of them:
+
+| Question | How to check | If not |
+|---|---|---|
+| Does the documentation say what the contract says? | Read the quotation at its `file:line` | Correct the contract, judge the logs again |
+| Does the driver keep the promise when the calls are far apart? | `--method calm` (Section 3.4) | No timing problem: check the contract and the adapter |
+| Does the alarm come back at the same gaps? | `python -m host.sweep <log> <line>` repeats the round with the gap moved cycle by cycle, and lists the gaps with an alarm | Do not count it |
+| Does a change of the driver alone remove it? | Write the smallest patch, build it (Section 2.3), then `python -m host.sweep <log> <line> --build <patched build>` and a campaign on the patched build | Look for the cause elsewhere |
+
+3. Count the causes. One problem is one patch: the smallest change of the driver that removes its alarms. With all patches of a driver no alarm is left. The precision is the number of problems divided by the number of causes of alarms.
+
+### 5.4 Confirm a problem without this tool
+
+The program in `firmware/minimal` holds one driver of ST's HAL 1.13.6 and ST's start-up code, and nothing else. It starts a transfer, aborts it after a gap, aborts again and starts the next transfer, with 8000 gaps in steps of one CPU cycle. Drivers: `uart`, `usart`, `irda`, `smartcard`, `spi`, `i2c`, `qspi`.
+
+```bash
+firmware/minimal/build.sh usart 1.13.6
+firmware/minimal/build.sh usart 1.13.6.p1 patches/hal-usart-tx-1.diff
+python -m host.minimal usart-1.13.6 usart-1.13.6.p1             # about 1 minute for each build
+```
+
+The output lists each course of events with its number of rounds. The released driver has rounds with `AO,A|T`: aborted, and then another callback for the same transfer. The patched driver has none.
+
+### 5.5 Record a problem
+
+| What | Place |
+|---|---|
+| The smallest change, with its cause in the first lines | `patches/<driver>-<number>.diff` |
+| The images with and without it | `firmware/images`, with a line in its `build.sh` and in `configs/target.sha256` |
+| Function, what goes wrong, seen by the crash, hang and timeout check or not, public report | [docs/findings.md](docs/findings.md) |
+
+## 6. Add a driver
+
+1. **Adapter.** Copy the most similar folder of `firmware/target/adapters` to `firmware/target/adapters/<driver>` and change it. It implements [adapter.h](firmware/target/core/adapter.h):
+   - `adapter_calls`: a call makes only the driver's own calls, without register checks and without critical sections.
+   - `bench_note` in every callback that reports the end of a request, also in callbacks that should never come.
+   - `adapter_init` and `adapter_speed`: pins, clocks, interrupts, clock rate. If a stopped transfer can leave an attached device in the middle of its answer, reset the device.
+   - A `hal-` adapter is one file and uses `adapters/hal.h`; a new HAL module needs its line in `adapters/hal.Kconfig`. A Zephyr adapter also has `prj.conf` and `app.overlay`.
+2. **Sources.** A driver from another repository needs a line in `firmware/sources.sh`.
+3. **Test range.** Add the driver to `contracts/drivers.json` (Section 3.1).
+4. **Build.** `firmware/target/build.sh <driver> <version>`
+5. **Contract.** Generate and check it, with the calm run (Section 3.4).
+6. **Fuzzing and audit.** Sections 4.1 and 5.
+7. **Records.** Add the driver to Section 2.2, its images to `firmware/images` with a line in `build.sh` there and in `configs/target.sha256`, and the result to `docs/findings.md`. `python -m pytest -q tests` checks that nothing is missing.

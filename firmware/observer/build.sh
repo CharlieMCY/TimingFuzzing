@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Build the observer firmware for the chip of README Section 5.2 (CHIP, FAMILY,
+# Build the observer firmware for the chip of docs/observer.md (CHIP, FAMILY,
 # PART, DMA_RAM). Output: $OUT/$CHIP/observer.elf, observer.map, observer.bin.
 set -euo pipefail
 : "${WS:?source ./env.sh first}" "${OUT:?source ./env.sh first}"
-: "${CHIP:?set the chip (README Section 5.2)}" "${FAMILY:?}" "${PART:?}" "${DMA_RAM:?}"
+: "${CHIP:?set the chip (docs/observer.md)}" "${FAMILY:?}" "${PART:?}" "${DMA_RAM:?}"
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
 CMSIS="$WS/modules/hal/cmsis/CMSIS/Core/Include"

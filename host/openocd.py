@@ -94,12 +94,12 @@ def _stop(proc: subprocess.Popen[str], grace: float) -> str:
 
 
 def reset(probe: Probe, timeout: float = 15.0) -> Result:
-    """Reset the chip and let it run (README target reset command)."""
+    """Reset the chip and let it run."""
     return run(probe.base_args() + ["-c", "init", "-c", "reset run", "-c", "shutdown"], timeout)
 
 
 def flash(probe: Probe, image: str, timeout: float = 120.0) -> Result:
-    """Program and verify an ELF or HEX image, then reset (README target flash command)."""
+    """Program and verify an ELF or HEX image, then reset."""
     if "{" in image or "}" in image:
         raise ValueError(f"braces are not allowed in the image path: {image}")
     return run(probe.base_args() + ["-c", f"program {{{image}}} verify reset exit"], timeout)

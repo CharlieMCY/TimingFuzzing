@@ -1,9 +1,9 @@
-"""Check the signal wires between the target and the observer (README Section 5.4).
+"""Check the signal wires between the target and the observer (docs/observer.md).
 
-The target runs the Zephyr GPIO shell (README Section 4.4); the observer runs
-the bench firmware (README Section 5.3). The check drives the two target pins
-through five level combinations, reads each combination back on the target
-and with the observer's PINS, then makes the target pins inputs again.
+The target runs the Zephyr GPIO shell, the observer runs its firmware. The
+check drives the two target pins through five level combinations, reads each
+combination back on the target and with the observer's PINS, then makes the
+target pins inputs again.
 
 Usage: python -m host.wirecheck [--device gpio@48000400] [--pins 10 12]
 """
@@ -138,7 +138,7 @@ def diagnose(rows: list[Row]) -> list[str]:
         hints.append("The target pins do not follow the shell commands: check that the target "
                      "runs the GPIO shell and that the device and pin numbers are right.")
     if not hints:
-        hints.append("Compare the wires with README Section 1.3.")
+        hints.append("Compare the wires with docs/observer.md.")
     return hints
 
 

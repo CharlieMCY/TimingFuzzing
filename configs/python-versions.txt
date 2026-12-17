@@ -1,4 +1,4 @@
-# Python packages of the bench, installed by README Section 3.1.
+# Python packages of the bench, installed by README Section 1.4.
 # To regenerate after changing the Zephyr version, run in "$WS":
 #   python -m pip install -r zephyr/scripts/requirements-base.txt tomli tomli-w natsort tabulate ply junitparser pytest
 #   python -m pip freeze > "$LAB/configs/python-versions.txt"
