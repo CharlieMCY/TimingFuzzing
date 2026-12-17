@@ -1,0 +1,6 @@
+/* Nothing is connected to PB13 and PB15; the controller clocks data out anyway. */
+&spi2 {
+	pinctrl-0 = <&spi2_sck_pb13 &spi2_mosi_pb15>;
+	pinctrl-names = "default";
+	status = "okay";
+};

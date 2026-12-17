@@ -1,18 +1,4 @@
-/* Pandora: test port USART3 TX on PB10 with DMA1 channel 2, request 2. The
- * bench core drives the control port USART1 (PA9, PA10) by registers.
- */
 #include <zephyr/dt-bindings/dma/stm32_dma.h>
-
-/ {
-	chosen {
-		/delete-property/ zephyr,console;
-		/delete-property/ zephyr,shell-uart;
-	};
-};
-
-&usart1 {
-	status = "disabled";
-};
 
 &dma1 {
 	status = "okay";
