@@ -42,6 +42,20 @@ Current state of the reference bench. Each entry holds the latest result of its 
 |---|---|
 | Model | Claude Opus 5.5 (`claude-opus-5-5`), 2026-12-20, one new conversation for each of the 27 drivers with a decoder; the other four by Claude Fable 5.2 (`claude-fable-5-2`) on 2026-12-17 |
 
+## Values taken from measurements
+
+Measured on 2026-12-19 with the firmware of both boards of that day, on builds without a known problem.
+
+| Value | Where | What it does | How it was measured | Fixed at |
+|---|---|---|---|---|
+| `DRIFT` | `host/wire.py` | A time between two marker edges is off by up to this part of its distance to the nearer one, because the oscillators of the two boards wander against each other | Each marker edge computed from its two neighbours and compared with the captured edge: 960 edges, 0.25 to 12 ms apart, at most 0.03 % off; within a round the ratio of the two clocks differs by up to 0.043 % | 0.1 % |
+| `MARK` | `host/wire.py` | How far the time that the target notes for a call can be from its marker edge | Counted from the instructions between the edge and the note, with no interrupt between them (2 cycles at the rising edge, 4 at the falling one); in 1440 calls the marker was high 5.4 to 5.9 cycles longer than the call lasted | 5 CPU cycles |
+| Margin | `Clock.margin` in `host/wire.py` | What a time from the observer can be off by: 2 ticks, `MARK`, and `DRIFT` times the distance to the nearest marker edge. Inside it the oracle decides nothing | 24480 frame starts of UART requests of 2 to 64 bytes against the bit clock of the target: none outside the margin, the largest at 31 % of it | 15 cycles at a marker edge, 0.1 % of the distance more |
+| `EDGES` | `Observer` in `host/wire.py` | Edges in one reply of the observer. After a damaged reply the host asks for half as many, below 64 only if the same request fails again and again, and for twice as many after 200 good replies | Replies of each length read again and again, with two builds on all four processors of the host and without: during the builds 64 edges arrived whole 1824 of 1824 times, 96 edges were damaged 4 of 1298 times, 128 and more a quarter to a third of the times; without a build 256 edges arrived whole 2190 of 2190 times | 256, at least 64, doubled after 200 |
+| `lead` of `hal-irda-tx` | `contracts/drivers.json` | Where in a bit the pulse of a 0 begins | Captured line: a pulse is 3/16 of the bit time and begins 1/16 into the bit; with this, the complete callback comes 120 to 138 cycles after the end of the last frame at both speeds | 1/16 |
+| `frame`, `clocks` and `speeds` of `hal-smartcard-tx` | `contracts/drivers.json` | Length of a frame and of a byte in bit times, and the clock rates | Captured line: frames follow each other after 12 bit times, and the last one takes 11.5. The line is open drain and rises 0.7 µs late: at 921600 Hz the frames cannot be read | Frame 11.5, a byte 12 bit times less 0.5 for the last, 57600 and 115200 Hz |
+| `unit` and `clocks` of `hal-dma` and `zephyr-dma` | `contracts/drivers.json` | Length of one data unit of 64 words | Captured pin: a word takes 5 cycles, a unit 320; the first unit begins 1390 (Zephyr) or 110 to 160 (HAL) cycles after the entry of the call; a stopped transfer leaves the pin as it is | 320 CPU cycles |
+
 ## Observer board
 
 | Item | State |
