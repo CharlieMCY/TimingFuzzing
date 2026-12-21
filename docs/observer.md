@@ -1,74 +1,85 @@
 # Observer Board
 
-A second board that watches the signals of the target board: the output of the driver under test, and a marker that is high during each call. No result needs it. The checks here show that both boards and the wires work.
+The observer board records what the hardware of the target really does. It captures every edge of the lines of the driver under test, and of a marker that changes its level at the entry and at the return of each call. The method uses this capture three times ([method.md](method.md)):
 
-Install the host first (README Section 1).
-
-| Part | Used here |
+| Use | What the capture gives |
 |---|---|
-| Board | Alientek Apollo, STM32F767 ([documentation](https://www.openedv.com/docs/boards/stm32/zdyz_stm32f767_apollo.html)) or STM32H743 ([documentation](https://www.openedv.com/docs/boards/stm32/zdyz_stm32h743_apollo.html)) |
-| Cable | USB data cable from the host to the USB-to-serial connector of the board |
-| Jumper wires | Three, 10 to 15 cm |
+| Oracle | Evidence of the hardware state that does not come from the software under test |
+| Fuzzing | The moments at which the hardware state really changes |
+| Comparison | One physical record by which every method is judged |
 
-## Wiring
+The wiring and the installation are in README Sections 1.2 and 1.6, the requests in [protocol.md](protocol.md).
 
-Power off both boards.
+## Signals
 
-| Signal | Pandora | Apollo |
+| Observer input | Signal | On the Pandora |
 |---|---|---|
-| USART3 TX, output under test | J3-2, PB10 | PC6 |
-| Marker | J3-3, PB12 | PC7 |
-| Ground | J3-10, GND | GND |
+| Channel 1, PC6, TIM3_CH1 | Output of the driver under test | PB10: USART3 TX, SPI2 clock, TIM2 output, or a pin that a DMA transfer writes |
+| Channel 2, PC7, TIM3_CH2 | Marker | PB12 |
+| Channel 3, PC8, TIM3_CH3 | Second line of the output | PB15: SPI2 data |
+| Channel 4, PC9, TIM3_CH4 | Output of the driver under test | PB9: CAN1 transmit |
 
-- **Pandora J3** runs along the top edge. In its inner row, pin 1 is the square pad at the right end. Counting to the left: PC4, PB10, PB12, PB14. Pin 10, at the left end, is GND. Leave pin 11 (3V3) unconnected.
-- **Apollo** pins are labelled PC6 and PC7. On older F767 base boards use connector P7: `DCMI_D0` is PC6 and `DCMI_D1` is PC7. On the H743, find PC6 and PC7 in the base-board schematic. Remove any expansion module that uses these pins.
-- **Apollo serial jumpers** connect the USB-to-serial bridge to USART1: RXD to PA9, TXD to PA10. Keep BOOT0 at the normal-boot position.
+A round captures the marker and the lines of its driver. `ARM` names them, each with the level at which its line rests; the other inputs are left alone.
 
-Power both boards on. If Ubuntu runs in a virtual machine, attach the `USB Serial` device to it.
+### Resting levels
 
-## Identify the board
+A driver does not drive its line all the time: an open-drain line is high by a pull-up only, and some drivers switch their device off between two transfers. Such a line has to keep a firm level, or an edge on the wire next to it shows on it as an edge of its own. Three rules follow:
 
-The host flashes and resets the observer over its serial port, through the ROM bootloader:
+| Rule | Reason |
+|---|---|
+| The observer pulls each captured input to the resting level of its line | It holds the line while nothing drives it |
+| The adapter gives a pin that the driver can let go a pull to the same level | Two pulls against each other leave the line between the levels. Then every edge of the marker tips it |
+| A line on channel 3 or 4 rests high | The Apollo board pulls PC8 and PC9 up by itself: they are also data lines of its card slot |
 
-```bash
-sudo apt install --yes stm32flash
-lsusb -d 1a86:7523                               # one line: CH340 serial converter
-```
+The resting level of each line of a signal is in `REST` of [host/wire.py](../host/wire.py): high for `uart`, `can` and `burst`, low for `irda`, `during`, `halves` and the clock of `spi`. The data line of `spi` has no level of its own while the device is off; it is on channel 3 and so rests high.
 
-Save the port and the chip. F767:
+## Capture
 
-```bash
-cat >> configs/local.env <<'EOF'
-export OBS=/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 OBS_GPIO='-dtr&rts,dtr,:-dtr&rts,-rts'
-export CHIP=f767 FAMILY=stm32f7xx PART=STM32F767xx DMA_RAM=0x20020000
-EOF
-source ./env.sh
-obs_stm32flash                                   # Device ID    : 0x0451 (STM32F76xxx/77xxx)
-```
+| Part | Value |
+|---|---|
+| Timer | TIM3 counts at 16 MHz: one tick is 62.5 ns, 5 CPU cycles of the target. On the F767 the clock comes from the 25 MHz crystal of the board |
+| Edges | Each captured channel latches the counter at every rising and falling edge, without a filter. DMA stores the latched value, so no edge waits for the CPU |
+| Edges close together | DMA takes some bus cycles for each value, and an edge that comes before the last one is stored is lost. The F767 therefore runs its buses at 192 MHz. When edges of several channels come together, the marker is stored first: a short call or a short pause between two calls puts its edges closer together than those of a signal. What the capture stores is measured in [bench.md](bench.md#measurements-of-the-bench) |
+| Second line | Channel 3 is captured with its rising edges on timer channel 3 and its falling edges on timer channel 4, whenever channel 4 is not captured itself. Each edge of a short pulse then has its own place, and a pulse shorter than the storing time loses no edge. The firmware puts the two rows back into one; an edge that does not change the level is left out |
+| Long times | The counter has 16 bits and wraps every 4.096 ms. An interrupt at each half period notes how many edges are stored: TIM3 gives it at its overflow, and TIM4, which runs half a period apart, in the middle. From these notes the firmware rebuilds the full time of each edge. A note may come up to a quarter period, 1 ms, late |
+| Size | 16384 edges for each timer channel, 8 s for a capture |
+| Faults | More edges than fit, an edge that came before the one before it was stored, a DMA error, a late note: each sets a flag of the channel ([protocol.md](protocol.md#d-line)), and the host does not use such a capture |
 
-For the H743 the second line is `export CHIP=h743 FAMILY=stm32h7xx PART=STM32H743xx DMA_RAM=0x30000000`, and the device ID is `0x0450`.
+`firmware/observer/capture.c` holds the timer and the DMA, `trace.c` the rebuilding of the times and the number text. `trace.c` has no register access, and `tests/test_firmware_trace.py` runs it on the host.
 
-To keep the factory firmware, 1 MB on the F767 and 2 MB (`2097152`) on the H743, and to write it back later. If the read stops with an error, run it again:
+## From the capture to data units
 
-```bash
-mkdir -p runs/apollo
-obs_stm32flash -r runs/apollo/factory-flash.bin -S 0x08000000:1048576
-obs_stm32flash -w runs/apollo/factory-flash.bin -v
-```
+[host/wire.py](../host/wire.py) reads the capture of a round in four steps:
 
-## Firmware
+| Step | Part of `host/wire.py` | Result |
+|---|---|---|
+| Edges | `edges` | Level at the start and tick of each edge, for each channel. A flag or a number of edges that does not fit the levels makes the capture unusable |
+| Time | `Clock` | CPU cycles of the target for each tick, interpolated between the marker edges, whose times the target has noted. The capture is unusable if the marker does not show two edges for each call, or if the time between two edges and between their notes differs by more than 20 cycles and 0.1 % |
+| Margin | `Clock.margin` | What a time can be off by: 15 cycles at a marker edge, and 0.1 % of the distance to the nearest marker edge more, because the oscillators of the two boards wander against each other |
+| Data units | `DECODERS` | The decoder named by the `signal` entry of the driver in `contracts/drivers.json` turns the edges of the output into data units. It adds to the margin what its own computation can be off by: 5 cycles for the end of a UART frame. A unit whose end is an edge of the line, and not computed from its begin, takes the larger margin of its two ends |
 
-```bash
-firmware/observer/build.sh
-sha256sum -c configs/observer.sha256             # build/f767/observer.bin: OK
-obs_stm32flash -w "$OUT/$CHIP/observer.bin" -v   # ... (100.00%) Done.
-```
+| `code` | Lines | A data unit |
+|---|---|---|
+| `uart` | One | A frame of `frame` bits: start bit, `bits` bits with the lowest first, stop bit. It begins at the falling edge of the start bit. A line that is back at 1 in the middle of the start bit shows a broken unit, and the next edge can begin a frame, as for a receiver. With `parity`, the bits hold an even number of ones: a smartcard frame has 9 such bits and takes 11.5 bit times |
+| `irda` | One | The same frame as pulses: a bit that is 0 is a pulse of 3/16 of the bit time, which begins `lead` bit times into the bit. The USART of the STM32L4 gives it after 1/16 |
+| `spi` | Clock and data | Eight clock pulses in a row; the data is taken at each rising edge, the highest bit first |
+| `can` | One | One data byte of a frame. The units of a frame cover it from its first bit to the end of frame; stuffed bits are left out, and the check sum is verified |
+| `during` | One | A time in which the line is high: the device has a request to work on. With `pause`, the line can fall for so many clocks in between: a timer that loads its time again lets it |
+| `burst` | One | A row of changes, one every `half` clocks: the device has a request to work on. Otherwise the line stands still |
+| `halves` | One | A pulse and the pause after it, `unit` clocks in all: the line is set at the begin of each data unit and cleared in its middle. The falling edge counts the unit, so a unit shows also when the line was left high before it |
 
-If flashing stops with an error, run it again. The requests of the observer are in [protocol.md](protocol.md).
+The units of the first four carry the data of the request and so name it. The units of `during`, `burst` and `halves` carry none, so their time tells whose they are (`put` in [host/rounds.py](../host/rounds.py)):
+
+| `code` | A unit is | It belongs to |
+|---|---|---|
+| `halves` | One data unit | The oldest accepted request that still lacks a unit, and that no stop has ended before |
+| `during`, `burst` | All the time in which the device works on a request | The last request accepted before it. It stands for as many data units as this time has room for, by the shortest duration of the contract, counted from the entry of the call |
+
+Another kind of output is one more decoder in `DECODERS`, with the resting levels of its lines in `REST`, its form in `FORMS` if its units carry no data, and a `signal` entry that names it.
 
 ## Wiring check
 
-The target runs the GPIO shell of Zephyr for this check:
+The check drives the four wired pins of the target low, then each of them high alone, then all high, and reads the levels on the observer. The target runs the GPIO shell of Zephyr for it:
 
 ```bash
 cmake -G Ninja -S "$WS/zephyr/samples/subsys/shell/shell_module" -B "$OUT/shell" -DBOARD=pandora_stm32l496 \
@@ -81,23 +92,25 @@ python -m host.wirecheck
 ```
 
 ```text
-observer: O 1 f767 4000000
-step  target                 target 10 12   observer PINS  expected  result
-1     10 and 12 output low   0 0            P 0 0          0 0       OK
-2     10 high                1 0            P 1 0          1 0       OK
-3     12 high                1 1            P 1 1          1 1       OK
-4     10 low                 0 1            P 0 1          0 1       OK
-5     12 low                 0 0            P 0 0          0 0       OK
-6     10 and 12 input        1 0            P 1 0          1 0       OK
+observer: O 2 f767 16000000 4
+step  target           target 10 12 15 9    observer PINS   expected     result
+1     all output low   0 0 0 0              P 0 0 0 0       0 0 0 0      OK
+2     10 high          1 0 0 0              P 1 0 0 0       1 0 0 0      OK
+3     12 high          0 1 0 0              P 0 1 0 0       0 1 0 0      OK
+4     15 high          0 0 1 0              P 0 0 1 0       0 0 1 0      OK
+5     9 high           0 0 0 1              P 0 0 0 1       0 0 0 1      OK
+6     all output high  1 1 1 1              P 1 1 1 1       1 1 1 1      OK
 wiring OK
 ```
 
-A failed check prints a hint: swapped wires, touching wires, or a channel that never changes.
+A failed check prints a hint: a wire in another hole, wires that touch, or a channel that never changes.
 
-## Tests with both boards
+## Factory firmware
+
+To keep the factory firmware of the observer, 1 MB on the F767 and 2 MB (`2097152`) on the H743, and to write it back later. If the read stops with an error, run it again:
 
 ```bash
-BENCH_HW=1 python -m pytest -q tests             # no failures
+mkdir -p runs/apollo
+obs_stm32flash -r runs/apollo/factory-flash.bin -S 0x08000000:1048576
+obs_stm32flash -w runs/apollo/factory-flash.bin -v
 ```
-
-The tests flash both boards and leave `zephyr-uart-tx-fixed` on the target.

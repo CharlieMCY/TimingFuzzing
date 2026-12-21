@@ -1,0 +1,7 @@
+# The choices that differ from the defaults of RT-Thread; ../config.sh writes
+# rtconfig.h from them. No console and no shell: the control port of the bench
+# core is USART1. No file system and no pin device: nothing here uses them.
+# CONFIG_RT_USING_CONSOLE is not set
+# CONFIG_RT_USING_MSH is not set
+# CONFIG_RT_USING_DFS is not set
+# CONFIG_RT_USING_PIN is not set

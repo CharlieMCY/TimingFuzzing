@@ -1,0 +1,3 @@
+ifneq ($(CONFIG_LAB_BENCH),)
+CONFIGURED_APPS += $(APPDIR)/external
+endif

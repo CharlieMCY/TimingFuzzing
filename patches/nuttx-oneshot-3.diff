@@ -1,0 +1,34 @@
+NuttX 13.1.1, oneshot_ioctl, OSIOC_START: the signal of the new request is stored while an
+earlier timer still runs. If that timer expires before the new start, it sends the signal of
+the new request, which is so reported before its timer has even started, and again at its end.
+
+--- a/nuttx/drivers/timers/oneshot.c
++++ b/nuttx/drivers/timers/oneshot.c
+@@ -203,13 +203,18 @@
+       case OSIOC_START:
+         {
+           FAR struct oneshot_start_s *start;
++          irqstate_t flags;
+           pid_t pid;
+ 
+           start = (FAR struct oneshot_start_s *)((uintptr_t)arg);
+           DEBUGASSERT(start != NULL);
+ 
+-          /* Save signaling information */
++          /* Save signaling information.  A timer that is still running must
++           * not expire from here to the start: it would send the signal of
++           * the new one.
++           */
+ 
++          flags = enter_critical_section();
+           priv->od_event = start->event;
+ 
+           pid = start->pid;
+@@ -223,6 +228,7 @@
+           /* Start the oneshot timer */
+ 
+           ret = ONESHOT_START(priv->od_lower, &start->ts);
++          leave_critical_section(flags);
+         }
+         break;
+ 

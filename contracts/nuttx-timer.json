@@ -1,0 +1,12 @@
+{
+  "calls": [
+    {"name": "TCIOC_START", "type": "start", "ok": 0, "full": null,
+     "quotes": {"ok": ":return: A Linux System Error Code for failing or 0 for success."}},
+    {"name": "TCIOC_STOP", "type": "stop", "ok": 0, "idle": null, "reports": "return",
+     "quotes": {"ok": ":return: A Linux System Error Code for failing or 0 for success.", "reports": "The stop operation stops the timer and disables the interrupt."}},
+    {"name": "TCIOC_GETSTATUS", "type": "query", "busy": 1, "idle": 0,
+     "quotes": {"busy": "Bit 0 from `flags` indicates the timer's ... status, 1 indicates that the timer is running", "idle": "Bit 0 from `flags` indicates the timer's ... status, 1 indicates that the timer is running, zero it is stopped."}}
+  ],
+  "whole": "C", "cut": null, "taken": null, "flushed": null, "capacity": 1,
+  "quotes": {"whole": "TCIOC_NOTIFICATION - Set up to notify an application via a signal when ... the timer expires.", "capacity": "Start the timer, resetting the time to the current timeout"}
+}

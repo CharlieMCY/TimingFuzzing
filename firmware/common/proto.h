@@ -7,8 +7,7 @@
 
 #include <stdint.h>
 
-#define PROTO_VERSION 1u
-#define PROTO_REQUEST_MAX 96u /* bytes before the LF */
+#define PROTO_REQUEST_MAX 320u /* bytes before the LF */
 #define PROTO_FIELDS_MAX 8u
 
 /* Result flags of one receive poll of the control port. */

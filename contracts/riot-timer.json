@@ -1,0 +1,10 @@
+{
+  "calls": [
+    {"name": "timer_set", "type": "start", "ok": 0, "full": null,
+     "quotes": {"ok": "0 on success"}},
+    {"name": "timer_clear", "type": "stop", "ok": 0, "idle": null, "reports": "return",
+     "quotes": {"ok": "0 on success", "reports": "Clear the given channel of the given timer device ... 0 on success"}}
+  ],
+  "whole": "C", "cut": null, "taken": null, "flushed": null, "capacity": null,
+  "quotes": {"whole": "The callback given during initialization is called when timeout ticks have passed"}
+}

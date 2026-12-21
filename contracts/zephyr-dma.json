@@ -1,13 +1,45 @@
 {
   "calls": [
-    {"name": "dma_start", "type": "start", "ok": 0, "full": null,
-     "quotes": {"ok": "@retval 0 if successful."}},
-    {"name": "dma_stop", "type": "stop", "ok": 0, "idle": 0, "reports": "return",
-     "quotes": {"ok": "@retval 0 if successful.",
-                "idle": "Stop is allowed on channels that have already been stopped and must report ... success. ... @retval 0 if successful.",
-                "reports": "callback function will be invoked at transfer or block completion, ... or when an error happens. ... Stops the DMA transfer and disables the channel."}}
+    {
+      "name": "dma_start",
+      "type": "start",
+      "ok": 0,
+      "full": null,
+      "quotes": {
+        "ok": "@retval 0 if successful."
+      }
+    },
+    {
+      "name": "dma_stop",
+      "type": "stop",
+      "ok": 0,
+      "idle": 0,
+      "reports": "return",
+      "quotes": {
+        "ok": "@retval 0 if successful.",
+        "idle": "Stop is allowed on channels that have already been stopped and must report ... success.",
+        "reports": "Stops the DMA transfer and disables the channel. ... @retval 0 if successful."
+      }
+    },
+    {
+      "name": "dma_get_status",
+      "type": "query",
+      "busy": 1,
+      "idle": 0,
+      "quotes": {
+        "busy": "Is the current DMA transfer busy or idle ... bool busy;",
+        "idle": "Is the current DMA transfer busy or idle ... bool busy;"
+      }
+    }
   ],
-  "whole": "C", "cut": "E", "capacity": null,
-  "quotes": {"whole": "DMA_STATUS_COMPLETE buffer fully consumed",
-             "cut": "or when an error happens. ... A negative errno otherwise"}
+  "whole": "C",
+  "cut": "E",
+  "taken": null,
+  "flushed": null,
+  "capacity": 1,
+  "quotes": {
+    "whole": "The DMA callback event has occurred at the completion of a transfer list ... DMA_STATUS_COMPLETE buffer fully consumed",
+    "cut": "or when an error happens. ... A negative errno otherwise",
+    "capacity": "Is the current DMA transfer busy or idle"
+  }
 }

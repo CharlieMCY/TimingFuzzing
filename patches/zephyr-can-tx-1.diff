@@ -1,0 +1,17 @@
+Zephyr ccf07d45, can_stm32_signal_tx_complete: it clears the callback of the mailbox after it has
+called it. A frame that the callback sends takes the same mailbox, loses its own callback, and
+is never reported. A can_stop in the callback reports the same frame a second time.
+
+--- a/zephyr/drivers/can/can_stm32_bxcan.c
++++ b/zephyr/drivers/can/can_stm32_bxcan.c
+@@ -82,8 +82,9 @@
+ 	can_tx_callback_t callback = mb->tx_callback;
+ 
+ 	if (callback != NULL) {
+-		callback(dev, status, mb->callback_arg);
++		/* First: the callback can send a frame, which takes this mailbox */
+ 		mb->tx_callback = NULL;
++		callback(dev, status, mb->callback_arg);
+ 	}
+ }
+ 

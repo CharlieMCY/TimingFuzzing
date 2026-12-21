@@ -8,7 +8,7 @@ from host.serialport import Port, PortTimeout
 
 from fakes import fake_board
 
-OBSERVER = {"PING": "O 1 f767 4000000", "PINS": "P 1 0"}
+OBSERVER = {"PING": "O 1 f767 16000000 4", "PINS": "P 1 0"}
 
 
 def line(text):
@@ -32,7 +32,7 @@ def test_crc16_check_value():
 
 
 def test_seal_matches_the_protocol_example():
-    assert seal("O 1 f767 4000000") == "O 1 f767 4000000 *E07F"
+    assert seal("O 1 f767 16000000 4") == "O 1 f767 16000000 4 *953A"
 
 
 def test_unseal_returns_the_text():
@@ -54,8 +54,8 @@ def test_unseal_rejects_damaged_replies(line):
 def test_request_returns_the_match(board):
     board_fd, path = board
     with fake_board(board_fd, observer) as seen, Port(path, quiet=0.05) as port:
-        match = Board(port).request("PING", r"O 1 (\w+) (\d+)")
-    assert match.groups() == ("f767", "4000000")
+        match = Board(port).request("PING", r"O 1 (\w+) (\d+) (\d+)")
+    assert match.groups() == ("f767", "16000000", "4")
     assert seen.requests == ["PING"]
 
 

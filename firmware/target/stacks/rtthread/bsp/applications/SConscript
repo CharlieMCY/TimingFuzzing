@@ -1,0 +1,24 @@
+# The application: the bench core, which has main(), and one adapter. Both are
+# compiled where they lie, firmware/target; ../build.sh names the place and the
+# adapter in the environment.
+import os
+from building import *
+
+firmware = os.path.dirname(os.environ['LAB_TARGET'])
+adapter = os.environ['LAB_ADAPTER']
+core = os.path.join(firmware, 'target', 'core')
+common = os.path.join(firmware, 'common')
+
+# The objects go into the build folder, not next to the sources.
+VariantDir('#build/firmware', firmware, duplicate=0)
+src = ['#build/firmware/target/core/bench.c',
+       '#build/firmware/target/core/control.c',
+       '#build/firmware/common/proto.c',
+       '#build/firmware/target/adapters/' + adapter + '/adapter.c']
+
+group = DefineGroup('Applications', src, depend = [''],
+                    LOCAL_CPPPATH = [core, common],
+                    LOCAL_CPPDEFINES = [('LAB_BUILD', '\\"' + adapter + '-' + os.environ['LAB_VERSION'] + '\\"')],
+                    LOCAL_CFLAGS = ' -Wall -Wextra')
+
+Return('group')

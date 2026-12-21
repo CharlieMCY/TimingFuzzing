@@ -1,7 +1,8 @@
-"""Contracts of the drivers under test (README Section 3).
+"""Adapters and contracts of the drivers under test (README Section 3).
 
-    python -m host.contracts prompt <driver>         the input for a language model
-    python -m host.contracts check [<driver>...]     its answers: form and quotations
+    python -m host.contracts adapter <driver>        the input for a language model that writes the adapter
+    python -m host.contracts prompt <driver>         the input for a language model that writes the contract
+    python -m host.contracts check [<driver>...]     the contracts: form and quotations
 
 contracts/drivers.json is written by hand: the documentation of each driver, and
 what to test: clock rates, largest size and shortest duration of a request.
@@ -18,8 +19,10 @@ import os
 import re
 import sys
 
-from host.method import Contract, Start, Stop
+from host.method import Contract, Query, Start, Stop
 
+PLACES = ["main", "masked", "callback"]
+"""Names of host.method.PLACES in contracts/drivers.json."""
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FOLDER = os.path.join(REPO, "contracts")
 
@@ -32,9 +35,16 @@ def read(path: str) -> str:
 DRIVERS = json.loads(read(os.path.join(FOLDER, "drivers.json")))
 
 
+def adapter_file(driver: str) -> str:
+    """The source file of an adapter, from the repository root: C, or C++ if the framework is."""
+    folder = os.path.join("firmware", "target", "adapters", driver)
+    names = [name for name in ("adapter.c", "adapter.cpp") if os.path.exists(os.path.join(REPO, folder, name))]
+    return os.path.join(folder, names[0] if names else "adapter.c")
+
+
 def adapter(driver: str) -> str:
-    """The C source of an adapter."""
-    return read(os.path.join(REPO, "firmware", "target", "adapters", driver, "adapter.c"))
+    """The source of an adapter."""
+    return read(os.path.join(REPO, adapter_file(driver)))
 
 
 def sources(driver: str) -> list[str]:
@@ -53,9 +63,11 @@ def answer_of(driver: str) -> dict:
 def contract_of(answer: dict, test: dict) -> Contract:
     """The contract for an answer and an entry of drivers.json."""
     calls = tuple(Start(call["ok"], call["full"], test["most"]) if call["type"] == "start" else
-                  Stop(call["ok"], call["idle"], call["reports"]) for call in answer["calls"])
+                  Stop(call["ok"], call["idle"], call["reports"]) if call["type"] == "stop" else
+                  Query(call["busy"], call["idle"]) for call in answer["calls"])
     return Contract(calls, answer["whole"] or "", answer["cut"] or "", answer["capacity"],
-                    tuple(test["clocks"]), tuple(test["speeds"]))
+                    tuple(test["clocks"]), tuple(test["speeds"]), answer.get("taken") or "", answer.get("flushed") or "",
+                    tuple(tuple(PLACES.index(place) for place in places) for places in test.get("places", [PLACES] * len(calls))))
 
 
 CONTRACTS = {driver: contract_of(answer_of(driver), DRIVERS[driver]) for driver in DRIVERS
@@ -74,8 +86,11 @@ def documentation(path: str) -> str:
     """A C file without function bodies, and a .c file also without static functions.
 
     The comments and declarations that are left are what the caller can read. A
-    mistake in the code cannot get into the contract.
+    mistake in the code cannot get into the contract. A file that is no C file,
+    such as a manual page, is documentation as a whole.
     """
+    if not path.endswith((".c", ".h", ".inc")):
+        return re.sub(r"\n{3,}", "\n\n", read(path))
     kept, part, code, blocks = [], [], "", []
     for token in TOKEN.findall(read(path)):
         comment, directive = token.startswith(("/*", "//")), token.lstrip().startswith("#")
@@ -98,12 +113,37 @@ def documentation(path: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", "".join(kept + part))
 
 
-def prompt(driver: str) -> str:
-    """The whole input for the language model."""
-    parts = [("Adapter: adapter.c", adapter(driver))]
+SHARED = {"hal": "adapters/hal.h", "chibios": "stacks/chibios/chibios.h", "cmsis": "stacks/cmsis/cmsis.h",
+          "nuttx": "stacks/nuttx/nuttx.h", "rtthread": "stacks/rtthread/rtthread.h", "mbed": "stacks/mbed/mbed_adapter.h"}
+"""Framework -> the header that its adapters share, below firmware/target."""
+
+
+def adapter_prompt(driver: str) -> str:
+    """The whole input for the language model that writes the adapter: the task, the
+    set-up of the driver, the interface of the bench and the documentation."""
+    target = os.path.join(REPO, "firmware", "target")
+    shared = SHARED.get(driver.split("-")[0])
+    parts = [("Interface of the bench: adapter.h", read(os.path.join(target, "core", "adapter.h")))]
+    if shared:
+        parts.append((f"Shared header, included as ../{shared.removeprefix('adapters/') if shared.startswith('adapters/') else '../' + shared}",
+                      read(os.path.join(target, shared))))
     parts += [(f"Documentation: {os.path.basename(path)}", documentation(path)) for path in sources(driver)]
-    return read(os.path.join(FOLDER, "prompt.md")) + "".join(
-        f"\n# {title}\n\n```c\n{text.strip()}\n```\n" for title, text in parts)
+    return (read(os.path.join(target, "adapters", "prompt.md")) + "\n" +
+            read(os.path.join(target, "adapters", driver, "setup.md")) + "".join(block(title, text) for title, text in parts))
+
+
+def prompt(driver: str) -> str:
+    """The whole input for the language model that writes the contract."""
+    parts = [(f"Adapter: {os.path.basename(adapter_file(driver))}", adapter(driver))]
+    parts += [(f"Documentation: {os.path.basename(path)}", documentation(path)) for path in sources(driver)]
+    return read(os.path.join(FOLDER, "prompt.md")) + "".join(block(title, text) for title, text in parts)
+
+
+def block(title: str, text: str) -> str:
+    """One part of the prompt under its heading, as a code block. A manual page
+    in Markdown has code blocks of its own and gets a longer fence."""
+    fence, language = ("````", "markdown") if title.endswith(".md") else ("```", "c")
+    return f"\n# {title}\n\n{fence}{language}\n{text.strip()}\n{fence}\n"
 
 
 # ---- check of an answer -----------------------------------------------------
@@ -140,7 +180,7 @@ def places(driver: str, quotation: str, name: str = "") -> list[str | None]:
     return result
 
 
-FIELDS = {"start": ("ok", "full"), "stop": ("ok", "idle", "reports")}
+FIELDS = {"start": ("ok", "full"), "stop": ("ok", "idle", "reports"), "query": ("busy", "idle")}
 
 
 def faults(driver: str, answer: dict) -> list[str]:
@@ -149,14 +189,14 @@ def faults(driver: str, answer: dict) -> list[str]:
     count = len(re.search(r"adapter_calls\[\] = \{(.*?)\}", code, re.S)[1].split(","))
     if len(answer["calls"]) != count:
         bad.append(f"{len(answer['calls'])} calls, the adapter has {count}")
-    letters = (answer["whole"] or "") + (answer["cut"] or "")
+    letters = "".join(answer.get(field) or "" for field in ("whole", "cut", "taken", "flushed"))
     for letter in sorted(set(letters)):
         if f"'{letter}'" not in code or letters.count(letter) > 1:
             bad.append(f"letter {letter}: not in the adapter, or given twice")
     parts = [(call["name"], call, FIELDS[call["type"]]) for call in answer["calls"]]
-    for name, part, fields in [*parts, ("contract", answer, ("whole", "cut", "capacity"))]:
+    for name, part, fields in [*parts, ("contract", answer, ("whole", "cut", "taken", "flushed", "capacity"))]:
         for field in fields:
-            value, quotation = part[field], part["quotes"].get(field)
+            value, quotation = part.get(field), part["quotes"].get(field)
             if field == "ok" and value is None:
                 bad.append(f"{name}: ok is needed")
             if field == "reports" and value not in (None, "request", "stop", "return"):
@@ -170,13 +210,13 @@ def faults(driver: str, answer: dict) -> list[str]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("action", choices=["prompt", "check"])
+    parser.add_argument("action", choices=["adapter", "prompt", "check"])
     parser.add_argument("driver", nargs="*", help="name of an adapter, by default all")
     args = parser.parse_args()
     failed = False
     for driver in args.driver or DRIVERS:
-        if args.action == "prompt":
-            print(prompt(driver), end="")
+        if args.action != "check":
+            print(prompt(driver) if args.action == "prompt" else adapter_prompt(driver), end="")
             continue
         try:
             bad = faults(driver, answer_of(driver))

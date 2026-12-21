@@ -1,0 +1,14 @@
+{
+  "calls": [
+    {"name": "canTransmitTimeout", "type": "start", "ok": 0, "full": -2,
+     "quotes": {"ok": "@retval MSG_OK       the frame has been queued for transmission. ... #define MSG_OK                              (msg_t)0",
+                "full": "queue is full then the invoking thread is queued. ... @a TIME_IMMEDIATE immediate timeout. ... @retval MSG_TIMEOUT  The operation has timed out. ... #define MSG_TIMEOUT                         (msg_t)-2"}},
+    {"name": "canTryAbortX", "type": "stop", "ok": 0, "idle": null, "reports": "request",
+     "quotes": {"ok": "void canTryAbortX(CANDriver *canp,",
+                "reports": "Tries to abort an ongoing transmission. ... The flags associated to the callback will indicate which ... transmit mailboxes become empty."}}
+  ],
+  "whole": "C", "cut": "E", "taken": null, "flushed": null, "capacity": 3,
+  "quotes": {"whole": "The flags associated to the callback will indicate which ... transmit mailboxes become empty.",
+             "cut": "The upper 16 bits are transmission error flags associated ... to the transmit mailboxes.",
+             "capacity": "This implementation supports three transmit mailboxes."}
+}

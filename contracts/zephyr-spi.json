@@ -3,8 +3,6 @@
     {"name": "spi_transceive_cb", "type": "start", "ok": 0, "full": null,
      "quotes": {"ok": "@retval 0 If successful in master mode."}}
   ],
-  "whole": "C", "cut": "E", "capacity": 1,
-  "quotes": {"whole": "@param result Result code of the transfer request. 0 is success",
-             "cut": "@param result Result code of the transfer request. 0 is success, -errno for failure.",
-             "capacity": "Note that asynchronous API calls can still be blocking if the bus is already busy. ... The functions will block until the bus is available to start the requested transfer."}
+  "whole": "C", "cut": "E", "taken": null, "flushed": null, "capacity": 1,
+  "quotes": {"whole": "notifying of transfer completion or error ... Result code of the transfer request. 0 is success", "cut": "Result code of the transfer request. 0 is success, -errno for failure.", "capacity": "asynchronous API calls can still be blocking if the bus is already busy. ... The functions will block until the bus is available to start the requested transfer."}
 }

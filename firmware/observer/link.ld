@@ -1,4 +1,4 @@
-/* Observer memory layout. DMA_RAM, the start of the capture buffers, comes from
+/* Observer memory layout. DMA_RAM, the start of the captured values, comes from
  * the command line: -Wl,--defsym=DMA_RAM=0x20020000 (F767 SRAM1) or 0x30000000
  * (H743 D2 SRAM1, which DMA1 can reach, unlike DTCM). */
 ENTRY(Reset_Handler)
@@ -6,8 +6,8 @@ ENTRY(Reset_Handler)
 MEMORY
 {
 	FLASH (rx) : ORIGIN = 0x08000000, LENGTH = 512K
-	RAM (rwx) : ORIGIN = 0x20000000, LENGTH = 64K
-	DMA (rw) : ORIGIN = DMA_RAM, LENGTH = 4K
+	RAM (rwx) : ORIGIN = 0x20000000, LENGTH = 128K
+	DMA (rw) : ORIGIN = DMA_RAM, LENGTH = 128K
 }
 
 _estack = ORIGIN(RAM) + LENGTH(RAM);

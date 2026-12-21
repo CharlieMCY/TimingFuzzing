@@ -1,0 +1,21 @@
+NuttX 13.1.1, stm32_oneshot_handler: when a timer expires while stm32_oneshot_cancel or
+stm32_oneshot_start runs with the interrupts masked, its interrupt stays pending. The next
+start switches the interrupt on again, and the new timer ends at once. The handler now
+leaves an interrupt alone that does not belong to the running timer.
+
+--- a/nuttx/arch/arm/src/stm32l4/stm32l4_oneshot.c
++++ b/nuttx/arch/arm/src/stm32l4/stm32l4_oneshot.c
+@@ -82,6 +82,13 @@
+   tmrinfo("Expired...\n");
+   DEBUGASSERT(oneshot != NULL && oneshot->handler);
+ 
++  /* Not of this timer: it stayed pending when a cancel met the expiration */
++
++  if (!STM32_TIM_CHECKINT(oneshot->tch, 0))
++    {
++      return OK;
++    }
++
+   /* The clock was stopped, but not disabled when the RC match occurred.
+    * Disable the TC now and disable any further interrupts.
+    */

@@ -1,59 +1,72 @@
 {
   "zephyr-uart-tx": {
     "documentation": ["zephyr/include/zephyr/drivers/uart.h"],
-    "speeds": [115200, 921600], "most": 64, "clocks": [0, 10], "why": "8N1: 10 bits per byte"
+    "speeds": [115200, 921600], "most": 256, "clocks": [0, 10], "why": "8N1: 10 bits per byte",
+    "signal": {"code": "uart", "frame": 10}
   },
   "zephyr-spi": {
     "documentation": ["zephyr/include/zephyr/drivers/spi.h"],
-    "speeds": [312500, 625000], "most": 64, "clocks": [0, 8], "why": "8 bits per byte"
+    "speeds": [312500, 625000], "most": 256, "clocks": [0, 8], "why": "8 bits per byte",
+    "signal": {"code": "spi", "lines": [1, 3]},
+    "places": [["main"]], "places_why": "the call returns only when the transfer is done: with interrupts masked and in a callback it never does"
   },
   "zephyr-can-tx": {
     "documentation": ["zephyr/include/zephyr/drivers/can.h"],
-    "speeds": [500000, 1000000], "most": 8, "clocks": [43, 8], "why": "a frame has 43 bits, 8 per byte and stuff bits"
+    "speeds": [500000, 1000000], "most": 8, "clocks": [44, 8], "why": "a frame has 44 bits and 8 for each byte; stuff bits come on top",
+    "signal": {"code": "can", "lines": [4]}
   },
   "zephyr-counter": {
     "documentation": ["zephyr/include/zephyr/drivers/counter.h"],
-    "speeds": [1000000], "most": 64, "clocks": [-1, 4], "why": "a unit is 4 ticks, the first tick can come at once"
+    "speeds": [1000000], "most": 256, "clocks": [-1, 4], "why": "a unit is 4 ticks, the first tick can come at once",
+    "signal": {"code": "during"}
   },
   "zephyr-dma": {
     "documentation": ["zephyr/include/zephyr/drivers/dma.h"],
-    "speeds": [80000000], "most": 64, "clocks": [0, 48], "why": "a unit is 16 words of at least 3 cycles"
+    "speeds": [80000000], "most": 256, "clocks": [0, 320], "why": "a unit is 64 words of 5 cycles each, as measured on the pin",
+    "signal": {"code": "halves", "unit": 320}
   },
   "hal-uart-tx": {
-    "documentation": ["modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_uart.c", "modules/hal/stm32/stm32cube/stm32l4xx/drivers/include/stm32l4xx_hal_def.h"],
-    "speeds": [115200, 921600], "most": 64, "clocks": [0, 10], "why": "8N1: 10 bits per byte"
+    "documentation": ["modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_uart.c", "modules/hal/stm32/stm32cube/stm32l4xx/drivers/include/stm32l4xx_hal_uart.h", "modules/hal/stm32/stm32cube/stm32l4xx/drivers/include/stm32l4xx_hal_def.h"],
+    "speeds": [115200, 921600], "most": 256, "clocks": [0, 10], "why": "8N1: 10 bits per byte",
+    "signal": {"code": "uart", "frame": 10}
   },
   "hal-usart-tx": {
-    "documentation": ["modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_usart.c", "modules/hal/stm32/stm32cube/stm32l4xx/drivers/include/stm32l4xx_hal_def.h"],
-    "speeds": [115200, 921600], "most": 64, "clocks": [0, 10], "why": "8N1: 10 bits per byte"
+    "documentation": ["modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_usart.c", "modules/hal/stm32/stm32cube/stm32l4xx/drivers/include/stm32l4xx_hal_usart.h", "modules/hal/stm32/stm32cube/stm32l4xx/drivers/include/stm32l4xx_hal_def.h"],
+    "speeds": [115200, 921600], "most": 256, "clocks": [0, 10], "why": "8N1: 10 bits per byte",
+    "signal": {"code": "uart", "frame": 10}
   },
   "hal-irda-tx": {
-    "documentation": ["modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_irda.c", "modules/hal/stm32/stm32cube/stm32l4xx/drivers/include/stm32l4xx_hal_def.h"],
-    "speeds": [57600, 115200], "most": 64, "clocks": [0, 10], "why": "8N1: 10 bits per byte, at most 115200 baud"
+    "documentation": ["modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_irda.c", "modules/hal/stm32/stm32cube/stm32l4xx/drivers/include/stm32l4xx_hal_irda.h", "modules/hal/stm32/stm32cube/stm32l4xx/drivers/include/stm32l4xx_hal_def.h"],
+    "speeds": [57600, 115200], "most": 256, "clocks": [0, 10], "why": "8N1: 10 bits per byte, at most 115200 baud",
+    "signal": {"code": "irda", "lead": 0.0625}
   },
   "hal-smartcard-tx": {
-    "documentation": ["modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_smartcard.c", "modules/hal/stm32/stm32cube/stm32l4xx/drivers/include/stm32l4xx_hal_def.h"],
-    "speeds": [115200, 921600], "most": 64, "clocks": [0, 11], "why": "8E1.5: 11.5 bits per byte"
+    "documentation": ["modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_smartcard.c", "modules/hal/stm32/stm32cube/stm32l4xx/drivers/include/stm32l4xx_hal_smartcard.h", "modules/hal/stm32/stm32cube/stm32l4xx/drivers/include/stm32l4xx_hal_def.h"],
+    "speeds": [57600, 115200], "most": 256, "clocks": [-0.5, 12], "why": "8E1.5: 11.5 bits per byte and half a bit before the next byte; the open-drain line rises in 0.7 us, too slowly for a faster clock",
+    "signal": {"code": "uart", "frame": 11.5, "bits": 9, "parity": "even"}
   },
   "hal-spi-tx": {
-    "documentation": ["modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_spi.c", "modules/hal/stm32/stm32cube/stm32l4xx/drivers/include/stm32l4xx_hal_def.h"],
-    "speeds": [312500, 2500000], "most": 64, "clocks": [0, 8], "why": "8 bits per byte"
+    "documentation": ["modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_spi.c", "modules/hal/stm32/stm32cube/stm32l4xx/drivers/include/stm32l4xx_hal_spi.h", "modules/hal/stm32/stm32cube/stm32l4xx/drivers/include/stm32l4xx_hal_def.h"],
+    "speeds": [312500, 625000], "most": 256, "clocks": [0, 8], "why": "8 bits per byte",
+    "signal": {"code": "spi", "lines": [1, 3]}
   },
   "hal-spi-txrx": {
-    "documentation": ["modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_spi.c", "modules/hal/stm32/stm32cube/stm32l4xx/drivers/include/stm32l4xx_hal_def.h"],
-    "speeds": [312500, 2500000], "most": 64, "clocks": [0, 8], "why": "8 bits per byte"
+    "documentation": ["modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_spi.c", "modules/hal/stm32/stm32cube/stm32l4xx/drivers/include/stm32l4xx_hal_spi.h", "modules/hal/stm32/stm32cube/stm32l4xx/drivers/include/stm32l4xx_hal_def.h"],
+    "speeds": [312500, 625000], "most": 256, "clocks": [0, 8], "why": "8 bits per byte",
+    "signal": {"code": "spi", "lines": [1, 3]}
   },
   "hal-i2c-rx": {
     "documentation": ["modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_i2c.c", "modules/hal/stm32/stm32cube/stm32l4xx/drivers/include/stm32l4xx_hal_def.h"],
-    "speeds": [100000, 400000], "most": 64, "clocks": [9, 9], "why": "9 bits for the address and for each byte"
+    "speeds": [100000, 400000], "most": 256, "clocks": [9, 9], "why": "9 bits for the address and for each byte"
   },
   "hal-qspi-rx": {
     "documentation": ["modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_qspi.c", "modules/hal/stm32/stm32cube/stm32l4xx/drivers/include/stm32l4xx_hal_def.h"],
-    "speeds": [1250000, 5000000], "most": 64, "clocks": [32, 8], "why": "32 bits of instruction and address, 8 per byte"
+    "speeds": [1250000, 5000000], "most": 256, "clocks": [32, 8], "why": "32 bits of instruction and address, 8 per byte"
   },
   "hal-can-tx": {
     "documentation": ["modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_can.c", "modules/hal/stm32/stm32cube/stm32l4xx/drivers/include/stm32l4xx_hal_def.h"],
-    "speeds": [500000, 1000000], "most": 8, "clocks": [43, 8], "why": "a frame has 43 bits, 8 per byte and stuff bits"
+    "speeds": [500000, 1000000], "most": 8, "clocks": [44, 8], "why": "a frame has 44 bits and 8 for each byte; stuff bits come on top",
+    "signal": {"code": "can", "lines": [4]}
   },
   "hal-adc": {
     "documentation": ["modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_adc.c", "modules/hal/stm32/stm32cube/stm32l4xx/drivers/include/stm32l4xx_hal_def.h"],
@@ -61,10 +74,83 @@
   },
   "hal-dma": {
     "documentation": ["modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_dma.c", "modules/hal/stm32/stm32cube/stm32l4xx/drivers/include/stm32l4xx_hal_dma.h", "modules/hal/stm32/stm32cube/stm32l4xx/drivers/include/stm32l4xx_hal_def.h"],
-    "speeds": [80000000], "most": 64, "clocks": [0, 48], "why": "a unit is 16 words of at least 3 cycles"
+    "speeds": [80000000], "most": 256, "clocks": [0, 320], "why": "a unit is 64 words of 5 cycles each, as measured on the pin",
+    "signal": {"code": "halves", "unit": 320}
+  },
+  "chibios-spi": {
+    "documentation": ["chibios/os/hal/dox/hal_spi_v2.dox", "chibios/os/hal/src/hal_spi_v2.inc", "chibios/os/hal/include/hal_spi_v2.h"],
+    "speeds": [312500, 625000], "most": 256, "clocks": [0, 8], "why": "8 bits per byte",
+    "signal": {"code": "spi", "lines": [1, 3]}
+  },
+  "chibios-uart-tx": {
+    "documentation": ["chibios/os/hal/dox/hal_uart.dox", "chibios/os/hal/src/hal_uart.c", "chibios/os/hal/include/hal_uart.h", "chibios/os/hal/ports/STM32/LLD/USARTv2/hal_uart_lld.h"],
+    "speeds": [115200, 921600], "most": 256, "clocks": [0, 10], "why": "8N1: 10 bits per byte",
+    "signal": {"code": "uart", "frame": 10}
+  },
+  "chibios-can-tx": {
+    "documentation": ["chibios/os/hal/dox/hal_can.dox", "chibios/os/hal/src/hal_can.c", "chibios/os/hal/include/hal_can.h", "chibios/os/hal/ports/STM32/LLD/CANv1/hal_can_lld.h", "chibios/os/hal/osal/os-less/ARMCMx/osal.h"],
+    "speeds": [500000, 1000000], "most": 8, "clocks": [44, 8], "why": "a frame has 44 bits and 8 for each byte; stuff bits come on top",
+    "signal": {"code": "can", "lines": [4]}
+  },
+  "cmsis-spi": {
+    "documentation": ["cmsis/cmsis-6/CMSIS/Documentation/Doxygen/Driver/src/Driver_SPI.c", "cmsis/cmsis-6/CMSIS/Documentation/Doxygen/Driver/src/Driver_Common.c", "cmsis/cmsis-6/CMSIS/Driver/Include/Driver_SPI.h", "cmsis/cmsis-6/CMSIS/Driver/Include/Driver_Common.h"],
+    "speeds": [312500, 625000], "most": 256, "clocks": [0, 8], "why": "8 bits per byte",
+    "signal": {"code": "spi", "lines": [1, 3]}
+  },
+  "cmsis-usart-tx": {
+    "documentation": ["cmsis/cmsis-6/CMSIS/Documentation/Doxygen/Driver/src/Driver_USART.c", "cmsis/cmsis-6/CMSIS/Documentation/Doxygen/Driver/src/Driver_Common.c", "cmsis/cmsis-6/CMSIS/Driver/Include/Driver_USART.h", "cmsis/cmsis-6/CMSIS/Driver/Include/Driver_Common.h"],
+    "speeds": [115200, 921600], "most": 256, "clocks": [0, 10], "why": "8N1: 10 bits per byte",
+    "signal": {"code": "uart", "frame": 10}
+  },
+  "rtthread-uart-tx": {
+    "documentation": ["rtthread/documentation/6.components/device-driver/uart/uart.md", "rtthread/components/drivers/core/device.c", "rtthread/components/drivers/include/drivers/dev_serial.h"],
+    "speeds": [115200, 921600], "most": 256, "clocks": [0, 10], "why": "8N1: 10 bits per byte",
+    "signal": {"code": "uart", "frame": 10},
+    "places": [["main"]], "places_why": "the framework asserts that the scheduler is available: not in a callback and not with interrupts masked"
+  },
+  "rtthread-timer": {
+    "documentation": ["rtthread/documentation/6.components/device-driver/clock_time/clock_timer.md", "rtthread/components/drivers/core/device.c", "rtthread/components/drivers/include/drivers/clock_time.h", "rtthread/include/rtdef.h"],
+    "speeds": [1000000], "most": 256, "clocks": [0, 4], "why": "a unit is 4 ticks",
+    "signal": {"code": "burst", "lines": [4], "half": 2}
+  },
+  "nuttx-oneshot": {
+    "documentation": ["nuttx/Documentation/components/drivers/character/timers/oneshot.rst", "nuttx/include/nuttx/timers/oneshot.h"],
+    "speeds": [1000000], "most": 256, "clocks": [0, 4], "why": "a unit is 4 ticks",
+    "signal": {"code": "during"}
+  },
+  "nuttx-timer": {
+    "documentation": ["nuttx/Documentation/components/drivers/character/timers/timer.rst", "nuttx/include/nuttx/timers/timer.h"],
+    "speeds": [1000000], "most": 256, "clocks": [0, 4], "why": "a unit is 4 ticks",
+    "signal": {"code": "during", "pause": 1.5}
+  },
+  "riot-can-tx": {
+    "documentation": ["riot/drivers/include/can/candev.h", "riot/cpu/stm32/include/candev_stm32.h"],
+    "speeds": [500000, 1000000], "most": 8, "clocks": [44, 8], "why": "a frame has 44 bits and 8 for each byte; stuff bits come on top",
+    "signal": {"code": "can", "lines": [4]}
+  },
+  "riot-timer": {
+    "documentation": ["riot/drivers/include/periph/timer.h"],
+    "speeds": [1000000], "most": 256, "clocks": [-1, 4], "why": "a unit is 4 ticks, the first tick can come at once",
+    "signal": {"code": "during"}
+  },
+  "mbed-uart-tx": {
+    "documentation": ["mbed/drivers/include/drivers/SerialBase.h", "mbed/hal/include/hal/serial_api.h"],
+    "speeds": [115200, 921600], "most": 256, "clocks": [0, 10], "why": "8N1: 10 bits per byte",
+    "signal": {"code": "uart", "frame": 10}
+  },
+  "mbed-spi": {
+    "documentation": ["mbed/drivers/include/drivers/SPI.h", "mbed/hal/include/hal/spi_api.h"],
+    "speeds": [312500, 625000], "most": 256, "clocks": [0, 8], "why": "8 bits per byte",
+    "signal": {"code": "spi", "lines": [1, 3]},
+    "places": [["main", "masked"], ["main", "masked"]], "places_why": "SPI.h: \"Synchronization level: Thread safe\", and the handbook of Mbed OS (docs/concepts/thread_safety.md) says of this level that it \"will cause problems if used from an interrupt service routine\""
+  },
+  "mbed-can-tx": {
+    "documentation": ["mbed/drivers/include/drivers/CAN.h", "mbed/drivers/include/drivers/RawCAN.h", "mbed/hal/include/hal/can_api.h"],
+    "speeds": [500000, 1000000], "most": 8, "clocks": [44, 8], "why": "a frame has 44 bits and 8 for each byte; stuff bits come on top",
+    "signal": {"code": "can", "lines": [4]}
   },
   "hal-dma2d": {
     "documentation": ["modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_dma2d.c", "modules/hal/stm32/stm32cube/stm32l4xx/drivers/include/stm32l4xx_hal_def.h"],
-    "speeds": [80000000], "most": 64, "clocks": [0, 32], "why": "a unit is 16 pixels of at least 2 cycles"
+    "speeds": [80000000], "most": 256, "clocks": [0, 32], "why": "a unit is 16 pixels of at least 2 cycles"
   }
 }

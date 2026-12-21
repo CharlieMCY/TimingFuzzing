@@ -5,24 +5,27 @@ import pytest
 
 from host.protocol import BoardError
 from host.serialport import Port
-from host.wirecheck import ShellError, TargetShell, check, diagnose
+from host.wirecheck import ShellError, TargetShell, check, diagnose, report
 
 from fakes import fake_board
 
 PROMPT = b"\x1b[1;32muart:~$ \x1b[m"
 
 
+PINS = [10, 12, 15, 9]
+
+
 class Bench:
     """Target pins wired to the observer inputs.
 
-    `wires` maps observer channel to target pin (None: no wire). With `short`,
-    the two signal wires touch and the low level wins.
+    `wires` maps observer channel to target pin (None: no wire). `short`: two
+    channels whose wires touch; the low level wins.
     """
 
-    PULL = {1: 1, 2: 0}  # observer PC6 pull-up, PC7 pull-down
+    OPEN = {1: 1, 2: 0, 3: 0, 4: 1}  # what an observer input happens to show when nothing drives it
 
-    def __init__(self, wires=None, short=False):
-        self.wires = {1: 10, 2: 12} if wires is None else wires
+    def __init__(self, wires=None, short=()):
+        self.wires = {1: 10, 2: 12, 3: 15, 4: 9} if wires is None else wires
         self.short = short
         self.output = {}  # target output pins and their levels
 
@@ -36,12 +39,12 @@ class Bench:
         self.output[pin] = level
 
     def channels(self):
-        levels = {ch: self.output.get(pin, self.PULL[ch]) if pin is not None else self.PULL[ch]
+        levels = {ch: self.output.get(pin, self.OPEN[ch]) if pin is not None else self.OPEN[ch]
                   for ch, pin in self.wires.items()}
         if self.short:
-            low = min(levels.values())
-            levels = {1: low, 2: low}
-        return levels[1], levels[2]
+            low = min(levels[ch] for ch in self.short)
+            levels.update(dict.fromkeys(self.short, low))
+        return tuple(levels[ch] for ch in sorted(levels))
 
     def get(self, pin):
         for ch, wired in self.wires.items():
@@ -50,33 +53,39 @@ class Bench:
         return self.output.get(pin, 0)
 
 
-def run(bench):
-    rows = check(bench, bench.channels, 10, 12)
-    return rows, diagnose(rows)
+def run(bench, pins=PINS):
+    rows = check(bench, bench.channels, pins)
+    return rows, diagnose(rows, pins)
 
 
 def test_correct_wiring_passes():
     rows, hints = run(Bench())
-    assert [row.observer for row in rows] == [(0, 0), (1, 0), (1, 1), (0, 1), (0, 0), (1, 0)]
-    assert all(row.ok for row in rows)
-    assert hints == []
+    assert [row.observer for row in rows] == [(0, 0, 0, 0), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1),
+                                              (1, 1, 1, 1)]
+    assert all(row.ok for row in rows) and hints == []
+    assert "wiring" not in report(rows, PINS) and report(rows, PINS).count("OK") == 6
+    two, hints = run(Bench(wires={1: 10, 2: 12}), [10, 12])                  # only the first two wires
+    assert [row.observer for row in two] == [(0, 0), (1, 0), (0, 1), (1, 1)] and hints == []
 
 
 def test_swapped_wires_are_reported():
-    rows, hints = run(Bench(wires={1: 12, 2: 10}))
+    rows, hints = run(Bench(wires={1: 10, 2: 12, 3: 9, 4: 15}))
     assert not all(row.ok for row in rows)
-    assert hints == ["Each observer input follows the other target pin: swap the two signal wires."]
+    assert hints == ["Channel 3 (PC8) follows target pin 9, not 15: check which holes the wires are in.",
+                     "Channel 4 (PC9) follows target pin 15, not 9: check which holes the wires are in."]
 
 
 def test_touching_wires_are_reported():
-    _, hints = run(Bench(short=True))
-    assert hints == ["Both observer inputs change together: check for a short between the two "
-                     "signal wires."]
+    _, hints = run(Bench(short=(3, 4)))
+    assert hints == ["Channel 3 (PC8) is high only when all pins are high: its wire touches another one.",
+                     "Channel 4 (PC9) is high only when all pins are high: its wire touches another one."]
 
 
 def test_missing_wire_is_reported():
-    _, hints = run(Bench(wires={1: None, 2: 12}))
+    _, hints = run(Bench(wires={1: None, 2: 12, 3: 15, 4: 9}))
     assert len(hints) == 1 and hints[0].startswith("Channel 1 (PC6) stays at 1:")
+    _, hints = run(Bench(wires={1: 10, 2: 12, 3: None, 4: 9}))
+    assert len(hints) == 1 and hints[0].startswith("Channel 3 (PC8) stays at 0:")
 
 
 def test_target_pins_are_inputs_again_after_an_error():
@@ -90,7 +99,7 @@ def test_target_pins_are_inputs_again_after_an_error():
         return bench.channels()
 
     with pytest.raises(BoardError):
-        check(bench, failing_observer, 10, 12)
+        check(bench, failing_observer, PINS)
     assert bench.output == {}
 
 

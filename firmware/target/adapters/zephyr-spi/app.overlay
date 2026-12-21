@@ -1,6 +1,21 @@
-/* Nothing is connected to PB13 and PB15; the controller clocks data out anyway. */
+/* No device is connected to PB10 and PB15; the controller clocks data out anyway.
+ * The observer watches both pins.
+ *
+ * Between two transfers the driver switches the SPI off, and the pins are not
+ * driven. The clock keeps the pull-down of the chip's pin table. The data pin
+ * gets a pull-up in place of the pull-down of that table: the observer board
+ * pulls its input for this line up, and two pulls against each other leave a
+ * line between the levels.
+ */
+&pinctrl {
+	spi2_mosi_pb15_up: spi2_mosi_pb15_up {
+		pinmux = <STM32_PINMUX('B', 15, AF5)>;
+		bias-pull-up;
+	};
+};
+
 &spi2 {
-	pinctrl-0 = <&spi2_sck_pb13 &spi2_mosi_pb15>;
+	pinctrl-0 = <&spi2_sck_pb10 &spi2_mosi_pb15_up>;
 	pinctrl-names = "default";
 	status = "okay";
 };

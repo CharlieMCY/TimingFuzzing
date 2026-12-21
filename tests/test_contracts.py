@@ -122,3 +122,11 @@ def test_every_quotation_is_in_the_documentation(driver):
     if not all(os.path.exists(path) for path in contracts.sources(driver)):
         pytest.skip("the sources of the driver are not there (README Section 2.1)")
     assert faults(driver, answer_of(driver)) == []
+
+
+def test_a_file_that_is_no_c_file_is_documentation_as_a_whole(tmp_path):
+    page = tmp_path / "uart.md"
+    page.write_text("# Send\n\n```c\nint send(void) { return 0; }\n```\n\n\n\nIt returns } at once.\n")
+    assert contracts.documentation(str(page)) == "# Send\n\n```c\nint send(void) { return 0; }\n```\n\nIt returns } at once.\n"
+    assert contracts.block("Documentation: uart.md", "text").count("````") == 2
+    assert contracts.block("Documentation: uart.h", "text") == "\n# Documentation: uart.h\n\n```c\ntext\n```\n"

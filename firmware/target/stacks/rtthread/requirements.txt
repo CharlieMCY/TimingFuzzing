@@ -1,0 +1,3 @@
+# Build tools of RT-Thread, installed into .work/tools/rtthread by build.sh.
+scons==4.11.1
+kconfiglib==14.1.0

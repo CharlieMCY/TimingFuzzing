@@ -1,0 +1,12 @@
+#
+# For a description of the syntax of this configuration file,
+# see the file kconfig-language.txt in the NuttX tools repository.
+#
+
+config LAB_BENCH
+	bool "Bench core with one adapter"
+	default n
+	---help---
+		The target firmware of the bench: firmware/target/core and one
+		adapter. It is the first task of NuttX
+		(CONFIG_INIT_ENTRYPOINT="bench_main").

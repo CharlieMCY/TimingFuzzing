@@ -17,6 +17,9 @@ import time
 
 import serial
 
+BAUD, SHELL_BAUD = 921600, 115200
+"""Control ports of both boards, and of the target while it runs the pin test of host/wirecheck.py."""
+
 MAX_LINE = 4096
 """Longest accepted line in bytes, without its LF."""
 
@@ -60,7 +63,7 @@ class Port:
     discarded bytes are kept in `discarded`.
     """
 
-    def __init__(self, path: str, baud: int = 115200, *, quiet: float = 0.2, limit: float = 2.0):
+    def __init__(self, path: str, baud: int = BAUD, *, quiet: float = 0.2, limit: float = 2.0):
         self.path = path
         self.quiet = quiet
         self.limit = limit

@@ -1,0 +1,31 @@
+STM32Cube HAL 1.13.5, HAL_CAN_AbortTxRequest, after hal-can-tx-1.diff: it sets the abort bit by
+reading and writing back the status register. This clears the flags of every end that the
+interrupt has not told yet, and these frames are never reported.
+
+--- a/modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_can.c
++++ b/modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_can.c
+@@ -1341,21 +1341,21 @@
+     if ((TxMailboxes & CAN_TX_MAILBOX0) != 0U)
+     {
+       /* Add cancellation request for Tx Mailbox 0 */
+-      SET_BIT(hcan->Instance->TSR, CAN_TSR_ABRQ0);
++      WRITE_REG(hcan->Instance->TSR, CAN_TSR_ABRQ0);
+     }
+ 
+     /* Check Tx Mailbox 1 */
+     if ((TxMailboxes & CAN_TX_MAILBOX1) != 0U)
+     {
+       /* Add cancellation request for Tx Mailbox 1 */
+-      SET_BIT(hcan->Instance->TSR, CAN_TSR_ABRQ1);
++      WRITE_REG(hcan->Instance->TSR, CAN_TSR_ABRQ1);
+     }
+ 
+     /* Check Tx Mailbox 2 */
+     if ((TxMailboxes & CAN_TX_MAILBOX2) != 0U)
+     {
+       /* Add cancellation request for Tx Mailbox 2 */
+-      SET_BIT(hcan->Instance->TSR, CAN_TSR_ABRQ2);
++      WRITE_REG(hcan->Instance->TSR, CAN_TSR_ABRQ2);
+     }
+ 
+     /* Return function status */

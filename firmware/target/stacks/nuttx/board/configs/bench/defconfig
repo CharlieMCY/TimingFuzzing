@@ -1,0 +1,28 @@
+#
+# NuttX for the bench on the Alientek Pandora (STM32L496VET6): a flat build
+# without a console, which starts the bench core as its first task.
+# stacks/nuttx/build.sh puts this board next to its copy of NuttX (../board)
+# and adds the configuration of the adapter (adapters/<name>/defconfig).
+#
+# CONFIG_ARCH_FPU is not set
+# CONFIG_DEV_CONSOLE is not set
+CONFIG_ARCH="arm"
+CONFIG_ARCH_BOARD_CUSTOM=y
+CONFIG_ARCH_BOARD_CUSTOM_DIR="../board"
+CONFIG_ARCH_BOARD_CUSTOM_DIR_RELPATH=y
+CONFIG_ARCH_BOARD_CUSTOM_NAME="pandora-stm32l496"
+CONFIG_ARCH_CHIP="stm32l4"
+CONFIG_ARCH_CHIP_STM32=y
+CONFIG_ARCH_CHIP_STM32L496VE=y
+CONFIG_ARCH_CHIP_STM32L4=y
+CONFIG_ARCH_INTERRUPTSTACK=2048
+CONFIG_BOARD_LATE_INITIALIZE=y
+CONFIG_BOARD_LOOPSPERMSEC=8499
+CONFIG_DEBUG_FULLOPT=y
+CONFIG_DEBUG_SYMBOLS=y
+CONFIG_INIT_ENTRYPOINT="bench_main"
+CONFIG_INIT_STACKSIZE=4096
+CONFIG_INTELHEX_BINARY=y
+CONFIG_LAB_BENCH=y
+CONFIG_RAM_SIZE=262144
+CONFIG_RAM_START=0x20000000

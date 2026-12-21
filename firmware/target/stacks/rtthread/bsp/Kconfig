@@ -1,0 +1,10 @@
+mainmenu "RT-Thread Configuration"
+
+# Board support package of RT-Thread for the bench: Alientek Pandora with an
+# STM32L496VET6. It lies outside the tree of RT-Thread: RTT_DIR is the tree and
+# PKGS_DIR the package index, both from the environment.
+
+source "$(RTT_DIR)/Kconfig"
+osource "$(PKGS_DIR)/Kconfig"
+source "$(RTT_DIR)/bsp/stm32/libraries/Kconfig"
+rsource "board/Kconfig"

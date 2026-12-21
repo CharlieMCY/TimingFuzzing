@@ -3,10 +3,16 @@
 #   firmware/target/build.sh <adapter> <version label> [<patch>...]
 # ZEPHYR_BASE selects the Zephyr tree, $WS/zephyr by default. Patches have paths
 # below $WS, like zephyr/drivers/... or modules/hal/..., and change a linked copy.
+# An adapter of another framework, <framework>-<driver>, is built by
+# stacks/<framework>/build.sh with the same arguments.
 set -euo pipefail
 adapter=$1 version=$2
-shift 2
 here="$(dirname "$(realpath "$0")")"
+case "$adapter" in
+  hal-*|zephyr-*) ;;
+  *) exec "$here/stacks/${adapter%%-*}/build.sh" "$@" ;;
+esac
+shift 2
 build="$OUT/$adapter-$version"
 zephyr="${ZEPHYR_BASE:-$WS/zephyr}"
 modules="$WS/modules"
@@ -35,3 +41,4 @@ ZEPHYR_BASE="$zephyr" run cmake -G Ninja -S "$here" -B "$build" \
 ZEPHYR_BASE="$zephyr" run cmake --build "$build" -j 4
 grep -E 'warning:' "$build.log" | sort -u || true
 sha256sum "$build/zephyr/zephyr.hex"
+rm -rf "$build.src"

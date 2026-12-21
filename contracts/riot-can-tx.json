@@ -1,0 +1,12 @@
+{
+  "calls": [
+    {"name": "send", "type": "start", "ok": 0, "full": null,
+     "quotes": {"ok": "@return mailbox id >= 0 if OK"}},
+    {"name": "abort", "type": "stop", "ok": 0, "idle": null, "reports": null,
+     "quotes": {"ok": "@return 0 on OK"}}
+  ],
+  "whole": "C", "cut": "ET", "taken": null, "flushed": null, "capacity": 3,
+  "quotes": {"whole": "CANDEV_EVENT_TX_CONFIRMATION,  /**< a packet has been sent",
+             "cut": "CANDEV_EVENT_TIMEOUT_TX_CONF,  /**< tx conf timeout received ... CANDEV_EVENT_TX_ERROR,         /**< there was an error when transmitting",
+             "capacity": "The number of transmit mailboxes ... #define CAN_STM32_TX_MAILBOXES 3"}
+}

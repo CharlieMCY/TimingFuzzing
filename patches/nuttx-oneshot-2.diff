@@ -1,0 +1,30 @@
+NuttX 13.1.1, stm32_oneshot_cancel, after nuttx-oneshot-1.diff: it does not look whether the
+timer has already expired. It then takes the interrupt away before it is served: the
+expiration is never told, and the cancel returns the full time as time that was left, or zero
+as if the timer had not been running.
+
+--- a/nuttx/arch/arm/src/stm32l4/stm32l4_oneshot.c
++++ b/nuttx/arch/arm/src/stm32l4/stm32l4_oneshot.c
+@@ -399,6 +399,22 @@
+   count  = STM32_TIM_GETCOUNTER(oneshot->tch);
+   period = oneshot->period;
+ 
++  /* The timer has expired, or does so at the next tick, and its interrupt
++   * tells it: there is nothing left to cancel.
++   */
++
++  if (count >= period || STM32_TIM_CHECKINT(oneshot->tch, 0))
++    {
++      if (ts)
++        {
++          ts->tv_sec  = 0;
++          ts->tv_nsec = 0;
++        }
++
++      leave_critical_section(flags);
++      return OK;
++    }
++
+   /* Now we can disable the interrupt and stop the timer. */
+ 
+   STM32_TIM_DISABLEINT(oneshot->tch, 0);

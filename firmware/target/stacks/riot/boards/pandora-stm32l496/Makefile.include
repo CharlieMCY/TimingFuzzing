@@ -1,0 +1,2 @@
+# What the boards of RIOT with an STM32 and an ST-LINK have in common.
+include $(RIOTMAKE)/boards/stm32.inc.mk

@@ -1,0 +1,42 @@
+{
+  "calls": [
+    {
+      "name": "ARM_SPI_Send",
+      "type": "start",
+      "ok": 0,
+      "full": null,
+      "quotes": {
+        "ok": "The value 0 or positive values indicate that the function execution is completed without any errors."
+      }
+    },
+    {
+      "name": "ARM_SPI_Control",
+      "type": "stop",
+      "ok": 0,
+      "idle": null,
+      "reports": null,
+      "quotes": {
+        "ok": "The value 0 or positive values indicate that the function execution is completed without any errors."
+      }
+    },
+    {
+      "name": "ARM_SPI_GetStatus",
+      "type": "query",
+      "busy": 1,
+      "idle": 0,
+      "quotes": {
+        "busy": "checking the \\em busy data field, ... which indicates if transmission is still in progress or pending. ... uint32_t busy       : 1;              ///< Transmitter/Receiver busy flag",
+        "idle": "checking the \\em busy data field, ... which indicates if transmission is still in progress or pending. ... uint32_t busy       : 1;              ///< Transmitter/Receiver busy flag"
+      }
+    }
+  ],
+  "whole": "C",
+  "cut": null,
+  "taken": null,
+  "flushed": null,
+  "capacity": 1,
+  "quotes": {
+    "whole": "When send operation is completed (requested number of items sent), the \\ref ARM_SPI_EVENT_TRANSFER_COMPLETE event is generated.",
+    "capacity": "During the operation it is not allowed to call this function or any other data transfer function again."
+  }
+}

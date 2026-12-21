@@ -57,8 +57,8 @@ def test_empty_line_gets_no_reply(board, port):
 
 
 def test_request_length_limit(board, port):
-    assert reply(port, "X" * 96) == UNKNOWN
-    assert reply(port, "X" * 97) == seal("ERR 0 TOO_LONG")
+    assert reply(port, "X" * 320) == UNKNOWN
+    assert reply(port, "X" * 321) == seal("ERR 0 TOO_LONG")
     assert reply(port, "X" * 500) == seal("ERR 0 TOO_LONG")
     assert reply(port, "PING") == board.ping
 
@@ -70,7 +70,7 @@ def test_unknown_requests(port, text):
 
 
 def test_receive_error_is_reported_at_the_next_lf(board):
-    with serial.Serial(board.path, 9600) as slow:  # framing errors at 115200
+    with serial.Serial(board.path, 9600) as slow:  # framing errors at the speed of the board
         slow.write(b"\x00\x00")
         slow.flush()
     with Port(board.path, quiet=0.3) as port:

@@ -1,0 +1,35 @@
+// The Alientek Pandora as a custom target of Mbed OS. Everything about the chip
+// comes from MCU_STM32L496xG, the target that Mbed OS has for the STM32L496; only
+// the flash is smaller, 512 KB in an STM32L496VET6. The board has no crystal.
+{
+    "PANDORA_L496VE": {
+        "inherits": ["MCU_STM32L496xG"],
+        "overrides": {
+            "clock-source": "USE_PLL_HSI",
+            "lse-available": 0
+        },
+        "memory_banks": {
+            "IRAM1": {
+                "access": {"execute": false, "read": true, "write": true},
+                "default": true,
+                "size": 0x40000,
+                "start": 0x20000000,
+                "startup": false
+            },
+            "IRAM2": {
+                "access": {"execute": false, "read": true, "write": true},
+                "default": false,
+                "size": 0x10000,
+                "start": 0x10000000,
+                "startup": false
+            },
+            "IROM1": {
+                "access": {"execute": true, "read": true, "write": false},
+                "default": true,
+                "size": 0x80000,
+                "start": 0x08000000,
+                "startup": true
+            }
+        }
+    }
+}

@@ -1,0 +1,43 @@
+# Board support package of RT-Thread for the bench, after its template
+# bsp/stm32/libraries/templates/stm32l4xx. ../build.sh copies this folder into
+# the build folder and runs scons there, with the places of the sources in the
+# environment: RTT_ROOT (RT-Thread) and RTT_PACKAGES (its packages).
+import os
+import sys
+import rtconfig
+
+RTT_ROOT = os.environ['RTT_ROOT']
+sys.path = sys.path + [os.path.join(RTT_ROOT, 'tools')]
+from building import *
+
+TARGET = 'rt-thread.' + rtconfig.TARGET_EXT
+
+DefaultEnvironment(tools=[])
+env = Environment(tools = ['mingw'],
+    AS = rtconfig.AS, ASFLAGS = rtconfig.AFLAGS,
+    CC = rtconfig.CC, CFLAGS = rtconfig.CFLAGS,
+    AR = rtconfig.AR, ARFLAGS = '-rc',
+    CXX = rtconfig.CXX, CXXFLAGS = rtconfig.CXXFLAGS,
+    LINK = rtconfig.LINK, LINKFLAGS = rtconfig.LFLAGS)
+env.PrependENVPath('PATH', rtconfig.EXEC_PATH)
+
+Export('env')
+Export('RTT_ROOT')
+Export('rtconfig')
+
+# The kernel, the components and this folder (SConscript).
+objs = PrepareBuilding(env, RTT_ROOT, has_libcpu=False)
+
+rtconfig.BSP_LIBRARY_TYPE = None
+
+# The drivers of RT-Thread for STM32.
+objs.extend(SConscript(os.path.join(RTT_ROOT, 'bsp', 'stm32', 'libraries', 'HAL_Drivers', 'SConscript'),
+                       variant_dir='build/libraries/HAL_Drivers', duplicate=0))
+
+# The packages that RT-Thread selects for this chip (PKG_USING_... in
+# rtconfig.h). Its tool `pkgs --update` would download them into packages/.
+for package in ['CMSIS-Core', 'stm32l4_cmsis_driver', 'stm32l4_hal_driver']:
+    objs.extend(SConscript(os.path.join(os.environ['RTT_PACKAGES'], package, 'SConscript'),
+                           variant_dir='build/packages/' + package, duplicate=0))
+
+DoBuilding(TARGET, objs)

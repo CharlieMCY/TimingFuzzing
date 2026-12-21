@@ -2,9 +2,11 @@
   "calls": [
     {"name": "HAL_DMA_Start_IT", "type": "start", "ok": 0, "full": null,
      "quotes": {"ok": "@retval HAL status ... HAL_OK       = 0x00"}},
-    {"name": "HAL_DMA_Abort_IT", "type": "stop", "ok": 0, "idle": null, "reports": null,
-     "quotes": {"ok": "@retval HAL status ... HAL_OK       = 0x00"}}
+    {"name": "HAL_DMA_Abort_IT", "type": "stop", "ok": 0, "idle": null, "reports": "request",
+     "quotes": {"ok": "@retval HAL status ... HAL_OK       = 0x00", "reports": "Aborts the DMA Transfer in Interrupt mode ... DMA transfer abort callback"}},
+    {"name": "HAL_DMA_GetState", "type": "query", "busy": 2, "idle": 1,
+     "quotes": {"busy": "HAL_DMA_STATE_BUSY              = 0x02U,  /*!< DMA process is ongoing", "idle": "HAL_DMA_STATE_READY             = 0x01U,  /*!< DMA initialized and ready for use"}}
   ],
-  "whole": "C", "cut": "AE", "capacity": null,
-  "quotes": {"whole": "DMA transfer complete callback", "cut": "DMA transfer error callback ... DMA transfer abort callback"}
+  "whole": "C", "cut": "AE", "taken": null, "flushed": null, "capacity": 1,
+  "quotes": {"whole": "DMA transfer complete callback", "cut": "DMA transfer error callback ... DMA transfer abort callback", "capacity": "the current DMA Channel transfer"}
 }

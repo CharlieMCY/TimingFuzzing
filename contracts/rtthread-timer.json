@@ -1,0 +1,10 @@
+{
+  "calls": [
+    {"name": "rt_device_write", "type": "start", "ok": 0, "full": null,
+     "quotes": {"ok": "@return the actually written size on successful"}},
+    {"name": "rt_device_control", "type": "stop", "ok": 0, "idle": null, "reports": "return",
+     "quotes": {"ok": "RT_EOK           | function executed successfully", "reports": "RT_EOK           | function executed successfully ... Stops the current timer cycle."}}
+  ],
+  "whole": "C", "cut": null, "taken": null, "flushed": null, "capacity": 1,
+  "quotes": {"whole": "this is the function that will be called when the timer reaches its set count value", "capacity": "to set the timeout value of the timer. The timer then starts ... If multiple timers are registered, each is exposed as a separate device."}
+}

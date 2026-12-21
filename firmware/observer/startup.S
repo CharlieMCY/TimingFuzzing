@@ -9,6 +9,7 @@
 #else
 #error "Define STM32F767xx or STM32H743xx"
 #endif
+#define TIM3_IRQ 29
 
 	.section .isr_vector, "a", %progbits
 	.global vectors
@@ -27,7 +28,12 @@ vectors:
 	.word 0
 	.word PendSV_Handler
 	.word SysTick_Handler
-	.rept IRQ_COUNT
+	.rept TIM3_IRQ
+	.word Default_Handler
+	.endr
+	.word TIM3_IRQHandler
+	.word TIM4_IRQHandler
+	.rept IRQ_COUNT - TIM3_IRQ - 2
 	.word Default_Handler
 	.endr
 	.size vectors, . - vectors
@@ -82,3 +88,5 @@ Default_Handler:
 	handler DebugMon_Handler
 	handler PendSV_Handler
 	handler SysTick_Handler
+	handler TIM3_IRQHandler
+	handler TIM4_IRQHandler

@@ -3,7 +3,7 @@
 
 #include "control.h"
 
-#define BAUD 115200u
+#define BAUD 921600u
 
 /* ISR error flags. Their clear bits in ICR sit at the same positions. */
 #define RX_ERRORS (USART_ISR_ORE | USART_ISR_NE | USART_ISR_FE | USART_ISR_PE)

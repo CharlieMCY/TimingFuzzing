@@ -3,8 +3,8 @@
     {"name": "uart_tx", "type": "start", "ok": 0, "full": -16,
      "quotes": {"ok": "@retval 0 If successful.", "full": "@retval -EBUSY If There is already an ongoing transfer."}},
     {"name": "uart_tx_abort", "type": "stop", "ok": 0, "idle": -14, "reports": "request",
-     "quotes": {"ok": "@retval 0 If successful.", "idle": "@retval -EFAULT There is no active transmission.", "reports": "Transmitting can be aborted using @ref uart_tx_abort ... #UART_TX_ABORTED event will be generated."}}
+     "quotes": {"ok": "@retval 0 If successful.", "idle": "@retval -EFAULT There is no active transmission.", "reports": "Transmitting can be aborted using @ref uart_tx_abort, after calling that ... function #UART_TX_ABORTED event will be generated."}}
   ],
-  "whole": "D", "cut": "X", "capacity": 1,
+  "whole": "D", "cut": "X", "taken": null, "flushed": null, "capacity": 1,
   "quotes": {"whole": "If whole buffer was transmitted #UART_TX_DONE is generated.", "cut": "Transmitting aborted due to timeout or uart_tx_abort call ... UART_TX_ABORTED", "capacity": "@retval -EBUSY If There is already an ongoing transfer."}
 }

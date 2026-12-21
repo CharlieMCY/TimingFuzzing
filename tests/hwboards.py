@@ -21,8 +21,8 @@ CHIP = os.environ.get("CHIP", "f767")
 OBSERVER_IMAGE = os.environ.get("OBS_IMAGE", os.path.join(OUT, CHIP, "observer.bin"))
 TARGET_BUILD = os.environ.get("TGT_BUILD", "zephyr-uart-tx-fixed")
 TARGET_IMAGE = os.environ.get("TGT_IMAGE", image_of(TARGET_BUILD))
-OBSERVER_PING = seal(f"O 1 {CHIP} 4000000")
-TARGET_PING = seal(f"T 1 {TARGET_BUILD} 80000000")
+OBSERVER_PING = seal(f"O 2 {CHIP} 16000000 4")
+TARGET_PING = seal(f"T 2 {TARGET_BUILD} 80000000")
 
 
 def needs(board):

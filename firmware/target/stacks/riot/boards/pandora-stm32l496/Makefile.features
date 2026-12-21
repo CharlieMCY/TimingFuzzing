@@ -1,0 +1,6 @@
+# Alientek Pandora with an STM32L496VET6, for the bench.
+CPU = stm32
+CPU_MODEL = stm32l496ve
+
+FEATURES_PROVIDED += periph_can
+FEATURES_PROVIDED += periph_timer

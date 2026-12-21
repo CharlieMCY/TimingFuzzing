@@ -91,8 +91,8 @@ def test_crc_check_value_and_host_crc(proto):
 
 
 def test_reply_carries_the_host_checksum(board):
-    board.lib.proto_reply(b"O 1 f767 4000000")
-    assert board.take() == b"O 1 f767 4000000 *E07F\n"
+    board.lib.proto_reply(b"O 1 f767 16000000 4")
+    assert board.take() == b"O 1 f767 16000000 4 *953A\n"
 
 
 def test_numbers_in_replies(board):
@@ -135,8 +135,8 @@ def test_empty_lines_get_no_reply(board):
 
 
 def test_request_length_limit(board):
-    assert board.receive(b"X" * 96 + b"\n") == [["X" * 96]]
-    assert board.receive(b"X" * 97 + b"\n") == []
+    assert board.receive(b"X" * 320 + b"\n") == [["X" * 320]]
+    assert board.receive(b"X" * 321 + b"\n") == []
     assert board.take() == sealed("ERR 0 TOO_LONG")
     assert board.receive(b"X" * 500 + b"\nPING\n") == [["PING"]]
     assert board.take() == sealed("ERR 0 TOO_LONG")

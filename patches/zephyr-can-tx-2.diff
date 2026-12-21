@@ -1,0 +1,41 @@
+Zephyr ccf07d45, can_stm32_send, after zephyr-can-tx-1.diff: it takes a mailbox as soon as the
+hardware has emptied it, also if the interrupt has not told the end of the frame before yet.
+The new request clears the flag of that end, and the frame before is never reported.
+
+--- a/zephyr/drivers/can/can_stm32_bxcan.c
++++ b/zephyr/drivers/can/can_stm32_bxcan.c
+@@ -763,6 +763,16 @@
+ }
+ #endif /* CONFIG_CAN_MANUAL_RECOVERY_MODE */
+ 
++/* The status register, where a mailbox whose end has not been handled yet does not count as empty */
++static uint32_t can_stm32_tx_status(CAN_TypeDef *can)
++{
++	uint32_t tsr = can->TSR;
++
++	return tsr & ~(((tsr & CAN_TSR_RQCP0) ? CAN_TSR_TME0 : 0) |
++		       ((tsr & CAN_TSR_RQCP1) ? CAN_TSR_TME1 : 0) |
++		       ((tsr & CAN_TSR_RQCP2) ? CAN_TSR_TME2 : 0));
++}
++
+ static int can_stm32_send(const struct device *dev, const struct can_frame *frame,
+ 			  k_timeout_t timeout, can_tx_callback_t callback,
+ 			  void *user_data)
+@@ -802,7 +812,7 @@
+ 	}
+ 
+ 	k_mutex_lock(&data->inst_mutex, K_FOREVER);
+-	transmit_status_register = can->TSR;
++	transmit_status_register = can_stm32_tx_status(can);
+ 	while (!(transmit_status_register & CAN_TSR_TME)) {
+ 		k_mutex_unlock(&data->inst_mutex);
+ 		LOG_DBG("Transmit buffer full");
+@@ -811,7 +821,7 @@
+ 		}
+ 
+ 		k_mutex_lock(&data->inst_mutex, K_FOREVER);
+-		transmit_status_register = can->TSR;
++		transmit_status_register = can_stm32_tx_status(can);
+ 	}
+ 
+ 	if (transmit_status_register & CAN_TSR_TME0) {

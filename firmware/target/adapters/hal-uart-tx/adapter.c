@@ -1,24 +1,27 @@
-/* STM32Cube HAL UART, transmit by DMA: 0 HAL_UART_Transmit_DMA,
- * 1 HAL_UART_AbortTransmit_IT. USART3 TX on PB10, DMA1 channel 2 request 2. The
- * callbacks name no request and no amount.
+/* STM32Cube HAL, UART transmission with DMA: 0 HAL_UART_Transmit_DMA,
+ * 1 HAL_UART_AbortTransmit_IT, 2 HAL_UART_GetState. Device USART3 with TX on PB10 and
+ * DMA1 channel 2. C is HAL_UART_TxCpltCallback, A is HAL_UART_AbortTransmitCpltCallback,
+ * E is HAL_UART_ErrorCallback, O is HAL_UART_RxCpltCallback, HAL_UART_AbortCpltCallback
+ * or HAL_UART_AbortReceiveCpltCallback; no callback names a request or an amount. Each
+ * call returns the return value of the driver.
+ *
+ * Every call is made: the documentation forbids none of the three at any moment, in a
+ * callback or with interrupts masked, and it names no other function for these places.
  */
 #include "../hal.h"
 
-static UART_HandleTypeDef port;
 static DMA_HandleTypeDef dma;
-
-static int32_t tx(uint8_t *data, uint32_t size)
-{
-	return HAL_UART_Transmit_DMA(&port, data, size);
-}
-
-static int32_t tx_abort(uint8_t *data, uint32_t size)
-{
-	return HAL_UART_AbortTransmit_IT(&port);
-}
-
-const adapter_call adapter_calls[] = { tx, tx_abort };
-const unsigned adapter_call_count = ARRAY_SIZE(adapter_calls);
+static UART_HandleTypeDef uart = {
+	.Instance = USART3,
+	.Init = {
+		.WordLength = UART_WORDLENGTH_8B,
+		.StopBits = UART_STOPBITS_1,
+		.Parity = UART_PARITY_NONE,
+		.Mode = UART_MODE_TX,
+		.HwFlowCtl = UART_HWCONTROL_NONE,
+		.OverSampling = UART_OVERSAMPLING_16,
+	},
+};
 
 HAL_NOTE('C', HAL_UART_TxCpltCallback, UART_HandleTypeDef)
 HAL_NOTE('A', HAL_UART_AbortTransmitCpltCallback, UART_HandleTypeDef)
@@ -27,6 +30,24 @@ HAL_NOTE('O', HAL_UART_RxCpltCallback, UART_HandleTypeDef)
 HAL_NOTE('O', HAL_UART_AbortCpltCallback, UART_HandleTypeDef)
 HAL_NOTE('O', HAL_UART_AbortReceiveCpltCallback, UART_HandleTypeDef)
 
+static int32_t transmit(uint8_t *data, uint32_t size)
+{
+	return HAL_UART_Transmit_DMA(&uart, data, size);
+}
+
+static int32_t abort_transmit(uint8_t *data, uint32_t size)
+{
+	return HAL_UART_AbortTransmit_IT(&uart);
+}
+
+static int32_t get_state(uint8_t *data, uint32_t size)
+{
+	return HAL_UART_GetState(&uart);
+}
+
+const adapter_call adapter_calls[] = { transmit, abort_transmit, get_state };
+const unsigned adapter_call_count = sizeof(adapter_calls) / sizeof(adapter_calls[0]);
+
 int adapter_init(void)
 {
 	__HAL_RCC_USART3_CLK_ENABLE();
@@ -34,18 +55,14 @@ int adapter_init(void)
 	if (hal_dma(&dma, DMA1_Channel2, DMA_REQUEST_2, DMA_MEMORY_TO_PERIPH, 1) != 0) {
 		return -1;
 	}
-	__HAL_LINKDMA(&port, hdmatx, dma);
-	HAL_IRQ(USART3_IRQn, HAL_UART_IRQHandler, &port);
+	__HAL_LINKDMA(&uart, hdmatx, dma);
 	HAL_IRQ(DMA1_Channel2_IRQn, HAL_DMA_IRQHandler, &dma);
-	return 0;
+	HAL_IRQ(USART3_IRQn, HAL_UART_IRQHandler, &uart);
+	return adapter_speed(115200); /* until the bench sets the rate */
 }
 
 int adapter_speed(uint32_t hz)
 {
-	port.Instance = USART3;
-	port.Init = (UART_InitTypeDef){ .BaudRate = hz, .WordLength = UART_WORDLENGTH_8B,
-					.StopBits = UART_STOPBITS_1, .Parity = UART_PARITY_NONE,
-					.Mode = UART_MODE_TX, .HwFlowCtl = UART_HWCONTROL_NONE,
-					.OverSampling = UART_OVERSAMPLING_16 };
-	return HAL_UART_Init(&port) == HAL_OK ? 0 : -1;
+	uart.Init.BaudRate = hz;
+	return HAL_UART_Init(&uart) == HAL_OK ? 0 : -1;
 }

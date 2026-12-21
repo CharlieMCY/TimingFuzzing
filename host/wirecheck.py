@@ -1,11 +1,11 @@
 """Check the signal wires between the target and the observer (docs/observer.md).
 
 The target runs the Zephyr GPIO shell, the observer runs its firmware. The
-check drives the two target pins through five level combinations, reads each
-combination back on the target and with the observer's PINS, then makes the
-target pins inputs again.
+check drives all wired target pins low, then each of them high alone, then all
+high, reads every combination back on the target and with the observer's PINS,
+and makes the target pins inputs again.
 
-Usage: python -m host.wirecheck [--device gpio@48000400] [--pins 10 12]
+Usage: python -m host.wirecheck [--device gpio@48000400] [--pins 10 12 15 9]
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ import sys
 from typing import Callable, Protocol
 
 from host.protocol import Board, BoardError
-from host.serialport import Port, PortError
+from host.serialport import SHELL_BAUD, Port, PortError
 
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 """Terminal control sequences in the shell output."""
@@ -70,84 +70,97 @@ class TargetShell:
                 raise ShellError(f"target shell: {line}")
 
 
-def observer_pins(observer: Board) -> tuple[int, int]:
-    """Levels of observer channels 1 and 2."""
-    match = observer.request("PINS", r"P ([01]) ([01])", retries=2)
-    return int(match[1]), int(match[2])
+INPUTS = ("PC6", "PC7", "PC8", "PC9")
+"""Observer pin of each channel."""
+
+
+def observer_pins(observer: Board) -> tuple[int, ...]:
+    """Levels of the observer channels."""
+    match = observer.request("PINS", r"P ([01]) ([01]) ([01]) ([01])", retries=2)
+    return tuple(int(match[n]) for n in range(1, 5))
 
 
 @dataclasses.dataclass
 class Row:
     step: int
     action: str
-    target: tuple[int, int]
-    """Levels read back on the two target pins."""
-    observer: tuple[int, int]
-    expected: tuple[int, int]
+    target: tuple[int, ...]
+    """Levels read back on the target pins."""
+    observer: tuple[int, ...]
+    expected: tuple[int, ...]
 
     @property
     def ok(self) -> bool:
         return self.target == self.expected and self.observer == self.expected
 
 
-def check(target: Pins, read_observer: Callable[[], tuple[int, int]],
-          ch1: int, ch2: int) -> list[Row]:
-    """Run the steps; target pin ch1 is wired to channel 1, ch2 to channel 2."""
+def check(target: Pins, read_observer: Callable[[], tuple[int, ...]], pins: list[int]) -> list[Row]:
+    """Run the steps; target pin pins[k] is wired to channel k + 1. All pins are
+    driven low, then each in turn is high alone, then all are high. In the end
+    all are inputs again."""
     rows: list[Row] = []
 
-    def record(action: str, expected: tuple[int, int]) -> None:
-        levels = (target.get(ch1), target.get(ch2))
-        rows.append(Row(len(rows) + 1, action, levels, read_observer(), expected))
+    def record(action: str, expected: tuple[int, ...]) -> None:
+        levels = tuple(target.get(pin) for pin in pins)     # also shows that the commands before have run
+        rows.append(Row(len(rows) + 1, action, levels, tuple(read_observer())[:len(pins)], expected))
 
     try:
-        target.conf(ch1, "o0")
-        target.conf(ch2, "o0")
-        record(f"{ch1} and {ch2} output low", (0, 0))
-        for pin, level, expected in ((ch1, 1, (1, 0)), (ch2, 1, (1, 1)),
-                                     (ch1, 0, (0, 1)), (ch2, 0, (0, 0))):
-            target.set(pin, level)
-            record(f"{pin} {'high' if level else 'low'}", expected)
+        for pin in pins:
+            target.conf(pin, "o0")
+        record("all output low", (0,) * len(pins))
+        for k, pin in enumerate(pins):
+            target.set(pin, 1)
+            record(f"{pin} high", tuple(int(n == k) for n in range(len(pins))))
+            target.set(pin, 0)
+        for pin in pins:
+            target.set(pin, 1)
+        record("all output high", (1,) * len(pins))
     finally:
-        target.conf(ch1, "i")
-        target.conf(ch2, "i")
-    # Inputs without pulls: the observer's pull-up and pull-down set the levels.
-    record(f"{ch1} and {ch2} input", (1, 0))
+        for pin in pins:
+            target.conf(pin, "i")
     return rows
 
 
-def diagnose(rows: list[Row]) -> list[str]:
+def diagnose(rows: list[Row], pins: list[int]) -> list[str]:
     """Hints for a failed check."""
     if all(row.ok for row in rows):
         return []
     hints = []
-    driven = rows[:5]
-    seen = [[row.observer[k] for row in driven] for k in (0, 1)]
-    wanted = [[row.expected[k] for row in driven] for k in (0, 1)]
-    if seen[0] == wanted[1] and seen[1] == wanted[0]:
-        hints.append("Each observer input follows the other target pin: swap the two signal wires.")
-    elif seen[0] == seen[1]:
-        hints.append("Both observer inputs change together: check for a short between the two "
-                     "signal wires.")
-    else:
-        for k, name in ((0, "PC6"), (1, "PC7")):
-            if len(set(seen[k])) == 1:
-                hints.append(f"Channel {k + 1} ({name}) stays at {seen[k][0]}: check its wire, "
-                             "the pin positions, the ground wire, and any expansion module on "
-                             "the pin.")
+    alone, together = rows[1:1 + len(pins)], rows[1 + len(pins)]   # in row k of `alone` only pins[k] is high
+    for k, name in enumerate(INPUTS[:len(pins)]):
+        high = [pins[n] for n, row in enumerate(alone) if row.observer[k]]
+        if high == [pins[k]] and together.observer[k]:
+            continue
+        if not high and together.observer[k]:
+            hints.append(f"Channel {k + 1} ({name}) is high only when all pins are high: its wire "
+                         "touches another one.")
+        elif not high or len(high) == len(pins):
+            hints.append(f"Channel {k + 1} ({name}) stays at {int(bool(high))}: check its wire, the pin "
+                         "positions, the ground wire, and any module or card on the pin.")
+        elif len(high) == 1:
+            hints.append(f"Channel {k + 1} ({name}) follows target pin {high[0]}, not {pins[k]}: "
+                         "check which holes the wires are in.")
+        else:
+            hints.append(f"Channel {k + 1} ({name}) follows target pins {' and '.join(map(str, high))}: "
+                         "check for wires that touch.")
     if not hints and any(row.target != row.expected for row in rows):
         hints.append("The target pins do not follow the shell commands: check that the target "
                      "runs the GPIO shell and that the device and pin numbers are right.")
     if not hints:
-        hints.append("Compare the wires with docs/observer.md.")
+        hints.append("Compare the wires with README Section 1.2.")
     return hints
 
 
-def report(rows: list[Row], ch1: int, ch2: int) -> str:
-    lines = [f"{'step':<5} {'target':<22} {'target ' + str(ch1) + ' ' + str(ch2):<14} "
-             f"{'observer PINS':<14} {'expected':<9} result"]
+def report(rows: list[Row], pins: list[int]) -> str:
+    def text(levels: tuple[int, ...]) -> str:
+        return " ".join(map(str, levels))
+
+    width = max(2 * len(pins) + 1, 12)
+    lines = [f"{'step':<5} {'target':<16} {'target ' + text(tuple(pins)):<{width + 8}} "
+             f"{'observer PINS':<{width + 3}} {'expected':<{width}} result"]
     for row in rows:
-        lines.append(f"{row.step:<5} {row.action:<22} {'%d %d' % row.target:<14} "
-                     f"{'P %d %d' % row.observer:<14} {'%d %d' % row.expected:<9} "
+        lines.append(f"{row.step:<5} {row.action:<16} {text(row.target):<{width + 8}} "
+                     f"{'P ' + text(row.observer):<{width + 3}} {text(row.expected):<{width}} "
                      f"{'OK' if row.ok else 'FAIL'}")
     return "\n".join(lines)
 
@@ -156,22 +169,22 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--device", default="gpio@48000400",
                         help="target GPIO controller (default: gpio@48000400, Pandora GPIOB)")
-    parser.add_argument("--pins", nargs=2, type=int, default=(10, 12), metavar=("CH1", "CH2"),
-                        help="target pins wired to observer channels 1 and 2 (default: 10 12)")
+    parser.add_argument("--pins", nargs="+", type=int, default=[10, 12, 15, 9], metavar="PIN",
+                        help="target pins wired to observer channels 1, 2, ... (default: 10 12 15 9)")
     args = parser.parse_args(argv)
-    ch1, ch2 = args.pins
+    pins = args.pins
     try:
-        with Port(os.environ["TGT"], quiet=0.3) as tgt, Port(os.environ["OBS"], quiet=0.3) as obs:
+        with Port(os.environ["TGT"], SHELL_BAUD, quiet=0.3) as tgt, Port(os.environ["OBS"], quiet=0.3) as obs:
             tgt.cancel_line()
             obs.cancel_line()
             observer = Board(obs)
-            print("observer:", observer.request("PING", r"O 1 \S+ \d+", retries=2)[0])
-            rows = check(TargetShell(tgt, args.device), lambda: observer_pins(observer), ch1, ch2)
+            print("observer:", observer.request("PING", r"O 2 \S+ \d+ \d+", retries=2)[0])
+            rows = check(TargetShell(tgt, args.device), lambda: observer_pins(observer), pins)
     except (ShellError, PortError, BoardError) as exc:
         print(f"wiring check stopped: {exc}", file=sys.stderr)
         return 2
-    print(report(rows, ch1, ch2))
-    for hint in diagnose(rows):
+    print(report(rows, pins))
+    for hint in diagnose(rows, pins):
         print(hint)
     ok = all(row.ok for row in rows)
     print("wiring OK" if ok else "wiring FAILED")

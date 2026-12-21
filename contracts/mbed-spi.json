@@ -1,0 +1,10 @@
+{
+  "calls": [
+    {"name": "SPI::transfer", "type": "start", "ok": 0, "full": -1,
+     "quotes": {"ok": "@retval 0 If the transfer has started.", "full": "@retval -1 if the transfer could not be enqueued (increase drivers.spi_transaction_queue_len option)"}},
+    {"name": "SPI::abort_all_transfers", "type": "stop", "ok": 0, "idle": null, "reports": "return",
+     "quotes": {"ok": "void abort_all_transfers();", "reports": "If a transfer is aborted, its callback will not be called at all. ... Clear the queue of transfers and abort any on-going transfer."}}
+  ],
+  "whole": "C", "cut": "E", "taken": null, "flushed": null, "capacity": 3,
+  "quotes": {"whole": "Indicates that the transfer completed successfully.", "cut": "Indicates that some kind of error occurred when starting the transfer. ... Indicates an Rx overflow ... data was lost.", "capacity": "The transaction queue size defaults to 2 on most devices ... Start the transfer or put it on the queue."}
+}

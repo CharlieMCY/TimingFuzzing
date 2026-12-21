@@ -4,12 +4,13 @@ Current state of the reference bench. Each entry holds the latest result of its 
 
 | Stage | README sections | State |
 |---|---|---|
-| Platform, installation and wiring | 1 | Done |
-| Drivers, versions and images | 2 | Done: 17 drivers, 33 images |
-| Contracts | 3 | Done: 17 contracts, written by a language model |
-| Fuzzing | 4 | Done: one campaign per image, seed 1 |
-| Audit | 5 | Done: 15 causes of alarms, 14 problems. Results in [findings.md](findings.md) |
-| Observer board | [observer.md](observer.md) | Firmware and wiring done. Input capture not started |
+| Platform, installation and wiring | 1 | Done for both boards |
+| Drivers, versions and images | 2 | Done: 31 drivers of eight frameworks (Zephyr, STM32Cube HAL, ChibiOS, CMSIS-Driver, RT-Thread, NuttX, RIOT, Mbed OS), 38 images. 27 drivers have a decoder for their output; `hal-i2c-rx`, `hal-qspi-rx`, `hal-adc` and `hal-dma2d` have none |
+| Observer firmware | 2.4 | Done: flashed, captures the marker and the lines of the driver under test |
+| Check of the bench | 2.5 | Done |
+| Contracts | 3 | Done: 31 contracts, written by a language model |
+| Comparison | 4 | The method `full` has run on 26 of the 27 drivers with a decoder, 600 cases each, and `nuttx-timer` in a calm run only (`runs/day1-2026-12-20`, not in the repository). The other four methods have not run |
+| Audit | 5 | Not done |
 
 ## Section 1: platform, installation and wiring
 
@@ -26,37 +27,20 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | Zephyr board | `pandora_stm32l496` in `boards/alientek/pandora_stm32l496`, 80 MHz from the HSI PLL, derived from the Zephyr Pandora board files |
 | Debug connection | Under reset. Without reset it fails after power-on while a firmware idles in WFI, because `DBGMCU_CR` is 0 then |
 | Factory firmware | `runs/pandora/factory-flash-20261215.bin`, 524288 bytes, SHA-256 `f0282804b2d0304eb7b292411606445ef924e8745142b77921457c1cc1ed6b9a` (not in the repository) |
-| Host tests | 196 passed, 61 skipped: the skipped ones need a board |
-| Installation from the README | Repeated in an empty directory on 2026-12-17, without the board: SDK checksums OK, six sources unmodified, host tests without failures |
-| Target tests | 38 passed in 40 s with the observer; 29 passed, 9 skipped in 22 s without it |
 | Target serial port | Can stop taking data after hours of use. Unplugging and plugging in the USB cable restores it |
 
 ## Section 2: drivers, versions and images
 
 | Item | State |
 |---|---|
-| Sources | Six trees at their commits, all files equal to the commits. The 16 Zephyr driver files and the three HAL files that differ from ST's release 1.13.5 equal fresh downloads from GitHub |
 | HAL 1.13.5 | 25 of the 28 source files in use equal ST's tag `v1.13.5`. `hal_stm32` changes the other three: white space in `stm32l4xx_hal_irda.c` and `stm32l4xx_hal_qspi.c`, and an earlier parameter check in three receive functions of `stm32l4xx_hal_spi.c` that no adapter calls |
 | Difference of `before` and `fixed` | `drivers/serial/uart_stm32.c` only: `before` clears `data->dma_tx.buffer_length` in `uart_stm32_dma_tx_cb()` |
-| Images | 33 `.hex` files in `firmware/images`, 1.8 MB; FLASH 14420 to 23200 B, RAM 6976 to 15296 B, no build warnings. `firmware/images/build.sh` in the repeated installation: 33 times `same` |
 
 ## Section 3: contracts
 
 | Item | State |
 |---|---|
-| Model | Claude Fable 5.2 (`claude-fable-5-2`), 2026-12-17, one new conversation for each driver |
-| Values | 133 in 17 contracts: 90 with a quotation that stands in the documentation, 43 `null` |
-| Contracts written by hand before | 124 of 133 values the same. Two of the other nine gave false alarms: the corrections below |
-| Corrections | `hal-qspi-rx`, `reports`: 180 of 200 calm rounds with an alarm, corrected by the model. `hal-i2c-rx`, `reports`: found in the audit |
-| Calm runs | 17 drivers, 200 rounds each, no alarm |
-
-## Sections 4 and 5: fuzzing and audit
-
-| Item | State |
-|---|---|
-| Method | `host/method.py`, `firmware/target/core/bench.c` and `firmware/target/core/adapter.h` unchanged since 2026-12-17 13:13, before all campaigns, except for one comment in `adapter.h`, two cases of the oracle (a stop whose `reports` is `null`, a stop documented to succeed with nothing open) and the removal of other ways to choose the moment. None of them changes an image or a result |
-| `search`, seed 1 | 33 images with 7200 rounds each, about 3 minutes per image. Logs in `runs/drivers-2026-12-17` (not in the repository) |
-| `python -m host.minimal` | 18 builds with HAL 1.13.6, 8000 rounds each, about 1 minute per build |
+| Model | Claude Opus 5.5 (`claude-opus-5-5`), 2026-12-20, one new conversation for each of the 27 drivers with a decoder; the other four by Claude Fable 5.2 (`claude-fable-5-2`) on 2026-12-17 |
 
 ## Observer board
 
@@ -66,7 +50,7 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | Serial port | On-board CH340 bridge, USB `1a86:7523`, no serial number; DTR and RTS drive reset and BOOT0. `OBS` is `/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0` |
 | Bootloader | Clean sessions: 100 of 100 at 57600 baud, 12 of 20 at 115200 |
 | Factory firmware | `runs/apollo/factory-flash-20261215.bin`, 1048576 bytes, SHA-256 `832e9d003fac278f367a70fe00ed00d8003607ab16afd3c8fcad1d6ce9e2a289` (not in the repository) |
-| Firmware | `build/f767/observer.bin`, SHA-256 in `configs/observer.sha256`; HSI 16 MHz, USART1 at 115108 baud. The H743 variant compiles and has not run |
+| Firmware | `build/f767/observer.bin`, 4752 bytes, SHA-256 in `configs/observer.sha256`; buses at 192 MHz from the 25 MHz crystal, TIM3 and TIM4 count at 16 MHz, USART1 at 115246 baud. Against the clock of the host the timers count at 16.00 MHz. The H743 variant compiles and has not run |
+| Inputs | The board pulls PC8 and PC9 up: without a pull of the firmware both read 1 after they were low. PC6 and PC7 have no pull on the board |
 | Serial transfers | The CH340 loses USB packets: 11 of 300 lines of 3200 characters arrived with bytes missing. The reply checksums catch every loss: of 500 lines, 489 intact, 11 rejected, none damaged and accepted |
-| Wiring check | `wiring OK` in 5 of 5 runs and after a power cycle of both boards |
-| Tests with both boards | 257 passed in 125 s |
+| Wiring check | `wiring OK` for all four signal wires |
