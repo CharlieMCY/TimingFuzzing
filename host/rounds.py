@@ -20,6 +20,7 @@ from host.wire import Unusable
 CPU = 80_000_000
 """CPU clock of the target in Hz; all times of a round are its cycles."""
 SOURCES = ("reports", "model", "wire")
+LOST = "the target could not store all notifications"
 
 
 def signal_of(driver: str) -> dict | None:
@@ -53,10 +54,10 @@ def hangs(contract: Contract, calls: list[Call], notes: list[Note]) -> bool:
     return last.rc != contract.calls[last.kind].ok or not any(n.t > last.t_in for n in notes)
 
 
-def clean(seen: Seen) -> bool:
-    """The round shows no broken promise and leaves a driver that works. After any
-    other round the board starts again, so that the next one does not depend on it."""
-    return seen.trouble is None and not seen.judge("wire") and not hangs(seen.contract, seen.calls, seen.notes)
+def lost(record: dict) -> bool:
+    """The target could not store all notifications of the round, so its software
+    record is not complete and no evidence judges the round."""
+    return bool(int(record["reply"].split()[3 + 4 * len(record["steps"])]))
 
 
 FIRST, ADD = (0, 42, 44, 23, 235, 210, 117, 159, 189), (241, 143, 3, 139, 47, 117, 113, 209, 163)
@@ -152,8 +153,8 @@ class Seen:
         self.trouble: str | None = None
         """Why the round gives no evidence; None: it does."""
         try:
-            if int(record["reply"].split()[3 + 4 * len(record["steps"])]):
-                raise Unusable("the target could not store all notifications")
+            if lost(record):
+                raise Unusable(LOST)
             if signal is None:
                 raise Unusable("no decoder for the output of this driver")
             moments = sorted(t for c in self.calls for t in (c.t_in, c.t_out))
@@ -189,6 +190,8 @@ def verdict(contract: Contract, signal: dict | None, record: dict, source: str) 
     list: none. None: the source has no evidence for this round."""
     if record["reply"] is None:
         return ["no reply"]
+    if lost(record):
+        return None
     try:
         return Seen(contract, signal, record).judge(source)
     except Unusable:

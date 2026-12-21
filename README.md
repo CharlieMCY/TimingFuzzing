@@ -227,12 +227,12 @@ The decoder reads the output of the driver in the capture of the observer (`sign
 
 ### 2.3 Firmware images
 
-The 38 images of the drivers, as released and with their patches, are in [firmware/images](firmware/images). `<driver>-<version>.hex` holds the released driver, and `.p1`, `.p12` and `.p123` after the version the driver with its patches 1, 1 and 2, and 1 to 3 from [patches](patches).
+The 33 images are in [firmware/images](firmware/images): those of the run of 2026-12-20, and the released drivers without a decoder. `<driver>-<version>.hex` holds the released driver, and `.p1` and `.p12` after the version the driver with its patch 1, or its patches 1 and 2, from [patches](patches).
 
 ```bash
 sha256sum -c --quiet configs/target.sha256       # no output
-firmware/images/build.sh hal-spi-tx-1.13.5.p12   # builds it again: hal-spi-tx-1.13.5.p12: same
-firmware/images/build.sh                         # all 38, about 25 minutes
+firmware/images/build.sh nuttx-timer-13.1.1.p12   # builds it again: nuttx-timer-13.1.1.p12: same
+firmware/images/build.sh                         # all 33, about 6 minutes
 ```
 
 To build one driver with a version label of your choice, for another Zephyr tree, or with patches:
@@ -458,17 +458,17 @@ The adapters of the 27 drivers with a `signal` entry were written so by Claude O
 
 ## 4. Run the comparison
 
-Five methods test the same driver with the same code ([docs/method.md](docs/method.md#comparison-of-five-methods)):
+Five methods test the same driver ([docs/method.md](docs/method.md#comparison-of-five-methods)). Each is its own code with its own evidence, and no method uses what another one found:
 
-| `--method` | The next case | The round is judged by |
-|---|---|---|
-| `random` | Random | Return values and callbacks |
-| `theoretical` | Random, with one call placed by the timing computed from clock rate and size | The computed timing, return values and callbacks |
-| `observation` | Random | The capture of the observer, return values and callbacks |
-| `state` | Saved by state coverage from the capture; the time of a call is random | The capture, return values and callbacks |
-| `full` | Saved by state coverage from the capture; calls placed by the key moments that the observer measured | The capture, return values and callbacks |
+| `--method` | The next case | The round is judged by | Observer |
+|---|---|---|---|
+| `random` | Random | Return values and callbacks | No |
+| `theoretical` | Random, with one call placed by the timing computed from clock rate and size | The computed timing, return values and callbacks | No |
+| `observation` | Random, the same cases as `random` | The capture of the observer, return values and callbacks | Yes |
+| `state` | Saved by state coverage from the capture; the time of a call is random | The capture, return values and callbacks | Yes |
+| `full` | Saved by state coverage from the capture; calls placed by the key moments that the observer measured | The capture, return values and callbacks | Yes |
 
-Every round of every method is logged with the capture, and the report judges all methods by it (Section 5.2).
+The firmware starts again before every round. In a comparison every method runs the same number of cases: `--hours 0 --rounds <cases>`.
 
 Only one program can use the boards at a time.
 
@@ -482,7 +482,7 @@ python -m host.report runs/first
 ### 4.2 Several builds and seeds
 
 ```bash
-python -m host.campaign zephyr-uart-tx-fixed hal-uart-tx-1.13.5 hal-usart-tx-1.13.5 --seed 1 2 3 --out runs/comparison
+python -m host.campaign zephyr-uart-tx-fixed hal-uart-tx-1.13.5 hal-usart-tx-1.13.5 --seed 1 2 3 --rounds 3000 --hours 0 --out runs/comparison
 python -m host.report runs/comparison
 ```
 
@@ -505,7 +505,7 @@ Finished logs are kept, so the same command continues after a stop. If a campaig
 Each build, method and seed gives one file, `<build>.<method>.<seed>.jsonl`, with one JSON object on each line. Beside it, `<build>.<method>.<seed>.alarms` lists the cases in which the method found a broken promise: the line of the round in the log, the case and the broken promises. The first line of the log names the campaign:
 
 ```json
-{"build": "hal-usart-tx-1.13.5", "method": "full", "seed": 1, "rounds": 20000, "hours": 1, "image_sha256": "...", "observer_hz": 16000000}
+{"build": "hal-usart-tx-1.13.5", "method": "full", "seed": 1, "rounds": 20000, "hours": 1, "image_sha256": "...", "evidence": "wire", "observer_hz": 16000000}
 ```
 
 Every other line is one round:
@@ -520,39 +520,38 @@ Every other line is one round:
 | `speed` | Clock rate of the peripheral in Hz |
 | `steps` | The calls: index in `calls` of the contract, size in data units, gap after the return of the call before in CPU cycles of 12.5 ns, and the cycles at the end of the gap with interrupts masked, 0 for none. -1 in their place: the call is made in the next callback, and the gap counts from there. The last call is one more request long after the others |
 | `reply` | Software record: the raw `R` line of the target ([docs/protocol.md](docs/protocol.md#r-line)), `null` if the firmware no longer answers |
-| `wire` | Hardware record: the capture of the observer. `hz`: ticks of its timer in one second. `channels`: for the marker and for each channel that the signal uses, the flags, the level at the start, the level at the stop and the edges, as in the `D` line ([docs/protocol.md](docs/protocol.md#d-line)); `null` for a channel that was not captured |
+| `wire` | Hardware record: the capture of the observer. `hz`: ticks of its timer in one second. `channels`: for the marker and for each channel that the signal uses, the flags, the level at the start, the level at the stop and the edges, as in the `D` line ([docs/protocol.md](docs/protocol.md#d-line)); `null` for a channel that was not captured. `null` in the rounds of `random` and `theoretical`, which do not use the observer |
 
 ### 5.2 Report
 
-`python -m host.report <folder>...` judges the raw logs: each round by the evidence of its method, and then every round by the capture. The first table has one line for each build and method:
+`python -m host.report <folder>...` judges every round of the raw logs again by the evidence of its method: the reports, the computed timing or the capture. No method is counted against the evidence of another one. The first table has one line for each build and method:
 
 ```text
-| Build | Method | Rounds | No capture | Alarms | False | Problems | Missed | States | First | Retests |
+| Build | Method | Rounds | No evidence | Alarms | States | First | Retests |
 ```
 
 | Column | Meaning |
 |---|---|
 | Rounds | All rounds of the build and method, over all seeds |
-| No capture | Rounds whose capture cannot be read. They are in no other column; the reasons follow the tables |
+| No evidence | Rounds that the method cannot judge: no usable capture, or a software record without all notifications. They are in no other column; the reasons follow the tables |
 | Alarms | Rounds in which the method reports a broken promise, or the firmware no longer answers |
-| False | Alarms in rounds without a problem in the capture |
-| Problems | Rounds with a problem in the capture |
-| Missed | Problems without an alarm of the method |
-| States | State combinations that the method reached, out of all that any method reached on the build |
-| First | For each seed the number of the first round with an alarm that the capture confirms, `-` without one |
+| States | State combinations that the method reached, each method counting by its own evidence. The reports alone never show data that has not begun, or data still on the line after the driver told its end |
+| First | For each seed the number of the first round with an alarm, `-` without one |
 | Retests | Repeats of a round with an alarm in which the alarm came again, out of all repeats |
 
-The second table lists the broken promises behind these numbers, each with its number of rounds. They are explained in [docs/method.md](docs/method.md#oracle):
+The second table lists the broken promises behind the alarms, each with its number of rounds. They are explained in [docs/method.md](docs/method.md#oracle):
 
 ```text
-| Build | Method | Reported and in the capture | Reported, not in the capture | In the capture, not reported |
+| Build | Method | Broken promises, with their rounds |
 ```
 
-The third table has one line for each broken promise of a build. For each method and seed it gives the number of the first round in which the method reported the promise and the capture confirms it, `-` without one:
+The third table has one line for each broken promise of a build. For each method and seed it gives the number of the first round in which the method reported the promise, `-` without one:
 
 ```text
 | Build | Broken promise, first round | random | theoretical | observation | state | full |
 ```
+
+Whether an alarm is a problem of the driver is decided by the audit (Section 5.3), the same for every method. The methods are compared by the problems that it confirms: for each method the confirmed problems among its alarms, its alarms that are no problem, the confirmed problems that it did not report, and the first case with a confirmed problem.
 
 After a change of a contract or of a decoder the same logs can be judged again.
 

@@ -59,13 +59,14 @@ class Bench:
         self.short, self.skew, self.jitter, self.dead, self.watch = short, skew, jitter, dead, watch
         self.wander, self.lead, self.fall = wander, lead, fall
         self.rng, self.clock = random.Random(0), random.Random(1)
-        self.rounds, self.restarts = [], 0
+        self.rounds, self.restarts, self.observed = [], 0, 0
 
     def restart(self):
         self.restarts += 1
 
-    def run(self, speed, settle, steps):
+    def run(self, speed, settle, steps, observe=True):
         self.rounds.append((speed, settle, steps))
+        self.observed += observe
         if len(self.rounds) in self.dead:
             return None, None
         self.bit, self.steps = CPU / speed, steps
@@ -86,7 +87,7 @@ class Bench:
         for note in self.notes:
             fields += note
         reply = "R " + " ".join(map(str, fields))
-        return reply, self.capture() if self.watch else None
+        return reply, self.capture() if self.watch and observe else None
 
     # ---- the processor ----
 

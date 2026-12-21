@@ -7,21 +7,22 @@ import json
 import pytest
 
 from host import audit, campaign, report, sweep
-from host.campaign import METHODS, PAUSE
+from host.campaign import COMPARED, EVIDENCE, METHODS, PAUSE
 from host.contracts import CONTRACTS
 from host.method import CALLBACK, IN_CALLBACK, MAIN, MASKED, SEEDS, Start
-from host.rounds import Seen, hangs, parse, signal_of, verdict
+from host.rounds import Seen, lost, parse, signal_of, verdict
 
 from sim import LENGTH, SPACE, Bench
 
 UART, SIGNAL = CONTRACTS["zephyr-uart-tx"], signal_of("zephyr-uart-tx")
-COMPARED = ["random", "theoretical", "observation", "state", "full"]
+KEPT = {"state", "full"}
+"""The methods that save cases by state coverage."""
 
 
 def run(bench, method="full", seed=1, rounds=120, found=None):
     """The rounds of a campaign with `rounds` test cases."""
     log = io.StringIO()
-    campaign.campaign(bench, UART, SIGNAL, method, seed, rounds, log, found)
+    METHODS[method](bench, UART, SIGNAL, seed, rounds, log, found)
     return [json.loads(line) for line in log.getvalue().splitlines()]
 
 
@@ -83,13 +84,30 @@ def test_every_round_is_logged_with_both_sides():
         assert Seen(UART, SIGNAL, record).trouble is None
 
 
+def test_the_methods_without_the_observer_never_use_it():
+    for method in METHODS:
+        bench = Bench()
+        records = run(bench, method, rounds=40)
+        watching = EVIDENCE[method] == "wire"
+        assert bench.observed == (len(records) if watching else 0)
+        assert all((record["wire"] is not None) == watching for record in records)
+
+
+def test_the_firmware_starts_again_before_every_round():
+    for options in ({}, {"stuck": True}):
+        for method in COMPARED:
+            bench = Bench(**options)
+            records = run(bench, method, rounds=20)
+            assert bench.restarts == len(records) == len(bench.rounds)
+
+
 def test_all_methods_start_from_the_same_random_cases_and_then_go_their_own_way():
     logs = {method: run(Bench(), method) for method in METHODS}
     shapes = {method: [(r["speed"], r["steps"]) for r in records] for method, records in logs.items()}
-    for method, (source, kept, aimed) in METHODS.items():
+    for method in METHODS:
         assert shapes[method][:SEEDS] == shapes["random"][:SEEDS] or method == "calm"
         assert shapes[method][SEEDS:] != shapes["full"][SEEDS:] or method == "full"
-        assert {r["by"] for r in logs[method]} == ({"new", "time", "change", "sequence"} if kept else {"new"})
+        assert {r["by"] for r in logs[method]} == ({"new", "time", "change", "sequence"} if method in KEPT else {"new"})
     first = [[UART.calls[step[0]].__class__.__name__ for step in steps[:-1]] for _, steps in shapes["full"][:3]]
     assert first == [["Start", "Start"], ["Start", "Stop"], ["Start", "Stop", "Start"]]
     assert shapes["observation"] == shapes["random"]        # the same cases, judged by other evidence
@@ -136,12 +154,15 @@ def test_a_dead_firmware_is_logged_and_tried_again():
     assert all(verdict(UART, SIGNAL, records[2], source) == ["no reply"] for source in ("reports", "model", "wire"))
 
 
-def test_a_driver_that_no_longer_works_is_restarted():
-    bench = Bench(stuck=True)
-    records = run(bench, "random", rounds=20)
-    assert bench.restarts == len(records) > 20 and all(hangs(UART, *parse(r["steps"], r["reply"])) for r in records)
-    bench = Bench()
-    assert not any(hangs(UART, *parse(r["steps"], r["reply"])) for r in run(bench)) and bench.restarts == 0
+def test_a_software_record_without_all_notifications_is_no_evidence():
+    record = run(Bench(), "random", rounds=8)[1]
+    fields = record["reply"].split()
+    fields[3 + 4 * len(record["steps"])] = "1"
+    broken = {**record, "reply": " ".join(fields)}
+    assert not lost(record) and lost(broken)
+    assert all(verdict(UART, SIGNAL, broken, source) is None for source in ("reports", "model", "wire"))
+    assert all(report.judged(UART, SIGNAL, broken, source) == (None, set(), "the target could not store all notifications")
+               for source in ("reports", "model", "wire"))
 
 
 def test_without_a_capture_only_the_software_side_teaches():
@@ -179,7 +200,7 @@ def test_a_run_goes_on_while_it_finds_something_new(monkeypatch):
     monkeypatch.setattr(campaign.time, "monotonic", lambda: next(now))
 
     def made(hours, method="full", rounds=40):
-        return campaign.campaign(Bench(), UART, SIGNAL, method, 1, rounds, io.StringIO(), None, hours)
+        return METHODS[method](Bench(), UART, SIGNAL, 1, rounds, io.StringIO(), None, hours)
 
     assert made(0) == 40 < made(1) and made(1, "random") == 40                 # without saved cases nothing is new
     assert made(100 / 3600) < made(1)                                          # and not longer than it may
@@ -202,18 +223,31 @@ def results(tmp_path_factory):
     return report.summarize(paths), paths
 
 
-def test_a_right_driver_gets_no_alarm_from_the_capture(results):
+def test_a_right_driver_gets_no_alarm(results):
     for method in COMPARED:
         s = results[0]["zephyr-uart-tx-right", method]
-        assert (s.rounds, s.alarms, s.false, s.problems, s.missed, s.retests, s.first) == (400, 0, 0, 0, 0, 0, [None])
-        assert not s.blind and len(s.states) > 5
+        assert (s.rounds, s.alarms, s.retests, s.first, dict(s.kinds)) == (400, 0, 0, [None], {}) and not s.blind
+        assert len(s.states) > 2
 
 
-def test_reports_alone_raise_false_alarms_when_the_report_is_slow(results):
-    """The driver takes the next request when the line is done, before it reports."""
+def test_each_method_counts_the_states_that_its_evidence_tells_apart(results):
+    """By the reports alone a request is on the line until the driver tells its end.
+    They never show data that has not begun (cells 1 to 3) or data on the line
+    after the end was told (5 and 6); data that has ended before the driver tells
+    it (7) only at the moment it tells it, as at the return of a stop."""
+    cells = {method: {cell for state in results[0]["zephyr-uart-tx-narrow", method].states for cell in state[-2:]}
+             for method in COMPARED}
+    assert cells["random"] <= {4, 7, 8, 9}
+    assert cells["observation"] & {1, 2, 3, 5, 6} and cells["full"] & {1, 2, 3, 5, 6}
+
+
+def test_reports_alone_raise_alarms_when_the_report_is_slow(results):
+    """The driver takes the next request when the line is done, before it reports:
+    by its reports it takes one while it is still busy. Whether these alarms are
+    problems the audit decides."""
     software = results[0]["zephyr-uart-tx-slow", "random"]
-    assert software.alarms == software.false > 20 and software.problems == 0 and software.first == [None]
-    assert set(software.unreal) <= {"said: start accepted, had to be refused", "said: stop refused, had to be accepted"}
+    assert software.alarms > 20 and software.first[0] is not None
+    assert set(software.kinds) <= {"said: start accepted, had to be refused", "said: stop refused, had to be accepted"}
     assert 0 < software.repeats <= software.retests <= 3 * 3
     for method in COMPARED[1:]:
         assert results[0]["zephyr-uart-tx-slow", method].alarms == 0
@@ -222,11 +256,11 @@ def test_reports_alone_raise_false_alarms_when_the_report_is_slow(results):
 def test_reports_alone_miss_what_the_driver_reports_too_early(results):
     """The driver reports the end and takes the next request two units before the line is done."""
     software = results[0]["zephyr-uart-tx-early", "random"]
-    assert software.alarms == 0 and software.missed == software.problems == 400
-    assert "said: complete, before all data was transferred" in software.unseen
+    assert software.alarms == 0 and software.first == [None] and not software.blind
     for method in COMPARED[1:]:
         s = results[0]["zephyr-uart-tx-early", method]
-        assert s.alarms == s.problems == s.rounds == 400 + s.retests and s.missed == s.false == 0 and s.first == [1]
+        assert s.alarms == s.rounds == 400 + s.retests and s.first == [1]
+        assert "said: complete, before all data was transferred" in s.kinds
         assert 3 <= s.retests == s.repeats <= 3 * 7
 
 
@@ -235,41 +269,44 @@ def test_the_measured_moments_lead_to_a_narrow_window_after_a_late_start(results
     less than 4 us before the line is done."""
     by = {method: results[0]["zephyr-uart-tx-narrow", method] for method in COMPARED}
     assert by["theoretical"].alarms == 0 and by["theoretical"].first == [None]      # it expects the end 50 us early
-    assert by["random"].false > 0
-    assert by["full"].problems > 5 * max(1, by["observation"].problems) and by["full"].false == by["full"].missed == 0
-    assert by["state"].problems > by["observation"].problems                        # saved cases alone help
+    assert by["random"].alarms > 0
+    assert by["full"].alarms > 5 * max(1, by["observation"].alarms)
+    assert by["state"].alarms > by["observation"].alarms                            # saved cases alone help
     assert by["full"].first[0] <= min(by["state"].first[0], by["observation"].first[0])
-    assert "said: start accepted, had to be refused" in by["full"].found
-    assert len(by["full"].states) >= max(len(by[method].states) for method in COMPARED)
+    assert "said: start accepted, had to be refused" in by["full"].kinds
 
 
 def test_examples_point_into_the_log(results):
     summary, paths = results
     for path in paths:
         for (build, method), s in report.summarize([path]).items():
-            for (own, real), (number, record) in s.example.items():
-                assert json.loads(open(path).read().splitlines()[number - 1]) == record and (own or real)
+            for own, (number, record) in s.example.items():
+                assert json.loads(open(path).read().splitlines()[number - 1]) == record and own
 
 
 def test_the_tables(results):
     text = report.tables(results[0])
-    assert text[0].startswith("| Build | Method | Rounds | No capture | Alarms | False | Problems | Missed | States | First |")
+    assert text[0] == "| Build | Method | Rounds | No evidence | Alarms | States | First | Retests |"
     rows = [line for line in text if line.startswith("| zephyr-uart-tx-")]
     assert [row.split(" | ")[1] for row in rows[:5]] == COMPARED and len([row for row in rows if "| full |" in row]) == 8
     assert "| Build | Broken promise, first round | random | theoretical | observation | state | full |" in text
     early = "| zephyr-uart-tx-early | said: complete, before all data was transferred | - | 1 | 1 | 1 | 1 |"
     narrow = next(row for row in rows if row.startswith("| zephyr-uart-tx-narrow | said: start accepted, had to be refused |"))
     assert early in text and narrow.split(" | ")[3] == "-" and narrow.split(" | ")[6].rstrip(" |").isdigit()
-    assert "| zephyr-uart-tx-early | random | 400 | 0 | 0 | 0 | 400 | 400 (100 %) |" in "\n".join(text)
-    assert "| zephyr-uart-tx-right | full | 400 | 0 | 0 | 0 | 0 | 0 |" in "\n".join(text)
+    early = next(row for row in rows if row.startswith("| zephyr-uart-tx-early | random | 400 | 0 | 0 | "))
+    right = next(row for row in rows if row.startswith("| zephyr-uart-tx-right | full | 400 | 0 | 0 | "))
+    assert early.endswith("| - | 0 of 0 |") and right.endswith("| - | 0 of 0 |")
 
 
-def test_rounds_without_a_capture_are_counted_apart(tmp_path):
-    records = run(Bench(watch=False), "random", rounds=50)
-    s = report.summarize([write(tmp_path / "blind.jsonl", records, method="random")])["zephyr-uart-tx-fixed", "random"]
-    assert (s.rounds, dict(s.blind), s.alarms, s.problems, len(s.states)) == (50, {"no capture": 50}, 0, 0, 0)
-    assert report.tables({("zephyr-uart-tx-fixed", "random"): s})[-1] == \
-        "zephyr-uart-tx-fixed, random, no capture: no capture (50)"
+def test_rounds_without_evidence_are_counted_apart(tmp_path):
+    seen = run(Bench(watch=False), "observation", rounds=50)
+    s = report.summarize([write(tmp_path / "blind.jsonl", seen, method="observation")])["zephyr-uart-tx-fixed", "observation"]
+    assert (s.rounds, dict(s.blind), s.alarms) == (50, {"no capture": 50}, 0)
+    assert report.tables({("zephyr-uart-tx-fixed", "observation"): s})[-1] == \
+        "zephyr-uart-tx-fixed, observation, no evidence: no capture (50)"
+    software = run(Bench(watch=False), "random", rounds=50)
+    s = report.summarize([write(tmp_path / "software.jsonl", software, method="random")])["zephyr-uart-tx-fixed", "random"]
+    assert (s.rounds, dict(s.blind)) == (50, {})                    # it needs no capture
 
 
 # ---- the audit and the sweep ------------------------------------------------

@@ -33,7 +33,7 @@ Only the measured end of A tells the three apart.
 
 ## One round and its evidence
 
-A test case is a clock rate of the peripheral (for a UART the baud rate) and 2 to 8 calls. A call starts a request, stops the open ones, or asks the driver whether one is open. It has a size if it is a start, a gap to the call before, and a place: the main program, the main program with interrupts masked, or a callback of the driver. One run of a case on the boards is a round. It leaves two records:
+A test case is a clock rate of the peripheral (for a UART the baud rate) and 2 to 8 calls. A call starts a request, stops the open ones, or asks the driver whether one is open. It has a size if it is a start, a gap to the call before, and a place: the main program, the main program with interrupts masked, or a callback of the driver. One run of a case on the boards is a round. It leaves two records, the second only for the methods that use the observer:
 
 | Record | Board | Content |
 |---|---|---|
@@ -234,7 +234,7 @@ The documentation does not say everything, and then there is no verdict:
 
 ## Comparison of five methods
 
-The three parts need to know what the device does with each request. That knowledge is one parameter of the method: the driver's own reports, the computed timing, or the capture. Together with two switches, whether cases are saved by state coverage and whether calls are placed by key moments, it gives the five methods. Everything else is the same code, and with the same seed all five begin with the same 8 cases.
+The three parts need to know what the device does with each request. Each method has its own source of that knowledge: the driver's own reports, the computed timing, or the capture. With it, a method saves cases by state coverage or not, and places calls by key moments or not. Each method is its own code: it makes its own cases, judges by its own evidence and decides when its run ends, and no method uses what another one found. They share the bench, the contract and the rules of the oracle. `random` and `theoretical` run without the observer. The firmware starts again before every round, so that no round depends on the one before. With the same seed all five begin with the same 8 cases.
 
 | Method | `--method` | Saved cases and state coverage | Calls placed by key moments | Judged with the capture |
 |---|---|---|---|---|
@@ -253,16 +253,15 @@ The three parts need to know what the device does with each request. That knowle
 
 The computed timing is this: a request begins with its call and takes its size times the clock period; after an accepted stop the data unit that has begun completes, and no more follow. The device makes a clock from a whole number of CPU cycles, so a computed time can be off by half a cycle for each clock: 0.5 µs for 8 bytes. When during the call the data begins, theory does not say. The Theoretical method draws a random case and places one of its calls next to a computed key moment; for the length of a call it takes that of the last call of the same kind.
 
-Every round of every method is logged with the capture, also when the method does not use it. The report judges all rounds again by the capture and counts each method against it:
+No method is judged by the evidence of another one. Whether an alarm is a problem of the driver is decided by the audit below, the same for every method, and the methods are compared by the problems that it confirms:
 
 | Measure | Count |
 |---|---|
-| Missed problems | Rounds with a problem in the capture and no alarm of the method |
-| False alarms | Alarms of the method in rounds without a problem in the capture |
-| State coverage | State combinations by the capture that the method reached, out of all that any method reached on the build |
-| Tests to the first problem | Rounds until the first alarm of the method that the capture confirms: for any broken promise, and for each one |
-
-For the three methods that judge by the capture, an alarm is the verdict of the capture, so they have no missed problems and no false alarms by this count. Whether an alarm is a problem of the driver is decided by the audit below.
+| Problems found | Confirmed problems among the alarms of the method |
+| False alarms | Alarms of the method that are no problem |
+| Missed problems | Confirmed problems that the method did not report |
+| State coverage | State combinations that the method reached, as its own evidence tells them. The reports alone never show data that has not begun, or data still on the line after the driver told its end, so with them these combinations are not reached |
+| Tests to the first problem | Cases until the first alarm of the method that is a confirmed problem |
 
 ## Contract
 
