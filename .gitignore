@@ -1,6 +1,7 @@
 .work/
 .venv/
 build/
+manuscript/
 runs/
 __pycache__/
 *.pyc
