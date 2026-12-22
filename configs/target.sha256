@@ -20,13 +20,11 @@ e731f1d76de9a7291d68bef03c60efa0c7195ef1f2579bfcf5e2f742aa4f0c37  firmware/image
 3e201c16b0ec614caa48fd3a0f384b0b31afb88f256af1d2be8b1c2780202f00  firmware/images/mbed-uart-tx-7.1.0.hex
 9de0d8673c290234c327d4c6996d7adcf4f42cc4915fa5467b6511f448b4e04e  firmware/images/nuttx-oneshot-13.1.1.hex
 68ac856c626f6db44788c61faf220903c608ae3fcb0c0fdc34433e4bb30532cc  firmware/images/nuttx-timer-13.1.1.hex
-71ae22b74b177b74678da7b4c0cabf3bc71c34499d675e3cbce78d8f3c99bc86  firmware/images/nuttx-timer-13.1.1.p12.hex
 231f45cb0e6b2d71f244a3c3a7d9e5a2c35b4c83454682d9ee3163fdb8c260e4  firmware/images/riot-can-tx-2026.10.hex
 8f86298cbae2b1720584c13fa85476e469344a088cd21ba720fbec4dc5e63ba2  firmware/images/riot-timer-2026.10.hex
 9afca9a40ca381cb52603b9b3cf2ddc4f3111daa27dba6c9a306a9fe7cb706d0  firmware/images/rtthread-timer-5.3.0.hex
 70c4fdc151436d7c0aa60ba3fba20ae996c5b9b0e7066c1677dee3859701a1eb  firmware/images/rtthread-uart-tx-5.3.0.hex
 70b638435284c95ada5f7e0f7737b503ba9d9c6d51fcb6ec25f41251b6fe6934  firmware/images/zephyr-can-tx-fixed.hex
-f2edc98fefbd36c173d5144fb1c512dc9f70b23e473d2ce6e43f2045027276cf  firmware/images/zephyr-can-tx-fixed.p1.hex
 6a51feedbe9e9b5b9a57aa459b407550136f799b47f04b4120284e6c7ff40763  firmware/images/zephyr-counter-fixed.hex
 325d447241620843c05e0cde98b33c6299ce3657397caac62cdd537c25453efd  firmware/images/zephyr-dma-fixed.hex
 2fd7563b119cea2fdfd4aada535afe81206633b63327ec46f21dff38fcc36cdc  firmware/images/zephyr-spi-fixed.hex

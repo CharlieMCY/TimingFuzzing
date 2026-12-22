@@ -5,11 +5,11 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | Stage | README sections | State |
 |---|---|---|
 | Platform, installation and wiring | 1 | Done for both boards |
-| Drivers, versions and images | 2 | Done: 31 drivers of eight frameworks (Zephyr, STM32Cube HAL, ChibiOS, CMSIS-Driver, RT-Thread, NuttX, RIOT, Mbed OS), 33 images. 27 drivers have a decoder for their output; `hal-i2c-rx`, `hal-qspi-rx`, `hal-adc` and `hal-dma2d` have none |
+| Drivers, versions and images | 2 | Done: 31 drivers of eight frameworks (Zephyr, STM32Cube HAL, ChibiOS, CMSIS-Driver, RT-Thread, NuttX, RIOT, Mbed OS), 31 images. 27 drivers have a decoder for their output; `hal-i2c-rx`, `hal-qspi-rx`, `hal-adc` and `hal-dma2d` have none |
 | Observer firmware | 2.4 | Done: flashed, captures the marker and the lines of the driver under test |
 | Check of the bench | 2.5 | Done |
 | Contracts | 3 | Done: 31 contracts, written by a language model |
-| Comparison | 4 | The method `full` has run on 26 of the 27 drivers with a decoder, 600 cases each, and `nuttx-timer` in a calm run only (`runs/day1-2026-12-20`, not in the repository). The other four methods have not run |
+| Comparison | 4 | The five methods have run on the 27 drivers with a decoder, 600 cases each, seed 1 (`runs/compare-2026-12-21`, not in the repository) |
 | Audit | 5 | Not done |
 
 ## Section 1: platform, installation and wiring

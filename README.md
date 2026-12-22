@@ -227,12 +227,12 @@ The decoder reads the output of the driver in the capture of the observer (`sign
 
 ### 2.3 Firmware images
 
-The 33 images are in [firmware/images](firmware/images): those of the run of 2026-12-20, and the released drivers without a decoder. `<driver>-<version>.hex` holds the released driver, and `.p1` and `.p12` after the version the driver with its patch 1, or its patches 1 and 2, from [patches](patches).
+The 31 images are in [firmware/images](firmware/images): those of the comparison of Section 4, and the drivers without a decoder. `<driver>-<version>.hex` holds the released driver.
 
 ```bash
 sha256sum -c --quiet configs/target.sha256       # no output
-firmware/images/build.sh nuttx-timer-13.1.1.p12   # builds it again: nuttx-timer-13.1.1.p12: same
-firmware/images/build.sh                         # all 33, about 6 minutes
+firmware/images/build.sh nuttx-timer-13.1.1       # builds it again: nuttx-timer-13.1.1: same
+firmware/images/build.sh                         # all 31, about 6 minutes
 ```
 
 To build one driver with a version label of your choice, for another Zephyr tree, or with patches:
