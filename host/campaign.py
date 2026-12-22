@@ -125,8 +125,10 @@ class Target:
         self.board.request("PING", rf"T 2 {re.escape(self.build)} {CPU}", retries=3)
 
     def restart(self) -> None:
-        """Restart the firmware, so that a broken driver starts again."""
-        self.board.request("RESET", "OK")
+        """Restart the firmware, so that a broken driver starts again. A damaged
+        RESET is sent again: the firmware drops a damaged line, and a second
+        restart does what one does."""
+        self.board.request("RESET", "OK", retries=3)
         self.sync()
 
     def run(self, speed: int, settle: int, steps, observe: bool = True) -> tuple[str | None, dict | None]:

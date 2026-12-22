@@ -10,8 +10,11 @@ from host import audit, campaign, report, sweep
 from host.campaign import COMPARED, EVIDENCE, METHODS, PAUSE
 from host.contracts import CONTRACTS
 from host.method import CALLBACK, IN_CALLBACK, MAIN, MASKED, SEEDS, Start
-from host.rounds import Seen, lost, parse, signal_of, verdict
+from host.protocol import Board, seal
+from host.rounds import CPU, Seen, lost, parse, signal_of, verdict
+from host.serialport import Port
 
+from fakes import fake_board
 from sim import LENGTH, SPACE, Bench
 
 UART, SIGNAL = CONTRACTS["zephyr-uart-tx"], signal_of("zephyr-uart-tx")
@@ -99,6 +102,17 @@ def test_the_firmware_starts_again_before_every_round():
             bench = Bench(**options)
             records = run(bench, method, rounds=20)
             assert bench.restarts == len(records) == len(bench.rounds)
+
+
+def test_a_damaged_reset_is_sent_again(board):
+    board_fd, path = board
+    replies = {"RESET": ["ERR 0 RX_ERROR", "OK"], "PING": [f"T 2 hal-uart-tx-1.13.5 {CPU}"]}
+    answer = lambda request: (seal(replies[request].pop(0)) + "\n").encode()
+    with fake_board(board_fd, answer) as seen, Port(path, quiet=0.05) as port:
+        target = campaign.Target.__new__(campaign.Target)
+        target.build, target.port, target.board = "hal-uart-tx-1.13.5", port, Board(port)
+        target.restart()
+    assert seen.requests == ["RESET", "RESET", "PING"]
 
 
 def test_all_methods_start_from_the_same_random_cases_and_then_go_their_own_way():
