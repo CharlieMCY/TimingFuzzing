@@ -1,4 +1,4 @@
-/* Control port: USART1 at 115200 8N1 on PA9 (TX) and PA10 (RX), driven by
+/* Control port: USART1 at 921600 8N1 on PA9 (TX) and PA10 (RX), driven by
  * registers. It never uses the driver under test.
  */
 #ifndef CONTROL_H

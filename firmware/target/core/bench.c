@@ -18,7 +18,7 @@
  * the main program. With `masked`, interrupts are off for the last `masked`
  * cycles of the gap and during the call, as in a critical section. With
  * `callback`, the call is made in the first callback that comes after the entry
- * of the call before it, `gap` cycles after that callback has begun. After a call
+ * of the call before it, `gap` cycles after that callback calls bench_note(). After a call
  * without data, a stop or a query, it is the first callback after its return: no
  * documentation says what a call does while a stop still runs.
  */

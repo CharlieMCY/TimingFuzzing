@@ -228,7 +228,7 @@ The 27 images of the comparison of Section 4 are in [firmware/images](firmware/i
 ```bash
 sha256sum -c --quiet configs/target.sha256       # no output
 firmware/images/build.sh nuttx-timer-13.1.1       # builds it again: nuttx-timer-13.1.1: same
-firmware/images/build.sh                         # all 27, about 4 minutes
+firmware/images/build.sh                         # all 27, about 6 minutes
 ```
 
 To build one driver with a version label of your choice, for another Zephyr tree, or with patches:
@@ -573,7 +573,7 @@ The output is a timeline of both records in CPU cycles, then the verdicts, then 
 | Question | How to check | If not |
 |---|---|---|
 | Does the documentation say what the contract says? | Read the quotation at its `file:line` | A false alarm of the contract: count it as such |
-| Does the alarm come back at the same gaps? | `python -m host.sweep <log> <line>` repeats the round with the gap before its last call moved cycle by cycle, judges each round by the capture, and lists the gaps with a problem. `--call <number>` moves another call | Do not count it |
+| Does the alarm come back at the same gaps? | `python -m host.sweep <log> <line>` repeats the round with the gap before its last call moved cycle by cycle, starts the firmware again before each round, judges each round by the evidence of the method of the log, and lists the gaps with a problem. `--call <number>` moves another call | Do not count it |
 | Does a change of the driver alone remove it? | Write the smallest patch, build it (Section 2.3), then `python -m host.sweep <log> <line> --build <patched build>` and a campaign on the patched build | Look for the cause elsewhere |
 
 3. Count the causes. One problem is one patch: the smallest change of the driver that removes its alarms. With all patches of a driver no alarm is left. The precision is the number of problems divided by the number of causes of alarms.

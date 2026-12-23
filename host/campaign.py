@@ -128,7 +128,9 @@ class Target:
 
     def run(self, speed: int, settle: int, steps, observe: bool = True) -> tuple[str | None, dict | None]:
         """Run one round. Return its R line, or None if the firmware died, and
-        what the observer captured during it, nothing if it is not to observe."""
+        what the observer captured during it, nothing if it is not to observe.
+        A damaged request is sent again. After a lost R line the firmware starts
+        again first: the round may have run, and the driver is to start afresh."""
         watching = observe and self.observer is not None
         self.round_id += 1
         request = f"RUN {self.round_id} {speed} {settle} " + ",".join(
@@ -152,6 +154,7 @@ class Target:
                     raise
                 except (PortError, BoardError):
                     break
+                self.restart()
                 continue
             return reply, self.observer.read(self.round_id, self.lines) if watching else None
         result = openocd.reset(self.probe)

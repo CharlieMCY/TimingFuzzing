@@ -115,6 +115,22 @@ def test_a_damaged_reset_is_sent_again(board):
     assert seen.requests == ["RESET", "RESET", "PING"]
 
 
+def test_a_round_whose_reply_was_lost_runs_again_after_a_restart(board):
+    """The round may have run before its R line was lost: the driver starts
+    afresh before the round is sent again."""
+    board_fd, path = board
+    ping = seal(f"T 2 hal-uart-tx-1.13.5 {CPU}")
+    replies = {"RUN": ["R 1 1 0 5 0 0 0 0 *0000", seal("R 1 1 0 5 0 0 0 0")], "PING": [ping, ping], "RESET": [seal("OK")]}
+    answer = lambda request: (replies[request.split()[0]].pop(0) + "\n").encode()
+    with fake_board(board_fd, answer) as seen, Port(path, quiet=0.05) as port:
+        target = campaign.Target.__new__(campaign.Target)
+        target.build, target.port, target.board = "hal-uart-tx-1.13.5", port, Board(port)
+        target.round_id, target.observer = 0, None
+        reply, capture = target.run(115200, 1000, [(0, 8, 0, 0)], observe=False)
+    assert [request.split()[0] for request in seen.requests] == ["RUN", "PING", "RESET", "PING", "RUN"]
+    assert seen.requests[0] == seen.requests[-1] and reply == "R 1 1 0 5 0 0 0 0" and capture is None
+
+
 def test_all_methods_start_from_the_same_random_cases_and_then_go_their_own_way():
     logs = {method: run(Bench(), method) for method in METHODS}
     shapes = {method: [(r["speed"], r["steps"]) for r in records] for method, records in logs.items()}
@@ -369,6 +385,18 @@ def test_sweep_finds_the_window_to_the_cycle():
     assert gaps[0] == first and set(range(first, int(last) - 8)) <= set(gaps) and gaps[-1] < last + 8
     assert sweep.sweep(Bench(), UART, SIGNAL, record, 1, 400, 20) == (41, {})
     assert sweep.sweep(Bench(watch=False), UART, SIGNAL, record, 1, 20, 20)[1] == {None: [55230, 55250, 55270]}
+
+
+def test_a_sweep_starts_every_round_afresh_and_judges_by_the_evidence_of_its_method():
+    record = {"speed": 115200, "reply": None, "wire": None, "steps": [NARROW[0], NARROW[1], NARROW[3]]}
+    windows = {}
+    for source in ("reports", "model", "wire"):
+        bench = Bench(free=300)
+        count, found = sweep.sweep(bench, UART, SIGNAL, record, 1, 400, 20, source)
+        assert bench.restarts == len(bench.rounds) == count == 41
+        assert bench.observed == (count if source == "wire" else 0)
+        windows[source] = tuple(found["said: start accepted, had to be refused",])
+    assert len(set(windows.values())) == 3          # each evidence finds its own window
 
 
 @pytest.mark.parametrize("values, step, text", [([], 1, ""), ([5], 1, "5"), ([1, 2, 3, 7, 9, 10], 1, "1-3, 7, 9-10"),

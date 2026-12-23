@@ -47,13 +47,6 @@ def parse(steps, reply: str) -> tuple[list[Call], list[Note]]:
     return calls, notes
 
 
-def hangs(contract: Contract, calls: list[Call], notes: list[Note]) -> bool:
-    """The driver no longer works: the last request, long after the others, is
-    refused or gets no notification."""
-    last = calls[-1]
-    return last.rc != contract.calls[last.kind].ok or not any(n.t > last.t_in for n in notes)
-
-
 def lost(record: dict) -> bool:
     """The target could not store all notifications of the round, so its software
     record is not complete and no evidence judges the round."""
