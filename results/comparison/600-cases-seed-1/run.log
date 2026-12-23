@@ -1,0 +1,210 @@
+19:07:08 try 1
+runs/compare-2026-12-21/chibios-can-tx-21.11.5.random.1.jsonl: 600 cases in 251 s
+runs/compare-2026-12-21/chibios-can-tx-21.11.5.theoretical.1.jsonl: 600 cases in 256 s
+runs/compare-2026-12-21/chibios-can-tx-21.11.5.observation.1.jsonl: 600 cases in 267 s
+runs/compare-2026-12-21/chibios-can-tx-21.11.5.state.1.jsonl: 600 cases in 270 s
+runs/compare-2026-12-21/chibios-can-tx-21.11.5.full.1.jsonl: 600 cases in 265 s
+runs/compare-2026-12-21/chibios-spi-21.11.5.random.1.jsonl: 600 cases in 259 s
+runs/compare-2026-12-21/chibios-spi-21.11.5.theoretical.1.jsonl: 600 cases in 260 s
+runs/compare-2026-12-21/chibios-spi-21.11.5.observation.1.jsonl: 600 cases in 338 s
+runs/compare-2026-12-21/chibios-spi-21.11.5.state.1.jsonl: 600 cases in 293 s
+runs/compare-2026-12-21/chibios-spi-21.11.5.full.1.jsonl: 600 cases in 311 s
+runs/compare-2026-12-21/chibios-uart-tx-21.11.5.random.1.jsonl: 600 cases in 271 s
+runs/compare-2026-12-21/chibios-uart-tx-21.11.5.theoretical.1.jsonl: 600 cases in 270 s
+runs/compare-2026-12-21/chibios-uart-tx-21.11.5.observation.1.jsonl: 600 cases in 299 s
+runs/compare-2026-12-21/chibios-uart-tx-21.11.5.state.1.jsonl: 600 cases in 284 s
+runs/compare-2026-12-21/chibios-uart-tx-21.11.5.full.1.jsonl: 600 cases in 287 s
+runs/compare-2026-12-21/cmsis-spi-1.5.0.random.1.jsonl: 600 cases in 259 s
+runs/compare-2026-12-21/cmsis-spi-1.5.0.theoretical.1.jsonl: 600 cases in 259 s
+runs/compare-2026-12-21/cmsis-spi-1.5.0.observation.1.jsonl: 600 cases in 317 s
+runs/compare-2026-12-21/cmsis-spi-1.5.0.state.1.jsonl: 600 cases in 313 s
+runs/compare-2026-12-21/cmsis-spi-1.5.0.full.1.jsonl: 600 cases in 298 s
+runs/compare-2026-12-21/cmsis-usart-tx-1.5.0.random.1.jsonl: 600 cases in 266 s
+runs/compare-2026-12-21/cmsis-usart-tx-1.5.0.theoretical.1.jsonl: 600 cases in 265 s
+runs/compare-2026-12-21/cmsis-usart-tx-1.5.0.observation.1.jsonl: 600 cases in 291 s
+runs/compare-2026-12-21/cmsis-usart-tx-1.5.0.state.1.jsonl: 600 cases in 287 s
+runs/compare-2026-12-21/cmsis-usart-tx-1.5.0.full.1.jsonl: 600 cases in 282 s
+runs/compare-2026-12-21/hal-can-tx-1.13.5.random.1.jsonl: 600 cases in 258 s
+runs/compare-2026-12-21/hal-can-tx-1.13.5.theoretical.1.jsonl: 600 cases in 257 s
+runs/compare-2026-12-21/hal-can-tx-1.13.5.observation.1.jsonl: 600 cases in 265 s
+runs/compare-2026-12-21/hal-can-tx-1.13.5.state.1.jsonl: 600 cases in 268 s
+runs/compare-2026-12-21/hal-can-tx-1.13.5.full.1.jsonl: 600 cases in 267 s
+runs/compare-2026-12-21/hal-dma-1.13.5.random.1.jsonl: 600 cases in 255 s
+runs/compare-2026-12-21/hal-dma-1.13.5.theoretical.1.jsonl: 600 cases in 255 s
+runs/compare-2026-12-21/hal-dma-1.13.5.observation.1.jsonl: 600 cases in 267 s
+runs/compare-2026-12-21/hal-dma-1.13.5.state.1.jsonl: 600 cases in 265 s
+runs/compare-2026-12-21/hal-dma-1.13.5.full.1.jsonl: 600 cases in 264 s
+runs/compare-2026-12-21/hal-irda-tx-1.13.5.random.1.jsonl: 600 cases in 286 s
+runs/compare-2026-12-21/hal-irda-tx-1.13.5.theoretical.1.jsonl: 600 cases in 283 s
+runs/compare-2026-12-21/hal-irda-tx-1.13.5.observation.1.jsonl: 600 cases in 322 s
+runs/compare-2026-12-21/hal-irda-tx-1.13.5.state.1.jsonl: 600 cases in 296 s
+runs/compare-2026-12-21/hal-irda-tx-1.13.5.full.1.jsonl: 600 cases in 305 s
+runs/compare-2026-12-21/hal-smartcard-tx-1.13.5.random.1.jsonl: 600 cases in 292 s
+runs/compare-2026-12-21/hal-smartcard-tx-1.13.5.theoretical.1.jsonl: 600 cases in 289 s
+runs/compare-2026-12-21/hal-smartcard-tx-1.13.5.observation.1.jsonl: 600 cases in 317 s
+runs/compare-2026-12-21/hal-smartcard-tx-1.13.5.state.1.jsonl: 600 cases in 293 s
+runs/compare-2026-12-21/hal-smartcard-tx-1.13.5.full.1.jsonl: 600 cases in 298 s
+runs/compare-2026-12-21/hal-spi-tx-1.13.5.random.1.jsonl: 600 cases in 259 s
+runs/compare-2026-12-21/hal-spi-tx-1.13.5.theoretical.1.jsonl: 600 cases in 259 s
+runs/compare-2026-12-21/hal-spi-tx-1.13.5.observation.1.jsonl: 600 cases in 313 s
+runs/compare-2026-12-21/hal-spi-tx-1.13.5.state.1.jsonl: 600 cases in 312 s
+runs/compare-2026-12-21/hal-spi-tx-1.13.5.full.1.jsonl: 600 cases in 307 s
+runs/compare-2026-12-21/hal-spi-txrx-1.13.5.random.1.jsonl: 600 cases in 261 s
+runs/compare-2026-12-21/hal-spi-txrx-1.13.5.theoretical.1.jsonl: 600 cases in 261 s
+runs/compare-2026-12-21/hal-spi-txrx-1.13.5.observation.1.jsonl: 600 cases in 325 s
+runs/compare-2026-12-21/hal-spi-txrx-1.13.5.state.1.jsonl: 600 cases in 328 s
+runs/compare-2026-12-21/hal-spi-txrx-1.13.5.full.1.jsonl: 600 cases in 298 s
+runs/compare-2026-12-21/hal-uart-tx-1.13.5.random.1.jsonl: 600 cases in 266 s
+runs/compare-2026-12-21/hal-uart-tx-1.13.5.theoretical.1.jsonl: 600 cases in 266 s
+runs/compare-2026-12-21/hal-uart-tx-1.13.5.observation.1.jsonl: 600 cases in 290 s
+runs/compare-2026-12-21/hal-uart-tx-1.13.5.state.1.jsonl: 600 cases in 287 s
+runs/compare-2026-12-21/hal-uart-tx-1.13.5.full.1.jsonl: 600 cases in 274 s
+runs/compare-2026-12-21/hal-usart-tx-1.13.5.random.1.jsonl: 600 cases in 266 s
+runs/compare-2026-12-21/hal-usart-tx-1.13.5.theoretical.1.jsonl: 600 cases in 266 s
+runs/compare-2026-12-21/hal-usart-tx-1.13.5.observation.1.jsonl: 600 cases in 290 s
+runs/compare-2026-12-21/hal-usart-tx-1.13.5.state.1.jsonl: 600 cases in 289 s
+runs/compare-2026-12-21/hal-usart-tx-1.13.5.full.1.jsonl: 600 cases in 277 s
+runs/compare-2026-12-21/mbed-can-tx-7.1.0.random.1.jsonl: 600 cases in 256 s
+runs/compare-2026-12-21/mbed-can-tx-7.1.0.theoretical.1.jsonl: 600 cases in 256 s
+runs/compare-2026-12-21/mbed-can-tx-7.1.0.observation.1.jsonl: 600 cases in 271 s
+runs/compare-2026-12-21/mbed-can-tx-7.1.0.state.1.jsonl: 600 cases in 272 s
+runs/compare-2026-12-21/mbed-can-tx-7.1.0.full.1.jsonl: 600 cases in 269 s
+runs/compare-2026-12-21/mbed-spi-7.1.0.random.1.jsonl: 600 cases in 274 s
+runs/compare-2026-12-21/mbed-spi-7.1.0.theoretical.1.jsonl: 600 cases in 276 s
+runs/compare-2026-12-21/mbed-spi-7.1.0.observation.1.jsonl: 600 cases in 343 s
+runs/compare-2026-12-21/mbed-spi-7.1.0.state.1.jsonl: 600 cases in 334 s
+runs/compare-2026-12-21/mbed-spi-7.1.0.full.1.jsonl: 600 cases in 313 s
+runs/compare-2026-12-21/mbed-uart-tx-7.1.0.random.1.jsonl: 600 cases in 270 s
+runs/compare-2026-12-21/mbed-uart-tx-7.1.0.theoretical.1.jsonl: 600 cases in 270 s
+runs/compare-2026-12-21/mbed-uart-tx-7.1.0.observation.1.jsonl: 600 cases in 297 s
+runs/compare-2026-12-21/mbed-uart-tx-7.1.0.state.1.jsonl: 600 cases in 272 s
+runs/compare-2026-12-21/mbed-uart-tx-7.1.0.full.1.jsonl: 600 cases in 278 s
+runs/compare-2026-12-21/nuttx-oneshot-13.1.1.random.1.jsonl: 600 cases in 257 s
+runs/compare-2026-12-21/nuttx-oneshot-13.1.1.theoretical.1.jsonl: 600 cases in 258 s
+runs/compare-2026-12-21/nuttx-oneshot-13.1.1.observation.1.jsonl: 600 cases in 266 s
+runs/compare-2026-12-21/nuttx-oneshot-13.1.1.state.1.jsonl: 600 cases in 265 s
+runs/compare-2026-12-21/nuttx-oneshot-13.1.1.full.1.jsonl: 600 cases in 264 s
+runs/compare-2026-12-21/nuttx-timer-13.1.1.random.1.jsonl: 600 cases in 1411 s
+runs/compare-2026-12-21/nuttx-timer-13.1.1.theoretical.1.jsonl: 600 cases in 1308 s
+runs/compare-2026-12-21/nuttx-timer-13.1.1.observation.1.jsonl: 600 cases in 1620 s
+runs/compare-2026-12-21/nuttx-timer-13.1.1.state.1.jsonl: 600 cases in 1621 s
+runs/compare-2026-12-21/nuttx-timer-13.1.1.full.1.jsonl: 600 cases in 1608 s
+runs/compare-2026-12-21/riot-can-tx-2026.10.random.1.jsonl: 600 cases in 255 s
+runs/compare-2026-12-21/riot-can-tx-2026.10.theoretical.1.jsonl: 600 cases in 257 s
+runs/compare-2026-12-21/riot-can-tx-2026.10.observation.1.jsonl: 600 cases in 269 s
+runs/compare-2026-12-21/riot-can-tx-2026.10.state.1.jsonl: 600 cases in 270 s
+runs/compare-2026-12-21/riot-can-tx-2026.10.full.1.jsonl: 600 cases in 272 s
+runs/compare-2026-12-21/riot-timer-2026.10.random.1.jsonl: 600 cases in 255 s
+runs/compare-2026-12-21/riot-timer-2026.10.theoretical.1.jsonl: 600 cases in 255 s
+runs/compare-2026-12-21/riot-timer-2026.10.observation.1.jsonl: 600 cases in 263 s
+runs/compare-2026-12-21/riot-timer-2026.10.state.1.jsonl: 600 cases in 261 s
+runs/compare-2026-12-21/riot-timer-2026.10.full.1.jsonl: 600 cases in 261 s
+runs/compare-2026-12-21/rtthread-timer-5.3.0.random.1.jsonl: 600 cases in 255 s
+Traceback (most recent call last):
+  File "/usr/lib/python3.10/runpy.py", line 196, in _run_module_as_main
+    return _run_code(code, main_globals, None,
+  File "/usr/lib/python3.10/runpy.py", line 86, in _run_code
+    exec(code, run_globals)
+  File "host/campaign.py", line 348, in <module>
+    main()
+  File "host/campaign.py", line 340, in main
+    made = METHODS[method](target, CONTRACTS[driver], signal_of(driver), seed, args.rounds, log, found,
+  File "host/campaign.py", line 258, in theoretical_test
+    return runs(target, contract, cases, hours, log, found, fuzzer.next,
+  File "host/campaign.py", line 220, in runs
+    record = play(target, contract, case, how, observe, calm)
+  File "host/campaign.py", line 182, in play
+    target.restart()
+  File "host/campaign.py", line 129, in restart
+    self.board.request("RESET", "OK")
+  File "host/protocol.py", line 91, in request
+    raise error
+host.protocol.BoardError: ERR 0 RX_ERROR
+04:41:12 try 2
+runs/compare-2026-12-21/rtthread-timer-5.3.0.theoretical.1.jsonl: 600 cases in 257 s
+Traceback (most recent call last):
+  File "/usr/lib/python3.10/runpy.py", line 196, in _run_module_as_main
+    return _run_code(code, main_globals, None,
+  File "/usr/lib/python3.10/runpy.py", line 86, in _run_code
+    exec(code, run_globals)
+  File "host/campaign.py", line 348, in <module>
+    main()
+  File "host/campaign.py", line 340, in main
+    made = METHODS[method](target, CONTRACTS[driver], signal_of(driver), seed, args.rounds, log, found,
+  File "host/campaign.py", line 267, in observation_test
+    return runs(target, contract, cases, hours, log, found, fuzzer.next,
+  File "host/campaign.py", line 220, in runs
+    record = play(target, contract, case, how, observe, calm)
+  File "host/campaign.py", line 182, in play
+    target.restart()
+  File "host/campaign.py", line 129, in restart
+    self.board.request("RESET", "OK")
+  File "host/protocol.py", line 91, in request
+    raise error
+host.protocol.BoardError: ERR 0 RX_ERROR
+04:48:14 try 3
+Traceback (most recent call last):
+  File "/usr/lib/python3.10/runpy.py", line 196, in _run_module_as_main
+    return _run_code(code, main_globals, None,
+  File "/usr/lib/python3.10/runpy.py", line 86, in _run_code
+    exec(code, run_globals)
+  File "host/campaign.py", line 348, in <module>
+    main()
+  File "host/campaign.py", line 340, in main
+    made = METHODS[method](target, CONTRACTS[driver], signal_of(driver), seed, args.rounds, log, found,
+  File "host/campaign.py", line 267, in observation_test
+    return runs(target, contract, cases, hours, log, found, fuzzer.next,
+  File "host/campaign.py", line 220, in runs
+    record = play(target, contract, case, how, observe, calm)
+  File "host/campaign.py", line 182, in play
+    target.restart()
+  File "host/campaign.py", line 129, in restart
+    self.board.request("RESET", "OK")
+  File "host/protocol.py", line 91, in request
+    raise error
+host.protocol.BoardError: ERR 0 RX_ERROR
+04:51:03 done: 102 of 135 logs
+2026-12-22 12:29:46 resumed: a damaged RESET is now sent again (host/campaign.py)
+12:29:46 try 1
+runs/compare-2026-12-21/rtthread-timer-5.3.0.observation.1.jsonl: 600 cases in 262 s
+runs/compare-2026-12-21/rtthread-timer-5.3.0.state.1.jsonl: 600 cases in 267 s
+runs/compare-2026-12-21/rtthread-timer-5.3.0.full.1.jsonl: 600 cases in 268 s
+runs/compare-2026-12-21/rtthread-uart-tx-5.3.0.random.1.jsonl: 600 cases in 277 s
+runs/compare-2026-12-21/rtthread-uart-tx-5.3.0.theoretical.1.jsonl: 600 cases in 277 s
+runs/compare-2026-12-21/rtthread-uart-tx-5.3.0.observation.1.jsonl: 600 cases in 333 s
+runs/compare-2026-12-21/rtthread-uart-tx-5.3.0.state.1.jsonl: 600 cases in 276 s
+runs/compare-2026-12-21/rtthread-uart-tx-5.3.0.full.1.jsonl: 600 cases in 295 s
+runs/compare-2026-12-21/zephyr-can-tx-fixed.random.1.jsonl: 600 cases in 257 s
+runs/compare-2026-12-21/zephyr-can-tx-fixed.theoretical.1.jsonl: 600 cases in 263 s
+runs/compare-2026-12-21/zephyr-can-tx-fixed.observation.1.jsonl: 600 cases in 270 s
+runs/compare-2026-12-21/zephyr-can-tx-fixed.state.1.jsonl: 600 cases in 278 s
+runs/compare-2026-12-21/zephyr-can-tx-fixed.full.1.jsonl: 600 cases in 269 s
+runs/compare-2026-12-21/zephyr-counter-fixed.random.1.jsonl: 600 cases in 251 s
+runs/compare-2026-12-21/zephyr-counter-fixed.theoretical.1.jsonl: 600 cases in 253 s
+runs/compare-2026-12-21/zephyr-counter-fixed.observation.1.jsonl: 600 cases in 258 s
+runs/compare-2026-12-21/zephyr-counter-fixed.state.1.jsonl: 600 cases in 257 s
+runs/compare-2026-12-21/zephyr-counter-fixed.full.1.jsonl: 600 cases in 256 s
+runs/compare-2026-12-21/zephyr-dma-fixed.random.1.jsonl: 600 cases in 253 s
+runs/compare-2026-12-21/zephyr-dma-fixed.theoretical.1.jsonl: 600 cases in 253 s
+runs/compare-2026-12-21/zephyr-dma-fixed.observation.1.jsonl: 600 cases in 265 s
+runs/compare-2026-12-21/zephyr-dma-fixed.state.1.jsonl: 600 cases in 258 s
+runs/compare-2026-12-21/zephyr-dma-fixed.full.1.jsonl: 600 cases in 258 s
+runs/compare-2026-12-21/zephyr-spi-fixed.random.1.jsonl: 600 cases in 263 s
+runs/compare-2026-12-21/zephyr-spi-fixed.theoretical.1.jsonl: 600 cases in 264 s
+runs/compare-2026-12-21/zephyr-spi-fixed.observation.1.jsonl: 600 cases in 460 s
+runs/compare-2026-12-21/zephyr-spi-fixed.state.1.jsonl: 600 cases in 339 s
+runs/compare-2026-12-21/zephyr-spi-fixed.full.1.jsonl: 600 cases in 324 s
+runs/compare-2026-12-21/zephyr-uart-tx-fixed.random.1.jsonl: 600 cases in 268 s
+runs/compare-2026-12-21/zephyr-uart-tx-fixed.theoretical.1.jsonl: 600 cases in 270 s
+runs/compare-2026-12-21/zephyr-uart-tx-fixed.observation.1.jsonl: 600 cases in 296 s
+runs/compare-2026-12-21/zephyr-uart-tx-fixed.state.1.jsonl: 600 cases in 278 s
+runs/compare-2026-12-21/zephyr-uart-tx-fixed.full.1.jsonl: 600 cases in 279 s
+15:03:16 done: 135 of 135 logs
+2026-12-22 16:41:34 rerun of riot-can-tx-2026.10: its contract was written again from the prompt of its present adapter; the five old logs are deleted
+2026-12-22 16:41:44 try 1: 600 cases, seed 1, 1 builds
+runs/comparison/600-cases-seed-1/riot-can-tx-2026.10.random.1.jsonl: 600 cases in 251 s
+runs/comparison/600-cases-seed-1/riot-can-tx-2026.10.theoretical.1.jsonl: 600 cases in 255 s
+runs/comparison/600-cases-seed-1/riot-can-tx-2026.10.observation.1.jsonl: 600 cases in 267 s
+runs/comparison/600-cases-seed-1/riot-can-tx-2026.10.state.1.jsonl: 600 cases in 274 s
+runs/comparison/600-cases-seed-1/riot-can-tx-2026.10.full.1.jsonl: 600 cases in 277 s
+2026-12-22 17:03:49 done: 135 logs in runs/comparison/600-cases-seed-1

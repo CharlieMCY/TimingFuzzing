@@ -9,7 +9,7 @@ import pytest
 from host import audit, campaign, report, sweep
 from host.campaign import COMPARED, EVIDENCE, METHODS, PAUSE
 from host.contracts import CONTRACTS
-from host.method import CALLBACK, IN_CALLBACK, MAIN, MASKED, SEEDS, Start
+from host.method import CALLBACK, IN_CALLBACK, MAIN, MASKED, SEEDS
 from host.protocol import Board, seal
 from host.rounds import CPU, Seen, lost, parse, signal_of, verdict
 from host.serialport import Port
@@ -53,13 +53,13 @@ def test_parse():
 def test_an_archived_image_is_used_when_there_is_no_build(tmp_path, monkeypatch):
     monkeypatch.setenv("OUT", str(tmp_path / "build"))
     monkeypatch.setattr(campaign, "IMAGES", str(tmp_path))
-    built, archived = tmp_path / "build/hal-adc-1.13.5/zephyr/zephyr.hex", tmp_path / "hal-adc-1.13.5.hex"
-    assert campaign.image_of("hal-adc-1.13.5") == str(built)
+    built, archived = tmp_path / "build/hal-dma-1.13.5/zephyr/zephyr.hex", tmp_path / "hal-dma-1.13.5.hex"
+    assert campaign.image_of("hal-dma-1.13.5") == str(built)
     archived.touch()
-    assert campaign.image_of("hal-adc-1.13.5") == str(archived)
+    assert campaign.image_of("hal-dma-1.13.5") == str(archived)
     built.parent.mkdir(parents=True)
     built.touch()
-    assert campaign.image_of("hal-adc-1.13.5") == str(built)
+    assert campaign.image_of("hal-dma-1.13.5") == str(built)
 
 
 def test_the_build_of_another_framework_is_found(tmp_path, monkeypatch):
@@ -119,31 +119,19 @@ def test_all_methods_start_from_the_same_random_cases_and_then_go_their_own_way(
     logs = {method: run(Bench(), method) for method in METHODS}
     shapes = {method: [(r["speed"], r["steps"]) for r in records] for method, records in logs.items()}
     for method in METHODS:
-        assert shapes[method][:SEEDS] == shapes["random"][:SEEDS] or method == "calm"
+        assert shapes[method][:SEEDS] == shapes["random"][:SEEDS]
         assert shapes[method][SEEDS:] != shapes["full"][SEEDS:] or method == "full"
         assert {r["by"] for r in logs[method]} == ({"new", "time", "change", "sequence"} if method in KEPT else {"new"})
     first = [[UART.calls[step[0]].__class__.__name__ for step in steps[:-1]] for _, steps in shapes["full"][:3]]
     assert first == [["Start", "Start"], ["Start", "Stop"], ["Start", "Stop", "Start"]]
     assert shapes["observation"] == shapes["random"]        # the same cases, judged by other evidence
-    for (speed, calm), (_, steps) in zip(shapes["calm"], shapes["random"]):     # the same calls, further apart
-        for x, y in zip(calm[1:-1], steps[1:-1]):
-            assert x[:2] == y[:2] and (x == y if y[3] == IN_CALLBACK else
-                                       x[2] == y[2] + round(apart(speed, steps)) + PAUSE and x[3] == min(y[3], PAUSE))
 
 
-def apart(speed, steps):
-    return 1.25 * campaign.CPU / speed * 10 * max([step[1] for step in steps[:-1]] + [1])
-
-
-def test_calm_rounds_keep_the_calls_apart():
+def test_random_cases_make_each_call_from_every_place():
     places = set()
-    for r in run(Bench(), "calm"):
-        calls, notes = parse(r["steps"], r["reply"])
+    for r in run(Bench(), "random"):
+        calls, _ = parse(r["steps"], r["reply"])
         places |= {(c.kind, c.place) for c in calls}
-        for before, after in zip(calls, calls[1:]):
-            if isinstance(UART.calls[before.kind], Start) and before.rc == 0 and after.place != CALLBACK:
-                assert any(before.t_in < n.t < after.t_in for n in notes)
-        assert verdict(UART, SIGNAL, r, "wire") == []
     assert places == {(kind, place) for kind in (0, 1) for place in (MAIN, MASKED, CALLBACK)}
 
 

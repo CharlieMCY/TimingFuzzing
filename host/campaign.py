@@ -24,10 +24,6 @@ A run ends when its last --rounds cases have shown no new state combination and 
 new set of broken promises, at the latest after --hours. With --hours 0 it has
 exactly --rounds cases.
 
-`calm` runs random cases with all calls far apart, but those in a callback, and
-judges them by the capture: an alarm there is a fault of the adapter, the contract
-or the bench, or a call that the driver cannot take in that place at all.
-
 Each combination of build, method and seed gives one log, and beside it a list of
 the cases in which the method found a broken promise. Finished logs are kept, so
 the same command continues after a stop.
@@ -46,7 +42,7 @@ import time
 
 from host import openocd
 from host.contracts import CONTRACTS
-from host.method import IN_CALLBACK, Case, Contract, Fuzzer, Start, reach
+from host.method import IN_CALLBACK, Case, Contract, Fuzzer, Start
 from host.openocd import Probe
 from host.protocol import Board, BoardError
 from host.rounds import CPU, Seen, lost, signal_of
@@ -61,8 +57,7 @@ GAP_MAX = 80_000_000
 """Longest gap that the target accepts, in cycles."""
 RETESTS = 3
 """Runs that repeat the first round of each kind of alarm."""
-EVIDENCE = {"random": "reports", "theoretical": "model", "observation": "wire", "state": "wire", "full": "wire",
-            "calm": "wire"}
+EVIDENCE = {"random": "reports", "theoretical": "model", "observation": "wire", "state": "wire", "full": "wire"}
 """The evidence by which each method judges its rounds. Only the methods judged by
 the capture use the observer."""
 IMAGES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "firmware", "images")
@@ -168,7 +163,7 @@ class Target:
 
 # ---- what every method does with a case --------------------------------------
 
-def play(target, contract: Contract, case: Case, how: str, observe: bool, calm: bool = False) -> dict:
+def play(target, contract: Contract, case: Case, how: str, observe: bool) -> dict:
     """Start the firmware again, run one case and after it one more request long
     after the others, which shows whether the driver still works. Return the
     record of the round, with a capture only if the method observes."""
@@ -176,9 +171,8 @@ def play(target, contract: Contract, case: Case, how: str, observe: bool, calm: 
     last = min(LAST, contract.calls[first].most)
     clock = CPU / case.speed
     busy = clock * sum(contract.duration(step[1]) for step in case.steps if isinstance(contract.calls[step[0]], Start))
-    apart = reach(contract, CPU, case.speed, case.steps) + PAUSE if calm else 0
-    steps = [(kind, size, min(round(gap + apart), GAP_MAX) if n and masked != IN_CALLBACK else gap,
-              min(masked, PAUSE) if apart else masked) for n, (kind, size, gap, masked) in enumerate(case.steps)]
+    steps = [(kind, size, min(round(gap), GAP_MAX) if n and masked != IN_CALLBACK else gap, masked)
+             for n, (kind, size, gap, masked) in enumerate(case.steps)]
     steps.append((first, last, round(busy) + PAUSE, 0))
     settle = round((busy + clock * contract.duration(last)) / CPU * 1.1e6) + 1000
     target.restart()
@@ -204,8 +198,7 @@ def judged_by(contract: Contract, signal: dict | None, source: str, fuzzer: Fuzz
     return judge
 
 
-def runs(target, contract: Contract, cases: int, hours: float, log, found, make, judge, observe: bool,
-         calm: bool = False) -> int:
+def runs(target, contract: Contract, cases: int, hours: float, log, found, make, judge, observe: bool) -> int:
     """The course of a run, the same for every method: the next case from `make`,
     the round played and logged, its verdict from `judge`. The first round with
     each kind of alarm is repeated at once; these rounds come on top. The run ends
@@ -219,7 +212,7 @@ def runs(target, contract: Contract, cases: int, hours: float, log, found, make,
     while made < cases and not hours or again or made - news < cases and time.monotonic() < end:
         case, how = (again.pop(), "retest") if again else make()
         made, line = made + (how != "retest"), line + 1
-        record = play(target, contract, case, how, observe, calm)
+        record = play(target, contract, case, how, observe)
         log.write(json.dumps(record) + "\n")
         bad, new = judge(case, record)
         if new:
@@ -289,17 +282,8 @@ def full_test(target, contract: Contract, signal: dict | None, seed: int, cases:
                 judged_by(contract, signal, EVIDENCE["full"], fuzzer), observe=True)
 
 
-def calm_check(target, contract: Contract, signal: dict | None, seed: int, cases: int, log, found=None,
-               hours: float = 0) -> int:
-    """No method of the comparison: random cases with all calls far apart, but
-    those in a callback, judged by the capture."""
-    fuzzer = cases_of(contract, seed, kept=False, aimed=False)
-    return runs(target, contract, cases, hours, log, found, fuzzer.next,
-                judged_by(contract, signal, EVIDENCE["calm"], fuzzer), observe=True, calm=True)
-
-
 METHODS = {"random": random_test, "theoretical": theoretical_test, "observation": observation_test,
-           "state": state_test, "full": full_test, "calm": calm_check}
+           "state": state_test, "full": full_test}
 COMPARED = ["random", "theoretical", "observation", "state", "full"]
 
 

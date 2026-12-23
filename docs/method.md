@@ -4,7 +4,7 @@
 
 An asynchronous peripheral driver keeps the running state of the hardware in software. The hardware runs on its own, and the software updates its state through interrupts and callbacks. The two can differ in time, and the driver then decides on a wrong state.
 
-The method observes the real hardware, uses what it sees to put test calls next to the moments at which the state of the hardware changes, and judges automatically whether the driver behaves as its interface specification says.
+The question is how the running feedback of the real hardware can guide testing to explore these time windows of inconsistent state, and how to judge automatically whether the behaviour of the driver conforms to its interface specification.
 
 ## Three things to tell apart
 
@@ -14,12 +14,12 @@ The method observes the real hardware, uses what it sees to put test calls next 
 | Internal state of the driver | What the driver believes the peripheral does | Not available from outside |
 | External behaviour of the driver | Return values of the API and callback events | The target board records them with their times |
 
-The software record does not show the hardware state. In these three experiments it is the same: request A is accepted, and call B, made from 710 µs to 715 µs, is accepted too.
+The software record does not show the hardware state. In the three rounds of this example it is the same: the driver takes one request at a time, request A is accepted, and a second start B, made from 710 µs to 715 µs, is accepted too.
 
 | A ends on the line at | Hardware state during call B | Verdict |
 |---|---|---|
-| 700 µs | Idle | Conforms to the busy rule |
-| 730 µs | Still sending | B was accepted too early |
+| 700 µs | Idle | Conforms |
+| 730 µs | Still sending | Violation: B was accepted while A was in work |
 | 712 µs | Changes during the call | Not enough evidence |
 
 Only the measured end of A tells the three apart.
@@ -46,7 +46,7 @@ What the device does with each request follows from the hardware record in four 
 |---|---|
 | One time for both boards | The marker changes its level next to the moment at which the target notes the time of an entry or of a return; no interrupt runs between an edge and its note. These edges tie the timer of the observer to the cycle counter of the target, in every round |
 | Data units | The decoder turns the edges of the output into data units with a begin and an end. For a UART a unit is one frame: start bit, 8 data bits, stop bit |
-| Request of each unit | The target fills the buffer of each request with values that name the place in the buffer, and two in a row the call. A unit on the line therefore names its request |
+| Request of each unit | The target fills the buffer of each request with values that name the place in the buffer, and two in a row the call. A unit on the line therefore names its request. Where the output carries no data, as the pulses of a timer, the time of a unit tells whose it is ([observer.md](observer.md)) |
 | Margin | Every time of the line has a margin: what it can be off by. Next to a marker edge, where a call meets the hardware, it is 20 CPU cycles (0.25 µs) for the end of a UART frame: two ticks of the observer's timer, the cycles between a marker edge and the note of its time, and what the decoder computes from the nominal clock rate. The two boards run from separate oscillators, so the margin grows by 0.1 % of the distance to the nearest marker edge |
 
 Each request then has three key moments:
@@ -96,7 +96,7 @@ A call lasts from its entry to its return. For each call and each request accept
 
 The first case that shows a state combination is saved. One case for each combination is enough: its round holds the key moments of all its requests. The first case that shows a set of broken promises is saved too. The cells of a call are always those of one and the same accepted request; a refused call is no request.
 
-Not every combination can occur. On the reference bench the data of a request begins before its call returns, so a later call meets S1 only right after a change of the clock rate. S7, where the hardware is done and the driver does not know it yet, lasts as long as the interrupt waits: with interrupts masked, or while a callback runs, a call can meet it. Coverage is therefore counted against the combinations that all methods together have reached on a build.
+Not every combination can occur. S7, where the hardware is done and the driver does not know it yet, lasts as long as the interrupt waits: with interrupts masked, or while a callback runs, a call can meet it.
 
 ## Boundary mutation
 
@@ -104,21 +104,19 @@ The next case is a mutation of a saved case, chosen at random. Three mutations h
 
 | Mutation | Change |
 |---|---|
-| Time | Moves one call next to a key moment of an earlier request, as measured in the round of the saved case. The moment then falls at a random place from one length of the call before the call to one length after it |
+| Time | Moves one call next to a key moment of an earlier request, as measured in the round of the saved case. The moment then falls at a random place from one length of the call before the call to one length after it. Without the placing by key moments (`state`) the call moves to a random time |
 | Random | Another size, another gap, another place or another clock rate. A new gap is drawn from the whole range and leads away from the key moments |
 | Sequence | Adds, removes or replaces a call |
 
 ```text
-8 random cases ──> saved cases ──> choose one ──> mutate ──> round on the boards ──> both records
-                        ^                                                               │
-                        └── new state combination, or new set of broken promises ──────┤
-                                                                                        v
-                                                    oracle ──> alarm: log, repeat the case 3 times
+8 first cases ──> saved cases ──> choose one ──> mutate ──> round on the boards ──> both records ──> oracle
+                       ^                                                                                │
+                       └───────────── new state combination, or new set of broken promises ─────────────┘
 ```
 
 A measured key moment is used only where the moved call cannot have changed it. A stop ends a request early. For the stop itself, and for a call before it, the end of that request is therefore taken as if nothing had stopped it: the measured begin of its data and the computed time of its size.
 
-Where a case has another size or another clock rate than the saved round, theory gives its key moments: each request begins where it was measured and takes the computed time of its data. The round of the new case then gives the measured ones. These moments only choose the next case. The cells of a round always come from what was measured in that round, and a key moment that did not occur, such as the end of data that never began, is simply absent.
+Where a case has another size, another place or another clock rate than the saved round, theory gives its key moments: each request begins where it was measured and takes the computed time of its data. The round of the new case then gives the measured ones. These moments only choose the next case. The cells of a round always come from what was measured in that round, and a key moment that did not occur, such as the end of data that never began, is simply absent.
 
 What a new case draws at random:
 
@@ -132,7 +130,7 @@ What a new case draws at random:
 
 Every method begins with the same 8 cases: a request that meets a request, a stop that meets a request, a request after a stopped one, all in the main program, and five random cases. After the calls of a case each round makes one more request, long after the others, which shows whether the driver still works.
 
-A run ends when 20000 cases in a row have shown no new state combination and no new set of broken promises, at the latest after one hour. The rarest problem known so far, in one driver of the HAL, needs about 3000 random cases.
+A run ends when 20000 cases in a row have shown no new state combination and no new set of broken promises, at the latest after one hour. A method without saved cases counts nothing as new, so it ends after 20000 cases. In a comparison every method runs the same number of cases (README Section 4).
 
 A case in which the oracle finds a broken promise is listed apart, whether its state combination is new or not. The first round with each kind of alarm is repeated three times at once, on top of the test cases; whether an alarm comes back at the same moments is settled later, cycle by cycle (below).
 
@@ -205,7 +203,7 @@ A call takes effect at one moment between its entry and its return. A call in a 
 | `said: complete, before all data was transferred` | `whole` comes before the last data unit has ended, or data is missing |
 | `said: ended early, but nothing stopped it` | `cut` comes for a request that no accepted stop has met |
 | `said: ended early, but all data was transferred before the stop` | `cut` comes for a request whose data was on the line before the stop was called |
-| `said: flushed, before all data was transferred` | `flushed` comes while data is not yet on the line, or never comes |
+| `said: flushed, before all data was transferred` | `flushed` comes while data of an earlier request is not yet on the line |
 | `said: wrong amount` | The line shows another number of data units |
 
 **Question 3. The end.** Every accepted request has exactly one end, and nothing else has one.
@@ -219,7 +217,7 @@ A call takes effect at one moment between its entry and its return. A call in a 
 | `end: flushed never reported` | A request that nothing stopped is never followed by `flushed` |
 | `end: flushed reported with nothing sent` | `flushed` comes although no request was accepted since it came last, or only requests that a stop has ended without a callback |
 
-Besides these, `no reply` means that the firmware no longer answers. A round without a usable capture gets no verdict. After every round with an alarm or without a verdict the target board starts again, so that no round depends on what an earlier one has left in the driver.
+Besides these, `no reply` means that the firmware no longer answers. A round gets no verdict if the target could not store all notifications of the driver, and, for a method that judges by the capture, if the capture cannot be read.
 
 Some drivers tell the end of a request in two steps: first that they have taken all its data, so that the caller may go on, and later that the device has transferred everything. The contract names the callbacks of both steps (`taken`, `flushed`). A request that is reported as taken is no longer in work for question 2, whatever the line still does, and its data has to reach the line all the same.
 
@@ -230,7 +228,7 @@ The documentation does not say everything, and then there is no verdict:
 | A call that the documentation forbids at that moment, or of which it does not say what it does, such as a start while a timer runs | The adapter does not make it and returns -1000. The driver has said nothing |
 | What a stop does to the data unit that is on the line at that moment | It may be damaged, and an amount may count it or not |
 | What a stop does to data that the driver has reported as taken | It may be missing |
-| A value that is `null` in the contract | It is not judged. If `reports` is `null`, the oracle tries its three readings, and one that fits is enough |
+| A value that is `null` in the contract | Nothing that needs it is judged. With `capacity` `null` an accepted start is never wrong, and a refused one only if no request is in work. If `reports` is `null`, the oracle tries its three readings, and one that fits is enough |
 
 ## Comparison of five methods
 
@@ -267,13 +265,12 @@ No method is judged by the evidence of another one. Whether an alarm is a proble
 
 The fields are in README Section 3.1. Each field exists because one of the three questions, or the choice of the test cases, needs it. None describes the inside of a driver or a known problem.
 
-A language model writes the contract. It reads the interface documentation without the code of the driver, so a mistake in the code cannot get into the contract, and it gives a quotation for every value. Three checks follow:
+A language model writes the contract. It reads the interface documentation without the code of the driver, so a mistake in the code cannot get into the contract, and it gives a quotation for every value. The contract is used as the model wrote it. Two checks follow:
 
 | Check | Finds |
 |---|---|
 | `python -m host.contracts check` | A quotation that does not stand in the documentation, a wrong form |
-| `--method calm` | A promise that the driver breaks even when the calls are far apart |
-| Audit of the alarms | A reading of the documentation that only shows when calls meet |
+| Audit of the alarms | A wrong reading of the documentation: its alarms count as false alarms |
 
 The clock rates, the largest size and the shortest duration of a request are set by hand, as is the `signal` entry: they come from the format on the line and are no promise of the driver.
 
@@ -282,10 +279,9 @@ The clock rates, the largest size and the shortest duration of a request are set
 | Step | Command or place |
 |---|---|
 | 1. The documentation says what the contract says, and both records of the round show the broken promise | `python -m host.audit` |
-| 2. The driver keeps its promises when the calls are far apart | `--method calm` |
-| 3. The alarm comes back at the same moments, cycle by cycle | `python -m host.sweep` |
-| 4. A change of the driver alone removes it | One file in `patches` |
-| 5. With all patches of the driver no alarm is left | Campaign on the patched build |
-| 6. A program with nothing but the driver shows it too | `python -m host.minimal` |
+| 2. The alarm comes back at the same moments, cycle by cycle | `python -m host.sweep` |
+| 3. A change of the driver alone removes it | One file in `patches` |
+| 4. With all patches of the driver no alarm is left | Campaign on the patched build |
+| 5. A program with nothing but the driver shows it too | `python -m host.minimal` |
 
 One patch is one problem: each is the smallest change that removes its alarms, and none can be left out.

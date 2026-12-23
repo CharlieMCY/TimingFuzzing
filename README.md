@@ -200,10 +200,7 @@ A driver has the same name everywhere: adapter, contract, builds and logs.
 | `hal-smartcard-tx` | `HAL_SMARTCARD_Transmit_DMA`, `HAL_SMARTCARD_AbortTransmit_IT` | [stm32l4xx_hal_smartcard.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_smartcard.c) | USART3 TX on PB10 | `uart` |
 | `hal-spi-tx` | `HAL_SPI_Transmit_DMA`, `HAL_SPI_Abort_IT` | [stm32l4xx_hal_spi.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_spi.c) | SPI2 on PB10, PB15 | `spi` |
 | `hal-spi-txrx` | `HAL_SPI_TransmitReceive_DMA`, `HAL_SPI_Abort_IT` | [stm32l4xx_hal_spi.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_spi.c) | SPI2 on PB10, PB15 | `spi` |
-| `hal-i2c-rx` | `HAL_I2C_Master_Receive_DMA`, `HAL_I2C_Master_Abort_IT` | [stm32l4xx_hal_i2c.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_i2c.c) | I2C3 on PC0, PC1, on-board sensor | none |
-| `hal-qspi-rx` | `HAL_QSPI_Command` with `HAL_QSPI_Receive_DMA`, `HAL_QSPI_Abort_IT` | [stm32l4xx_hal_qspi.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_qspi.c) | On-board flash on PE10 to PE15 | none |
 | `hal-can-tx` | `HAL_CAN_AddTxMessage`, `HAL_CAN_AbortTxRequest` | [stm32l4xx_hal_can.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_can.c) | CAN1 in loopback, TX on PB9 | `can` |
-| `hal-adc` | `HAL_ADC_Start_DMA`, `HAL_ADC_Stop_DMA` | [stm32l4xx_hal_adc.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_adc.c) | ADC1, internal reference | none |
 | `hal-dma` | `HAL_DMA_Start_IT`, `HAL_DMA_Abort_IT` | [stm32l4xx_hal_dma.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_dma.c) | DMA1, memory to the pin PB10 | `halves` |
 | `chibios-spi` | `spiStartSend`, `spiStopTransfer` | [hal_spi_v2_lld.c](https://github.com/ChibiOS/ChibiOS/blob/f4bbadf964fc746aef8bbcf34135c7d8fabb8eae/os/hal/ports/STM32/LLD/SPIv2/hal_spi_v2_lld.c) | SPI2 on PB10, PB15 | `spi` |
 | `chibios-uart-tx` | `uartStartSend`, `uartStopSend` | [hal_uart_lld.c](https://github.com/ChibiOS/ChibiOS/blob/f4bbadf964fc746aef8bbcf34135c7d8fabb8eae/os/hal/ports/STM32/LLD/USARTv2/hal_uart_lld.c) | USART3 TX on PB10 | `uart` |
@@ -219,20 +216,19 @@ A driver has the same name everywhere: adapter, contract, builds and logs.
 | `mbed-uart-tx` | `SerialBase::write`, `SerialBase::abort_write` | [serial_device.c](https://github.com/mbed-ce/mbed-os/blob/a4c70564a53408e748c7bd77c7fc08af2b7297dd/targets/TARGET_STM/TARGET_STM32L4/serial_device.c) | USART3 TX on PB10 | `uart` |
 | `mbed-spi` | `SPI::transfer`, `SPI::abort_all_transfers` | [SPI.cpp](https://github.com/mbed-ce/mbed-os/blob/a4c70564a53408e748c7bd77c7fc08af2b7297dd/drivers/source/SPI.cpp), [stm_spi_api.c](https://github.com/mbed-ce/mbed-os/blob/a4c70564a53408e748c7bd77c7fc08af2b7297dd/targets/TARGET_STM/stm_spi_api.c) | SPI2 on PB10, PB15 | `spi` |
 | `mbed-can-tx` | `RawCAN::write` | [can_api.c](https://github.com/mbed-ce/mbed-os/blob/a4c70564a53408e748c7bd77c7fc08af2b7297dd/targets/TARGET_STM/can_api.c) | CAN1 in loopback, TX on PB9 | `can` |
-| `hal-dma2d` | `HAL_DMA2D_Start_IT`, `HAL_DMA2D_Abort` | [stm32l4xx_hal_dma2d.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_dma2d.c) | DMA2D, memory to memory | none |
 
 The `zephyr-` and `hal-` drivers are built inside Zephyr. A driver of another framework is built with that framework's own start-up code and build, from `firmware/target/stacks/<framework>`: ChibiOS as its HAL without a kernel; the CMSIS-Driver on ST's HAL and ST's start-up code, as a program that STM32CubeMX generates; RT-Thread with its kernel, its serial framework and its STM32 driver on the HAL that RT-Thread ships, built by its own `scons` (the first build installs it into `.work/tools/rtthread`); NuttX as a flat build with a board directory of its own and the bench core as its application (the first build unpacks the Ubuntu package `kconfig-frontends` into `.work/tools/nuttx`). Of NuttX only the timer devices are tested: its serial, SPI and CAN interfaces give the caller no notification of the end of a transfer.
 
-The decoder reads the output of the driver in the capture of the observer (`signal` in Section 3.1). The comparison of Section 4 runs on the drivers that have one. The others have no signal that a jumper wire can reach, or none at all.
+The decoder reads the output of the driver in the capture of the observer (`signal` in Section 3.1).
 
 ### 2.3 Firmware images
 
-The 31 images are in [firmware/images](firmware/images): those of the comparison of Section 4, and the drivers without a decoder. `<driver>-<version>.hex` holds the released driver.
+The 27 images of the comparison of Section 4 are in [firmware/images](firmware/images). `<driver>-<version>.hex` holds the released driver.
 
 ```bash
 sha256sum -c --quiet configs/target.sha256       # no output
 firmware/images/build.sh nuttx-timer-13.1.1       # builds it again: nuttx-timer-13.1.1: same
-firmware/images/build.sh                         # all 31, about 6 minutes
+firmware/images/build.sh                         # all 27, about 4 minutes
 ```
 
 To build one driver with a version label of your choice, for another Zephyr tree, or with patches:
@@ -240,7 +236,7 @@ To build one driver with a version label of your choice, for another Zephyr tree
 ```bash
 firmware/target/build.sh hal-spi-tx 1.13.5
 ZEPHYR_BASE="$WS/zephyr-before" firmware/target/build.sh zephyr-uart-tx before
-firmware/target/build.sh hal-spi-tx 1.13.5.p12 patches/hal-spi-tx-1.diff patches/hal-spi-tx-2.diff
+firmware/target/build.sh <driver> <version>.p1 patches/<driver>-1.diff
 ```
 
 The image is `$OUT/<driver>-<version>/zephyr/zephyr.hex`, and `$OUT/<driver>-<version>/image.hex` for a driver of another framework. The commands of Section 4 take it from there, or from `firmware/images` if there is no such build.
@@ -416,26 +412,9 @@ python -m host.contracts prompt hal-usart-tx > runs/prompt.txt
 python -m host.contracts check hal-usart-tx      # hal-usart-tx: ok
 ```
 
-4. Run the driver with all calls far apart. An alarm here is a fault of the contract, of the adapter or of the bench, not a timing problem:
+The contract is used as the model wrote it, without a review by a person. An alarm that comes from a mistake of the contract or of the adapter is counted as a false alarm in the audit (Section 5.3).
 
-```bash
-python -m host.campaign hal-usart-tx-1.13.5 --method calm --rounds 200 --out runs/calm
-python -m host.report runs/calm                  # Alarms: 0, No capture: 0
-```
-
-5. If there is an alarm, print the round with `python -m host.audit runs/calm/<log>` and send it to the model in the same conversation. Then repeat steps 3 and 4:
-
-```text
-With all calls far apart, so that they cannot disturb each other, the driver did this:
-
-<the round>
-
-The last line is the promise of your contract that the test bench found broken. Read the
-documentation again. If it allows what the driver did, correct the contract. If it forbids it,
-leave the contract as it is. Answer with the whole JSON object and nothing else.
-```
-
-The contracts of the 27 drivers with a `signal` entry were written by Claude Opus 5.5 (`claude-opus-5-5`) on 2026-12-20, in one new conversation for each driver, after their adapters (Section 3.5). Those of `hal-adc`, `hal-dma2d`, `hal-i2c-rx` and `hal-qspi-rx` were written by Claude Fable 5.2 (`claude-fable-5-2`) on 2026-12-17 with an earlier version of the prompt. One of their values was changed by the model in step 5, `reports` of `hal-qspi-rx`, and one in the audit of Section 5.3, `reports` of `hal-i2c-rx`.
+The contracts of the 27 drivers were written by Claude Opus 5.5 (`claude-opus-5-5`) on 2026-12-20, in one new conversation for each driver, after their adapters (Section 3.5); that of `riot-can-tx` again on 2026-12-22, from the prompt of its present adapter, which had been written again after the contract.
 
 ### 3.5 Generate an adapter
 
@@ -454,7 +433,7 @@ python -m host.contracts adapter hal-usart-tx > runs/prompt.txt
 
 Give `runs/prompt.txt` to the model in a new conversation, with no other file and no web access, and save the answer as `firmware/target/adapters/hal-usart-tx/adapter.c`. If it does not compile, send the message of the compiler in the same conversation. An adapter that does not keep to the task is generated again with the same prompt.
 
-The adapters of the 27 drivers with a `signal` entry were written so by Claude Opus 5.5 (`claude-opus-5-5`) on 2026-12-20, each in one new conversation with the prompt of this repository; every one of them compiled as it came. Those of `hal-adc`, `hal-dma2d`, `hal-i2c-rx` and `hal-qspi-rx`, whose output the observer cannot see, are older and were not written from this prompt.
+The adapters of the 27 drivers were written so by Claude Opus 5.5 (`claude-opus-5-5`) on 2026-12-20, each in one new conversation with the prompt of this repository; every one of them compiled as it came.
 
 ## 4. Run the comparison
 
@@ -490,13 +469,29 @@ python -m host.report runs/comparison
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--method` | `random theoretical observation state full` | The methods to run. `calm`: all calls far apart (Section 3.4) |
+| `--method` | `random theoretical observation state full` | The methods to run |
 | `--seed` | `1` | Selects the random cases. With the same seed all methods begin with the same 8 cases, and `random` and `observation` run the same cases throughout |
 | `--rounds` | `20000` | A run ends when so many test cases in a row have shown nothing new. The repeats of rounds with an alarm come on top |
 | `--hours` | `1` | Longest time of a run. 0: exactly `--rounds` cases |
 | `--out` | `runs/campaign` | Folder for the logs |
 
 Finished logs are kept, so the same command continues after a stop. If a campaign stops with `the serial bridge took no data`, unplug the Pandora, plug it in and start the same command again.
+
+### 4.4 The recorded comparison
+
+The comparison of this repository ran the five methods on the 27 drivers, 600 cases each, seed 1:
+
+```bash
+python -m host.campaign chibios-can-tx-21.11.5 chibios-spi-21.11.5 chibios-uart-tx-21.11.5 cmsis-spi-1.5.0 \
+  cmsis-usart-tx-1.5.0 hal-can-tx-1.13.5 hal-dma-1.13.5 hal-irda-tx-1.13.5 hal-smartcard-tx-1.13.5 hal-spi-tx-1.13.5 \
+  hal-spi-txrx-1.13.5 hal-uart-tx-1.13.5 hal-usart-tx-1.13.5 mbed-can-tx-7.1.0 mbed-spi-7.1.0 mbed-uart-tx-7.1.0 \
+  nuttx-oneshot-13.1.1 nuttx-timer-13.1.1 riot-can-tx-2026.10 riot-timer-2026.10 rtthread-timer-5.3.0 \
+  rtthread-uart-tx-5.3.0 zephyr-can-tx-fixed zephyr-counter-fixed zephyr-dma-fixed zephyr-spi-fixed \
+  zephyr-uart-tx-fixed --seed 1 --rounds 600 --hours 0 --out runs/comparison/600-cases-seed-1
+python -m host.report results/comparison/600-cases-seed-1 > report.md    # the tables of Section 5.2
+```
+
+Its finished folder is `results/comparison/600-cases-seed-1`, named after these values. It holds the logs and alarm files of Section 5.1, `report.md`, and `run.log`, the course of the run: a line at each start, one line for each finished log with its cases and seconds, and the error of a stop. The result tables are in [docs/findings.md](docs/findings.md). A run with other values gets a folder of its own, for example `results/comparison/3000-cases-seed-2`.
 
 ## 5. Results and audit
 
@@ -553,7 +548,7 @@ The third table has one line for each broken promise of a build. For each method
 
 Whether an alarm is a problem of the driver is decided by the audit (Section 5.3), the same for every method. The methods are compared by the problems that it confirms: for each method the confirmed problems among its alarms, its alarms that are no problem, the confirmed problems that it did not report, and the first case with a confirmed problem.
 
-After a change of a contract or of a decoder the same logs can be judged again.
+The tables are computed from the raw logs alone, so anyone can compute them again from the folder in `results/`.
 
 ### 5.3 Audit an alarm
 
@@ -577,8 +572,7 @@ The output is a timeline of both records in CPU cycles, then the verdicts, then 
 
 | Question | How to check | If not |
 |---|---|---|
-| Does the documentation say what the contract says? | Read the quotation at its `file:line` | Correct the contract, judge the logs again |
-| Does the driver keep the promise when the calls are far apart? | `--method calm` (Section 3.4) | No timing problem: check the contract, the adapter and the wires |
+| Does the documentation say what the contract says? | Read the quotation at its `file:line` | A false alarm of the contract: count it as such |
 | Does the alarm come back at the same gaps? | `python -m host.sweep <log> <line>` repeats the round with the gap before its last call moved cycle by cycle, judges each round by the capture, and lists the gaps with a problem. `--call <number>` moves another call | Do not count it |
 | Does a change of the driver alone remove it? | Write the smallest patch, build it (Section 2.3), then `python -m host.sweep <log> <line> --build <patched build>` and a campaign on the patched build | Look for the cause elsewhere |
 
@@ -590,11 +584,11 @@ The program in `firmware/minimal` holds one driver of ST's HAL 1.13.6 and ST's s
 
 ```bash
 firmware/minimal/build.sh usart 1.13.6
-firmware/minimal/build.sh usart 1.13.6.p1 patches/hal-usart-tx-1.diff
+firmware/minimal/build.sh usart 1.13.6.p1 patches/<driver>-1.diff
 python -m host.minimal usart-1.13.6 usart-1.13.6.p1             # about 1 minute for each build
 ```
 
-The output lists each course of events with its number of rounds. The released driver has rounds with `AO,A|T`: aborted, and then another callback for the same transfer. The patched driver has none.
+The output lists each course of events with its number of rounds, for example `AO,A|T`: aborted, and then another callback for the same transfer. A course of events that the released driver shows and the patched one does not is the problem that the patch removes.
 
 ### 5.5 Record a problem
 
@@ -612,6 +606,6 @@ The output lists each course of events with its number of rounds. The released d
 2. **Sources.** A driver from another repository needs a line in `firmware/sources.sh`.
 3. **Test range and signal.** Add the driver to `contracts/drivers.json` (Section 3.1). Its `signal` entry names the decoder of its output and the observer channels of its lines. An output that no decoder reads needs a new decoder in `host/wire.py` ([docs/observer.md](docs/observer.md#from-the-capture-to-data-units)). Put its lines on pins that a wire of Section 1.2 already reaches; a line that rests low cannot go to channel 3 or 4.
 4. **Build.** `firmware/target/build.sh <driver> <version>`
-5. **Contract.** Generate and check it, with the calm run (Section 3.4).
+5. **Contract.** Generate and check it (Section 3.4).
 6. **Comparison and audit.** Sections 4.1 and 5.
 7. **Records.** Add the driver to Section 2.2, its images to `firmware/images` with a line in `build.sh` there and in `configs/target.sha256`, and the result to `docs/findings.md`. `python -m pytest -q tests` checks that nothing is missing.

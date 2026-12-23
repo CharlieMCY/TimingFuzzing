@@ -55,22 +55,10 @@
     "speeds": [312500, 625000], "most": 256, "clocks": [0, 8], "why": "8 bits per byte",
     "signal": {"code": "spi", "lines": [1, 3]}
   },
-  "hal-i2c-rx": {
-    "documentation": ["modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_i2c.c", "modules/hal/stm32/stm32cube/stm32l4xx/drivers/include/stm32l4xx_hal_def.h"],
-    "speeds": [100000, 400000], "most": 256, "clocks": [9, 9], "why": "9 bits for the address and for each byte"
-  },
-  "hal-qspi-rx": {
-    "documentation": ["modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_qspi.c", "modules/hal/stm32/stm32cube/stm32l4xx/drivers/include/stm32l4xx_hal_def.h"],
-    "speeds": [1250000, 5000000], "most": 256, "clocks": [32, 8], "why": "32 bits of instruction and address, 8 per byte"
-  },
   "hal-can-tx": {
     "documentation": ["modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_can.c", "modules/hal/stm32/stm32cube/stm32l4xx/drivers/include/stm32l4xx_hal_def.h"],
     "speeds": [500000, 1000000], "most": 8, "clocks": [44, 8], "why": "a frame has 44 bits and 8 for each byte; stuff bits come on top",
     "signal": {"code": "can", "lines": [4]}
-  },
-  "hal-adc": {
-    "documentation": ["modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_adc.c", "modules/hal/stm32/stm32cube/stm32l4xx/drivers/include/stm32l4xx_hal_def.h"],
-    "speeds": [20000000], "most": 1, "clocks": [0, 1040], "why": "a request is 4 conversions of 260 clocks"
   },
   "hal-dma": {
     "documentation": ["modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_dma.c", "modules/hal/stm32/stm32cube/stm32l4xx/drivers/include/stm32l4xx_hal_dma.h", "modules/hal/stm32/stm32cube/stm32l4xx/drivers/include/stm32l4xx_hal_def.h"],
@@ -148,9 +136,5 @@
     "documentation": ["mbed/drivers/include/drivers/CAN.h", "mbed/drivers/include/drivers/RawCAN.h", "mbed/hal/include/hal/can_api.h"],
     "speeds": [500000, 1000000], "most": 8, "clocks": [44, 8], "why": "a frame has 44 bits and 8 for each byte; stuff bits come on top",
     "signal": {"code": "can", "lines": [4]}
-  },
-  "hal-dma2d": {
-    "documentation": ["modules/hal/stm32/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_dma2d.c", "modules/hal/stm32/stm32cube/stm32l4xx/drivers/include/stm32l4xx_hal_def.h"],
-    "speeds": [80000000], "most": 256, "clocks": [0, 32], "why": "a unit is 16 pixels of at least 2 cycles"
   }
 }

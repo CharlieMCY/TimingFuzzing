@@ -1,12 +1,11 @@
 # Observer Board
 
-The observer board records what the hardware of the target really does. It captures every edge of the lines of the driver under test, and of a marker that changes its level at the entry and at the return of each call. The method uses this capture three times ([method.md](method.md)):
+The observer board records what the hardware of the target really does. It captures every edge of the lines of the driver under test, and of a marker that changes its level at the entry and at the return of each call. The method uses this capture twice ([method.md](method.md)):
 
 | Use | What the capture gives |
 |---|---|
 | Oracle | Evidence of the hardware state that does not come from the software under test |
 | Fuzzing | The moments at which the hardware state really changes |
-| Comparison | One physical record by which every method is judged |
 
 The wiring and the installation are in README Sections 1.2 and 1.6, the requests in [protocol.md](protocol.md).
 
@@ -17,9 +16,9 @@ The wiring and the installation are in README Sections 1.2 and 1.6, the requests
 | Channel 1, PC6, TIM3_CH1 | Output of the driver under test | PB10: USART3 TX, SPI2 clock, TIM2 output, or a pin that a DMA transfer writes |
 | Channel 2, PC7, TIM3_CH2 | Marker | PB12 |
 | Channel 3, PC8, TIM3_CH3 | Second line of the output | PB15: SPI2 data |
-| Channel 4, PC9, TIM3_CH4 | Output of the driver under test | PB9: CAN1 transmit |
+| Channel 4, PC9, TIM3_CH4 | Output of the driver under test | PB9: CAN1 transmit, or TIM4 output |
 
-A round captures the marker and the lines of its driver. `ARM` names them, each with the level at which its line rests; the other inputs are left alone.
+A round captures the marker and the lines of its driver. `ARM` names them, each with the level at which its line rests; the other inputs are neither captured nor pulled.
 
 ### Resting levels
 
@@ -39,11 +38,11 @@ The resting level of each line of a signal is in `REST` of [host/wire.py](../hos
 |---|---|
 | Timer | TIM3 counts at 16 MHz: one tick is 62.5 ns, 5 CPU cycles of the target. On the F767 the clock comes from the 25 MHz crystal of the board |
 | Edges | Each captured channel latches the counter at every rising and falling edge, without a filter. DMA stores the latched value, so no edge waits for the CPU |
-| Edges close together | DMA takes some bus cycles for each value, and an edge that comes before the last one is stored is lost. The F767 therefore runs its buses at 192 MHz. When edges of several channels come together, the marker is stored first: a short call or a short pause between two calls puts its edges closer together than those of a signal. What the capture stores is measured in [bench.md](bench.md#values-taken-from-measurements) |
+| Edges close together | DMA takes some bus cycles for each value, and an edge that comes before the last one is stored is lost. The F767 therefore runs at 192 MHz, the DMA with it; the timers sit on APB1, at 48 MHz. When edges of several channels come together, the marker is stored first: a short call or a short pause between two calls puts its edges closer together than those of a signal. What the capture stores is measured in [bench.md](bench.md#values-taken-from-measurements) |
 | Second line | Channel 3 is captured with its rising edges on timer channel 3 and its falling edges on timer channel 4, whenever channel 4 is not captured itself. Each edge of a short pulse then has its own place, and a pulse shorter than the storing time loses no edge. The firmware puts the two rows back into one; an edge that does not change the level is left out |
-| Long times | The counter has 16 bits and wraps every 4.096 ms. An interrupt at each half period notes how many edges are stored: TIM3 gives it at its overflow, and TIM4, which runs half a period apart, in the middle. From these notes the firmware rebuilds the full time of each edge. A note may come up to a quarter period, 1 ms, late |
+| Long times | The counter has 16 bits and wraps every 4.096 ms. An interrupt at each half period notes how many edges are stored: TIM3 gives it at its overflow, and TIM4, which runs half a period apart, in the middle. From these notes the firmware rebuilds the full time of each edge. The times are right if no note comes more than a quarter period, 1 ms, late. A note half a period late sets the flag `8`; one between a quarter and a half period late sets none |
 | Size | 16384 edges for each timer channel, 8 s for a capture |
-| Faults | More edges than fit, an edge that came before the one before it was stored, a DMA error, a late note: each sets a flag of the channel ([protocol.md](protocol.md#d-line)), and the host does not use such a capture |
+| Faults | A full buffer, an edge that came before the one before it was stored, a DMA error, a note half a period late, a capture longer than 8 s: each sets a flag of the channel ([protocol.md](protocol.md#d-line)), and the host does not use such a capture |
 
 `firmware/observer/capture.c` holds the timer and the DMA, `trace.c` the rebuilding of the times and the number text. `trace.c` has no register access, and `tests/test_firmware_trace.py` runs it on the host.
 
@@ -54,9 +53,9 @@ The resting level of each line of a signal is in `REST` of [host/wire.py](../hos
 | Step | Part of `host/wire.py` | Result |
 |---|---|---|
 | Edges | `edges` | Level at the start and tick of each edge, for each channel. A flag or a number of edges that does not fit the levels makes the capture unusable |
-| Time | `Clock` | CPU cycles of the target for each tick, interpolated between the marker edges, whose times the target has noted. The capture is unusable if the marker does not show two edges for each call, or if the time between two edges and between their notes differs by more than 20 cycles and 0.1 % |
+| Time | `Clock` | CPU cycles of the target for each tick, interpolated between the marker edges, whose times the target has noted. The capture is unusable if the marker does not show two edges for each call, or if the time between two edges and between their notes differs by more than 20 cycles and 0.1 %, or if the marker does not start low |
 | Margin | `Clock.margin` | What a time can be off by: 15 cycles at a marker edge, and 0.1 % of the distance to the nearest marker edge more, because the oscillators of the two boards wander against each other |
-| Data units | `DECODERS` | The decoder named by the `signal` entry of the driver in `contracts/drivers.json` turns the edges of the output into data units. It adds to the margin what its own computation can be off by: 5 cycles for the end of a UART frame. A unit whose end is an edge of the line, and not computed from its begin, takes the larger margin of its two ends |
+| Data units | `DECODERS` | The decoder named by the `signal` entry of the driver in `contracts/drivers.json` turns the edges of the output into data units. It adds to the margin what its own computation can be off by: for the end of a UART frame half a cycle for each bit, 5 cycles for a frame of 10 bits. A unit whose end is an edge of the line, and not computed from its begin, takes the larger margin of its two ends |
 
 | `code` | Lines | A data unit |
 |---|---|---|

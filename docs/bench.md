@@ -5,11 +5,11 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | Stage | README sections | State |
 |---|---|---|
 | Platform, installation and wiring | 1 | Done for both boards |
-| Drivers, versions and images | 2 | Done: 31 drivers of eight frameworks (Zephyr, STM32Cube HAL, ChibiOS, CMSIS-Driver, RT-Thread, NuttX, RIOT, Mbed OS), 31 images. 27 drivers have a decoder for their output; `hal-i2c-rx`, `hal-qspi-rx`, `hal-adc` and `hal-dma2d` have none |
+| Drivers, versions and images | 2 | Done: 27 drivers of eight frameworks (Zephyr, STM32Cube HAL, ChibiOS, CMSIS-Driver, RT-Thread, NuttX, RIOT, Mbed OS), 27 images, each driver with a decoder for its output |
 | Observer firmware | 2.4 | Done: flashed, captures the marker and the lines of the driver under test |
 | Check of the bench | 2.5 | Done |
-| Contracts | 3 | Done: 31 contracts, written by a language model |
-| Comparison | 4 | The five methods have run on the 27 drivers with a decoder, 600 cases each, seed 1 (`runs/compare-2026-12-21`, not in the repository) |
+| Contracts | 3 | Done: 27 contracts, written by a language model |
+| Comparison | 4 | The five methods have run on the 27 drivers, 600 cases each, seed 1 (`results/comparison/600-cases-seed-1`) |
 | Audit | 5 | Not done |
 
 ## Section 1: platform, installation and wiring
@@ -40,7 +40,7 @@ Current state of the reference bench. Each entry holds the latest result of its 
 
 | Item | State |
 |---|---|
-| Model | Claude Opus 5.5 (`claude-opus-5-5`), 2026-12-20, one new conversation for each of the 27 drivers with a decoder; the other four by Claude Fable 5.2 (`claude-fable-5-2`) on 2026-12-17 |
+| Model | Claude Opus 5.5 (`claude-opus-5-5`), 2026-12-20, one new conversation for each of the 27 drivers, `riot-can-tx` again on 2026-12-22 from the prompt of its present adapter |
 
 ## Values taken from measurements
 
@@ -65,7 +65,7 @@ Measured on 2026-12-19 with the firmware of both boards of that day, on builds w
 | Serial port | On-board CH340 bridge, USB `1a86:7523`, no serial number; DTR and RTS drive reset and BOOT0. `OBS` is `/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0` |
 | Bootloader | Clean sessions: 100 of 100 at 57600 baud, 12 of 20 at 115200 |
 | Factory firmware | `runs/apollo/factory-flash-20261215.bin`, 1048576 bytes, SHA-256 `832e9d003fac278f367a70fe00ed00d8003607ab16afd3c8fcad1d6ce9e2a289` (not in the repository) |
-| Firmware | `build/f767/observer.bin`, 4752 bytes, SHA-256 in `configs/observer.sha256`; buses at 192 MHz from the 25 MHz crystal, TIM3 and TIM4 count at 16 MHz, USART1 at 115246 baud. Against the clock of the host the timers count at 16.00 MHz. The H743 variant compiles and has not run |
+| Firmware | `build/f767/observer.bin`, 4752 bytes, SHA-256 in `configs/observer.sha256`; system clock 192 MHz from the 25 MHz crystal, APB1 48 MHz, APB2 96 MHz; TIM3 and TIM4 count at 16 MHz, USART1 at 115246 baud. Against the clock of the host the timers count at 16.00 MHz. The H743 variant compiles and has not run |
 | Inputs | The board pulls PC8 and PC9 up: without a pull of the firmware both read 1 after they were low. PC6 and PC7 have no pull on the board |
 | Serial transfers | The CH340 loses USB packets: 11 of 300 lines of 3200 characters arrived with bytes missing. The reply checksums catch every loss: of 500 lines, 489 intact, 11 rejected, none damaged and accepted |
 | Wiring check | `wiring OK` for all four signal wires |

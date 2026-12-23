@@ -3,13 +3,9 @@ e77b3f481ba40a73c22bddae8e860b14b61080de8737b8dd78528c31c068de7c  firmware/image
 6f8425d52da40e415bb94784aeef3551e43e01d6527a978847abb90c0a0d1fb6  firmware/images/chibios-uart-tx-21.11.5.hex
 3bb275cf32e418094ea94ecd621c649beb6b75f2495c87506690664c84f1b9a9  firmware/images/cmsis-spi-1.5.0.hex
 36033d1089846d1fc05f4f02a778a6383d4b71d6b8d1f123a92e96cbdbdac2af  firmware/images/cmsis-usart-tx-1.5.0.hex
-acb24ffce5330baaf2d59277d1eaded4eb8cb51756b83c49f09d056bc77fd0a3  firmware/images/hal-adc-1.13.5.hex
 9a70624ab421419df7f89db465dec519e60f5420752f4f5acea5e6905a771a38  firmware/images/hal-can-tx-1.13.5.hex
 549c287eb02e7a1d5245cbfa4765062a749c33c563a5b4614f988aa0a3be7df7  firmware/images/hal-dma-1.13.5.hex
-598936fb7fdc67d74c13b4e611d646e9da4d5b6b508c45ed2d010db7d6206c5b  firmware/images/hal-dma2d-1.13.5.hex
-675060dc223532966035dca91a8814d262adff1b5903817fd92f0c360aaed33e  firmware/images/hal-i2c-rx-1.13.5.hex
 e731f1d76de9a7291d68bef03c60efa0c7195ef1f2579bfcf5e2f742aa4f0c37  firmware/images/hal-irda-tx-1.13.5.hex
-88eab8e86b5ccc7c7bafdee274ca46ccb36c5dc2b5c769aad30d62b9e0df33d7  firmware/images/hal-qspi-rx-1.13.5.hex
 4d7a11d9527822581b5ee0ce28df384e58569ba4754dc1efd997363b3c7ffd35  firmware/images/hal-smartcard-tx-1.13.5.hex
 523cabb86ea6a81966e1b3fd57d540246c238929349e747d8ed66852d9d1e2ab  firmware/images/hal-spi-tx-1.13.5.hex
 3647188fb5de8d06c0fca40ab57b29448fe0dd06f6ed9d8fd823362d10f7101f  firmware/images/hal-spi-txrx-1.13.5.hex
