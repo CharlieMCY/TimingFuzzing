@@ -2,9 +2,9 @@
 units it shows (docs/observer.md, docs/method.md).
 
 The observer captures every edge of up to four lines with its own timer.
-Channel 2 is the marker that the target holds high during each call; it ties
-the observer's time to the target's, which notes its cycle counter at the same
-edges. The other channels take the lines of the driver under test.
+Channel 2 is the marker, whose level the target changes at the entry and at the
+return of each call; it ties the observer's time to the target's, which notes
+its cycle counter at the same edges. The other channels take the lines of the driver under test.
 
 A decoder turns the edges of these lines into data units. The `signal` entry of
 the driver in contracts/drivers.json names the decoder and the channels that
@@ -36,7 +36,7 @@ the rising and 4 at the falling edge."""
 DRIFT = 1e-3
 """The boards run from separate oscillators, and the ratio of the two wanders.
 Between two marker edges a time is therefore off by up to this part of its
-distance to the nearer one. Measured: 0.45e-3 at most (docs/bench.md)."""
+distance to the nearer one. The measured values are in docs/bench.md."""
 DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 FLAGS = ("more edges than the observer stores", "an edge was lost", "DMA error", "the capture ran too long")
 
@@ -162,9 +162,9 @@ def edges(channel: list | None) -> tuple[int, list[int]]:
 class Clock:
     """Turns ticks of the observer into CPU cycles of the target.
 
-    Every call gives two points that both boards know: the marker rises when the
-    target notes the time before the call and falls when it notes the time after
-    the return. Between two points the time is interpolated, outside of them it
+    Every call gives two points that both boards know: the marker changes its
+    level when the target notes the time before the call, and again when it notes
+    the time after the return. Between two points the time is interpolated, outside of them it
     follows the rate of the whole round. A time is known best next to a marker
     edge, which is where a call meets the hardware.
     """

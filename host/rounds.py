@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from host import wire
 from host.contracts import DRIVERS
-from host.method import (CALLBACK, IN_CALLBACK, MAIN, MASKED, Call, Contract, Note, Round, Sent, Start, Transfer,
+from host.method import (CALLBACK, IN_CALLBACK, MAIN, MASKED, Call, Contract, Note, Round, Sent, Transfer,
                          by_model, by_reports, by_wire, combinations, judge)
 from host.wire import Unusable
 
@@ -135,7 +135,7 @@ class Seen:
     """One round with a reply: both sides, and what each source of evidence says."""
 
     def __init__(self, contract: Contract, signal: dict | None, record: dict):
-        self.contract, self.record = contract, record
+        self.contract = contract
         self.calls, self.notes = parse(record["steps"], record["reply"])
         self.clock = CPU / record["speed"]
         """Cycles of one clock of the round's speed."""

@@ -33,7 +33,7 @@ Current state of the reference bench. Each entry holds the latest result of its 
 
 | Item | State |
 |---|---|
-| HAL 1.13.5 | 25 of the 28 source files in use equal ST's tag `v1.13.5`. `hal_stm32` changes the other three: white space in `stm32l4xx_hal_irda.c` and `stm32l4xx_hal_qspi.c`, and an earlier parameter check in three receive functions of `stm32l4xx_hal_spi.c` that no adapter calls |
+| HAL 1.13.5 | 18 of the 21 HAL source files that the `hal-` and `zephyr-` images compile equal ST's tag `v1.13.5`. `hal_stm32` changes the other three: white space in `stm32l4xx_hal_cortex.c` and `stm32l4xx_hal_irda.c`, and an earlier parameter check in three receive functions of `stm32l4xx_hal_spi.c` that no adapter calls |
 | Difference of `before` and `fixed` | `drivers/serial/uart_stm32.c` only: `before` clears `data->dma_tx.buffer_length` in `uart_stm32_dma_tx_cb()` |
 
 ## Section 3: contracts
@@ -65,7 +65,7 @@ Measured on 2026-12-19 with the firmware of both boards of that day, on builds w
 | Serial port | On-board CH340 bridge, USB `1a86:7523`, no serial number; DTR and RTS drive reset and BOOT0. `OBS` is `/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0` |
 | Bootloader | Clean sessions: 100 of 100 at 57600 baud, 12 of 20 at 115200 |
 | Factory firmware | `runs/apollo/factory-flash-20261215.bin`, 1048576 bytes, SHA-256 `832e9d003fac278f367a70fe00ed00d8003607ab16afd3c8fcad1d6ce9e2a289` (not in the repository) |
-| Firmware | `build/f767/observer.bin`, 4752 bytes, SHA-256 in `configs/observer.sha256`; system clock 192 MHz from the 25 MHz crystal, APB1 48 MHz, APB2 96 MHz; TIM3 and TIM4 count at 16 MHz, USART1 at 115246 baud. Against the clock of the host the timers count at 16.00 MHz. The H743 variant compiles and has not run |
+| Firmware | `build/f767/observer.bin`, 4832 bytes, SHA-256 in `configs/observer.sha256`; system clock 192 MHz from the 25 MHz crystal, APB1 48 MHz, APB2 96 MHz; TIM3 and TIM4 count at 16 MHz, USART1 at 923077 baud for the 921600 of the host. Against the clock of the host the timers count at 16.00 MHz. The H743 variant compiles and has not run |
 | Inputs | The board pulls PC8 and PC9 up: without a pull of the firmware both read 1 after they were low. PC6 and PC7 have no pull on the board |
 | Serial transfers | The CH340 loses USB packets: 11 of 300 lines of 3200 characters arrived with bytes missing. The reply checksums catch every loss: of 500 lines, 489 intact, 11 rejected, none damaged and accepted |
 | Wiring check | `wiring OK` for all four signal wires |

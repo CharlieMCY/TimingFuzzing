@@ -58,7 +58,6 @@ class Probe:
 class Result:
     """Outcome of one OpenOCD call."""
 
-    args: list[str]
     returncode: int
     output: str
     timed_out: bool
@@ -74,10 +73,10 @@ def run(args: list[str], timeout: float, grace: float = 5.0) -> Result:
                             stderr=subprocess.STDOUT, text=True, start_new_session=True)
     try:
         output, _ = proc.communicate(timeout=timeout)
-        return Result(args, proc.returncode, output, False)
+        return Result(proc.returncode, output, False)
     except subprocess.TimeoutExpired:
         output = _stop(proc, grace)
-        return Result(args, proc.returncode, output, True)
+        return Result(proc.returncode, output, True)
     except BaseException:
         _stop(proc, grace)
         raise

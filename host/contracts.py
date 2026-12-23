@@ -85,9 +85,10 @@ TOKEN = re.compile(r"""/\*.*?\*/ | //[^\n]*                     # comment
 def documentation(path: str) -> str:
     """A C file without function bodies, and a .c file also without static functions.
 
-    The comments and declarations that are left are what the caller can read. A
-    mistake in the code cannot get into the contract. A file that is no C file,
-    such as a manual page, is documentation as a whole.
+    The comments and declarations that are left are what the caller can read.
+    Preprocessor lines stay whole, macros with them, and so do the bodies inside
+    a class or a namespace: some code of the headers is left. A file that is no C
+    file, such as a manual page, is documentation as a whole.
     """
     if not path.endswith((".c", ".h", ".inc")):
         return re.sub(r"\n{3,}", "\n\n", read(path))

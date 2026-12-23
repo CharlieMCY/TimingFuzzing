@@ -542,8 +542,8 @@ request follows a stopped one. The others are random."""
 class Case:
     """A test case: a clock rate and some calls, each (kind, size, gap, masked).
 
-    The gap is in CPU cycles from the return of the call before, 0 for the first
-    call. Interrupts are masked for the last `masked` cycles of the gap and during
+    The gap is in CPU cycles from the last return of a call before it, 0 for the
+    first call. Interrupts are masked for the last `masked` cycles of the gap and during
     the call. With IN_CALLBACK the call is made in the first callback that comes
     after the entry of the call before, or after its return if that is not a start,
     and the gap counts from that callback.

@@ -1,12 +1,10 @@
 """Tests of the physical side: the observer's replies, the common time of both
 boards, and the decoding of the output into data units."""
 
-import os
 import random
 
 import pytest
 
-from host import wire
 from host.protocol import seal
 from host.method import Round, Sent
 from host.rounds import Seen, parse, put, signal_of, value_of

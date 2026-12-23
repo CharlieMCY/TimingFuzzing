@@ -30,7 +30,7 @@ import glob
 import json
 from dataclasses import dataclass, field
 
-from host.campaign import COMPARED, EVIDENCE, METHODS, adapter_of
+from host.campaign import COMPARED, METHODS, adapter_of
 from host.contracts import CONTRACTS
 from host.method import Contract
 from host.rounds import LOST, Seen, lost, signal_of
@@ -43,7 +43,7 @@ class Summary:
 
     rounds: int = 0
     blind: collections.Counter = field(default_factory=collections.Counter)
-    """Rounds without evidence of the method, by reason. They are in no other count."""
+    """Rounds without evidence of the method, by reason. They are in `rounds` and in no other count."""
     alarms: int = 0
     """Rounds with an alarm of the method."""
     states: set = field(default_factory=set)
@@ -82,7 +82,7 @@ def summarize(paths: list[str]) -> dict[tuple[str, str], Summary]:
         with open(path, encoding="ascii") as log:
             head = json.loads(next(log))
             driver = adapter_of(head["build"])
-            source = head.get("evidence", EVIDENCE[head["method"]])
+            source = head["evidence"]
             summary = result.setdefault((head["build"], head["method"]), Summary())
             first, firsts = None, {}
             for number, line in enumerate(log, 2):

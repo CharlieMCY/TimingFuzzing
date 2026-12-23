@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds the minimal program for one driver of the HAL (README Section 5.4):
 #   firmware/minimal/build.sh <driver> <version label> [<patch>...]
-# Drivers: uart usart irda smartcard spi i2c qspi. Patches change a copy of the HAL.
+# Drivers: uart usart irda smartcard spi. Patches change a copy of the HAL.
 set -euo pipefail
 driver=$1 build="$OUT/minimal-$1-$2"
 shift 2

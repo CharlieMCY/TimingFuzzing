@@ -16,7 +16,7 @@ import collections
 import json
 import linecache
 
-from host.campaign import EVIDENCE, Target, adapter_of
+from host.campaign import Target, adapter_of
 from host.contracts import CONTRACTS
 from host.method import Start, timed
 from host.rounds import CPU, signal_of, verdict
@@ -63,7 +63,7 @@ def main() -> None:
     parser.add_argument("--step", type=int, default=1)
     args = parser.parse_args()
     head = json.loads(linecache.getline(args.log, 1))
-    build, source = args.build or head["build"], head.get("evidence", EVIDENCE[head["method"]])
+    build, source = args.build or head["build"], head["evidence"]
     record = json.loads(linecache.getline(args.log, args.line))
     moved = (args.call or len(record["steps"]) - 1) - 1
     if not 1 <= moved < len(record["steps"]):

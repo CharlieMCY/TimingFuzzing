@@ -296,7 +296,7 @@ def main() -> None:
     parser.add_argument("--method", nargs="+", choices=METHODS, default=COMPARED)
     parser.add_argument("--seed", nargs="+", type=int, default=[1])
     parser.add_argument("--rounds", type=int, default=20000, help="test cases for each build, method and seed")
-    parser.add_argument("--hours", type=float, default=1, help="longest time of a run that goes on because it finds something new")
+    parser.add_argument("--hours", type=float, default=1, help="longest time of a run; 0: exactly --rounds cases")
     parser.add_argument("--out", default="runs/campaign")
     args = parser.parse_args()
     for build in args.build:

@@ -7,7 +7,7 @@ This tool finds timing problems in asynchronous STM32 peripheral drivers: a call
 | Method: state coverage, boundary mutation and oracle. The same for every driver | [host/method.py](host/method.py), described in [docs/method.md](docs/method.md) |
 | Hardware record: the capture of the observer board and its decoders | [firmware/observer](firmware/observer), [host/wire.py](host/wire.py), described in [docs/observer.md](docs/observer.md) |
 | Firmware core of the target. The same for every driver | [firmware/target/core](firmware/target/core) |
-| Adapter: the calls and callbacks of one driver, in C | [firmware/target/adapters](firmware/target/adapters) |
+| Adapter: the calls and callbacks of one driver, in C, or in C++ for Mbed OS | [firmware/target/adapters](firmware/target/adapters) |
 | Contract: what the documentation of one driver promises, written by a language model | [contracts](contracts) |
 
 Five methods run on the same bench and differ in what they know about the hardware and in how they use it (Section 4). The results are in [docs/findings.md](docs/findings.md), the state of the reference bench in [docs/bench.md](docs/bench.md).
@@ -18,9 +18,9 @@ Five methods run on the same bench and differ in what they know about the hardwa
 
 | Part | Used here |
 |---|---|
-| Host | Ubuntu 22.04.5 LTS, ARM64, Python 3.10, 8 GB of free disk space |
+| Host | Ubuntu 22.04.5 LTS, ARM64, Python 3.10, 10 GB of free disk space |
 | Target board | Alientek Pandora with STM32L496VET6 and on-board ST-LINK ([documentation](https://www.openedv.com/docs/boards/iot/zdyz_panduola.html)) |
-| Observer board | Alientek Apollo with STM32F767 ([documentation](https://www.openedv.com/docs/boards/stm32/zdyz_stm32f767_apollo.html)) or STM32H743 ([documentation](https://www.openedv.com/docs/boards/stm32/zdyz_stm32h743_apollo.html)) |
+| Observer board | Alientek Apollo with STM32F767 ([documentation](https://www.openedv.com/docs/boards/stm32/zdyz_stm32f767_apollo.html)). The observer firmware also builds for the Apollo with STM32H743 ([documentation](https://www.openedv.com/docs/boards/stm32/zdyz_stm32h743_apollo.html)); that variant has not run |
 | Cables | Two USB data cables, five jumper wires of 10 to 15 cm |
 
 ### 1.2 Wiring
@@ -40,7 +40,7 @@ Five methods run on the same bench and differ in what they know about the hardwa
 | Output of the driver under test: USART3 TX, SPI2 clock, the output of TIM2, or the pin that a DMA transfer writes | J3-2, PB10 | PC6 |
 | Marker, changes at each entry and return of a call | J3-3, PB12 | PC7 |
 | SPI2 data | J3-17, PB15 | PC8 |
-| CAN1 transmit | J3-12, PB9 | PC9 |
+| CAN1 transmit, or the output of TIM4 | J3-12, PB9 | PC9 |
 | Ground | J3-10, GND | GND |
 
    - **Pandora J3** runs along the top edge and has two rows of ten pins. In its inner row, pin 1 is the square pad at the right end. Counting to the left: PC4, PB10, PB12, PB14, PC2, PD13, PD15, PC7, PB8, GND. The outer row faces it pin by pin: PA4, PB11, PB13, PB15, PD12, PD14, PC6, PA8, PB9, 3V3. PB15 is the outer pin opposite PB14, and PB9 the outer pin opposite PB8. Leave the 3V3 pin next to PB9 unconnected.
@@ -59,6 +59,8 @@ sudo apt install --yes git curl wget ca-certificates xz-utils file build-essenti
   python3-dev python3-venv libusb-1.0-0 usbutils stm32flash
 sudo usermod -aG dialout,plugdev "$USER"         # then log out and log in again
 ```
+
+The build of NuttX also needs `kconfig-frontends`. Install the Ubuntu package of that name with the others, or run `firmware/target/stacks/nuttx/tools.sh` after Section 1.4: it downloads the package and unpacks it into `.work/tools/nuttx` without installing it.
 
 ### 1.4 Python environment and toolchain
 
@@ -156,17 +158,17 @@ python -m pytest -q tests                        # no failures; tests that need 
 | Zephyr, build label `fixed` | 4.1.99 | [zephyrproject-rtos/zephyr at ccf07d45](https://github.com/zephyrproject-rtos/zephyr/tree/ccf07d45b531ec54cd2fb1eead901c480eecf062) |
 | Zephyr, one commit earlier, build label `before` | 4.1.99 | [zephyrproject-rtos/zephyr at 56446ffb](https://github.com/zephyrproject-rtos/zephyr/tree/56446ffbe80d449628219d3ebe1b4f213ab100f4) |
 | STM32Cube HAL for the STM32L4 as Zephyr ships it, build label `1.13.5` | 1.13.5 | [zephyrproject-rtos/hal_stm32 at 6e4716f8](https://github.com/zephyrproject-rtos/hal_stm32/tree/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx) |
-| CMSIS core headers | 5.9.0 | [zephyrproject-rtos/cmsis at d1b8b20b](https://github.com/zephyrproject-rtos/cmsis/tree/d1b8b20b6278615b00e136374540eb1c00dcabe7) |
-| STM32Cube HAL for the STM32L4, newest release on 2026-12-17, for Section 5.4 | 1.13.6 | [STMicroelectronics/stm32l4xx-hal-driver at 047a8610](https://github.com/STMicroelectronics/stm32l4xx-hal-driver/tree/047a8610c7dc0dcfdb4cd63b86cd3a2cbd3e5899) |
-| CMSIS device files for the STM32L4, for Section 5.4 | 1.7.5 | [STMicroelectronics/cmsis-device-l4 at dc04e41a](https://github.com/STMicroelectronics/cmsis-device-l4/tree/dc04e41afbd7c204cd09f2fa5dd29658efbaff6c) |
+| CMSIS core headers | Core 5.6 | [zephyrproject-rtos/cmsis at d1b8b20b](https://github.com/zephyrproject-rtos/cmsis/tree/d1b8b20b6278615b00e136374540eb1c00dcabe7) |
+| STM32Cube HAL for the STM32L4, newest release on 2026-12-17, for the CMSIS-Driver and for Section 5.4 | 1.13.6 | [STMicroelectronics/stm32l4xx-hal-driver at 047a8610](https://github.com/STMicroelectronics/stm32l4xx-hal-driver/tree/047a8610c7dc0dcfdb4cd63b86cd3a2cbd3e5899) |
+| CMSIS device files for the STM32L4, for the CMSIS-Driver and for Section 5.4 | 1.7.5 | [STMicroelectronics/cmsis-device-l4 at dc04e41a](https://github.com/STMicroelectronics/cmsis-device-l4/tree/dc04e41afbd7c204cd09f2fa5dd29658efbaff6c) |
 | ChibiOS, newest release on 2026-12-19, build label `21.11.5` | 21.11.5 | [ChibiOS/ChibiOS at f4bbadf9](https://github.com/ChibiOS/ChibiOS/tree/f4bbadf964fc746aef8bbcf34135c7d8fabb8eae) |
-| CMSIS-Driver for STM32, newest release on 2026-12-19, build label `1.5.0`. It lies on the HAL 1.13.6 of the row above | 1.5.0 | [Open-CMSIS-Pack/CMSIS-Driver_STM32 at 763ce5d0](https://github.com/Open-CMSIS-Pack/CMSIS-Driver_STM32/tree/763ce5d06d08193edc75178f7bb2442ad58f5868) |
+| CMSIS-Driver for STM32, newest release on 2026-12-19, build label `1.5.0`. It lies on the HAL 1.13.6 above | 1.5.0 | [Open-CMSIS-Pack/CMSIS-Driver_STM32 at 763ce5d0](https://github.com/Open-CMSIS-Pack/CMSIS-Driver_STM32/tree/763ce5d06d08193edc75178f7bb2442ad58f5868) |
 | CMSIS 6: the interface and its documentation for the CMSIS-Driver | 6.4.0 | [ARM-software/CMSIS_6 at af1b110e](https://github.com/ARM-software/CMSIS_6/tree/af1b110e46a1720349f6f125e386e126767699bd) |
 | RT-Thread, newest release on 2026-12-19, build label `5.3.0` | 5.3.0 | [RT-Thread/rt-thread at 99428a1e](https://github.com/RT-Thread/rt-thread/tree/99428a1e7f7447955aa860f7c969273a12095b8f) |
-| RT-Thread's package index, needed only to make its configuration again | master on 2026-12-19 | [RT-Thread/packages at f6284712](https://github.com/RT-Thread/packages/tree/f62847128c434b45b7b201791f0b91a849625386) |
+| RT-Thread's package index, needed only to make its configuration again (`firmware/target/stacks/rtthread/config.sh`) | master on 2026-12-19 | [RT-Thread/packages at f6284712](https://github.com/RT-Thread/packages/tree/f62847128c434b45b7b201791f0b91a849625386) |
 | STM32Cube HAL for the STM32L4 as RT-Thread ships it; the package has no releases | 1.13.4 with changes | [RT-Thread-packages/stm32l4_hal_driver at e9518a30](https://github.com/RT-Thread-packages/stm32l4_hal_driver/tree/e9518a30bb3f0743e7f677dbd4bdf13b0635145c) |
 | CMSIS device files for the STM32L4 as RT-Thread ships them | 1.7.3 | [RT-Thread-packages/stm32l4_cmsis_driver at 90bdfb66](https://github.com/RT-Thread-packages/stm32l4_cmsis_driver/tree/90bdfb667eb879813ee367596a9d6e6433ce6c1d) |
-| CMSIS core headers as RT-Thread ships them | 5.6 | [RT-Thread-packages/CMSIS-Core at 39d8e01f](https://github.com/RT-Thread-packages/CMSIS-Core/tree/39d8e01f0be84b83a8f11d33756e82ce1ef07a84) |
+| CMSIS core headers as RT-Thread ships them | Core 5.6 | [RT-Thread-packages/CMSIS-Core at 39d8e01f](https://github.com/RT-Thread-packages/CMSIS-Core/tree/39d8e01f0be84b83a8f11d33756e82ce1ef07a84) |
 | NuttX, newest release on 2026-12-19, build label `13.1.1` | 13.1.1 | [apache/nuttx at 4268617f](https://github.com/apache/nuttx/tree/4268617f28ad0ed7e900a081ea1b33c9347458b3) |
 | NuttX applications, needed by the build of NuttX | 13.1.1 | [apache/nuttx-apps at 3c772ea3](https://github.com/apache/nuttx-apps/tree/3c772ea35b9245972e18999828f7b533e6fc57cc) |
 | RIOT | 2026.10 | [RIOT-OS/RIOT at 78acd33c](https://github.com/RIOT-OS/RIOT/tree/78acd33c53c0148496dfc0112c00404f838c4ef7) |
@@ -178,7 +180,7 @@ python -m pytest -q tests                        # no failures; tests that need 
 Download all of them into `$WS` (`.work/z1`), 6 GB on disk. The script also checks that no file differs from its commit:
 
 ```bash
-firmware/sources.sh                              # 16 lines that end in "unmodified"
+firmware/sources.sh                              # 23 lines that end in "unmodified"
 ```
 
 The sources stay unmodified. A corrected driver is built from a copy.
@@ -193,31 +195,31 @@ A driver has the same name everywhere: adapter, contract, builds and logs.
 | `zephyr-spi` | `spi_transceive_cb` | [spi_ll_stm32.c](https://github.com/zephyrproject-rtos/zephyr/blob/ccf07d45b531ec54cd2fb1eead901c480eecf062/drivers/spi/spi_ll_stm32.c) | SPI2 on PB10, PB15 | `spi` |
 | `zephyr-can-tx` | `can_send`, `can_stop` with `can_start` | [can_stm32_bxcan.c](https://github.com/zephyrproject-rtos/zephyr/blob/ccf07d45b531ec54cd2fb1eead901c480eecf062/drivers/can/can_stm32_bxcan.c) | CAN1 in loopback, TX on PB9 | `can` |
 | `zephyr-counter` | `counter_set_channel_alarm`, `counter_cancel_channel_alarm` | [counter_ll_stm32_timer.c](https://github.com/zephyrproject-rtos/zephyr/blob/ccf07d45b531ec54cd2fb1eead901c480eecf062/drivers/counter/counter_ll_stm32_timer.c) | TIM2, output on PB10 | `during` |
-| `zephyr-dma` | `dma_config` with `dma_start`, `dma_stop` | [dma_stm32.c](https://github.com/zephyrproject-rtos/zephyr/blob/ccf07d45b531ec54cd2fb1eead901c480eecf062/drivers/dma/dma_stm32.c) | DMA1, memory to the pin PB10 | `halves` |
-| `hal-uart-tx` | `HAL_UART_Transmit_DMA`, `HAL_UART_AbortTransmit_IT` | [stm32l4xx_hal_uart.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_uart.c) | USART3 TX on PB10 | `uart` |
-| `hal-usart-tx` | `HAL_USART_Transmit_DMA`, `HAL_USART_Abort_IT` | [stm32l4xx_hal_usart.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_usart.c) | USART3 TX on PB10 | `uart` |
-| `hal-irda-tx` | `HAL_IRDA_Transmit_DMA`, `HAL_IRDA_AbortTransmit_IT` | [stm32l4xx_hal_irda.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_irda.c) | USART3 TX on PB10 | `irda` |
-| `hal-smartcard-tx` | `HAL_SMARTCARD_Transmit_DMA`, `HAL_SMARTCARD_AbortTransmit_IT` | [stm32l4xx_hal_smartcard.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_smartcard.c) | USART3 TX on PB10 | `uart` |
-| `hal-spi-tx` | `HAL_SPI_Transmit_DMA`, `HAL_SPI_Abort_IT` | [stm32l4xx_hal_spi.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_spi.c) | SPI2 on PB10, PB15 | `spi` |
-| `hal-spi-txrx` | `HAL_SPI_TransmitReceive_DMA`, `HAL_SPI_Abort_IT` | [stm32l4xx_hal_spi.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_spi.c) | SPI2 on PB10, PB15 | `spi` |
-| `hal-can-tx` | `HAL_CAN_AddTxMessage`, `HAL_CAN_AbortTxRequest` | [stm32l4xx_hal_can.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_can.c) | CAN1 in loopback, TX on PB9 | `can` |
-| `hal-dma` | `HAL_DMA_Start_IT`, `HAL_DMA_Abort_IT` | [stm32l4xx_hal_dma.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_dma.c) | DMA1, memory to the pin PB10 | `halves` |
-| `chibios-spi` | `spiStartSend`, `spiStopTransfer` | [hal_spi_v2_lld.c](https://github.com/ChibiOS/ChibiOS/blob/f4bbadf964fc746aef8bbcf34135c7d8fabb8eae/os/hal/ports/STM32/LLD/SPIv2/hal_spi_v2_lld.c) | SPI2 on PB10, PB15 | `spi` |
-| `chibios-uart-tx` | `uartStartSend`, `uartStopSend` | [hal_uart_lld.c](https://github.com/ChibiOS/ChibiOS/blob/f4bbadf964fc746aef8bbcf34135c7d8fabb8eae/os/hal/ports/STM32/LLD/USARTv2/hal_uart_lld.c) | USART3 TX on PB10 | `uart` |
-| `chibios-can-tx` | `canTransmitTimeout`, `canTryAbortX` | [hal_can_lld.c](https://github.com/ChibiOS/ChibiOS/blob/f4bbadf964fc746aef8bbcf34135c7d8fabb8eae/os/hal/ports/STM32/LLD/CANv1/hal_can_lld.c) | CAN1 in loopback, TX on PB9 | `can` |
-| `cmsis-spi` | `ARM_SPI_Send`, `ARM_SPI_Control` with `ARM_SPI_ABORT_TRANSFER` | [SPI_STM32.c](https://github.com/Open-CMSIS-Pack/CMSIS-Driver_STM32/blob/763ce5d06d08193edc75178f7bb2442ad58f5868/Drivers/SPI_STM32.c) | SPI2 on PB10, PB15 | `spi` |
-| `cmsis-usart-tx` | `ARM_USART_Send`, `ARM_USART_Control` with `ARM_USART_ABORT_SEND` | [USART_STM32.c](https://github.com/Open-CMSIS-Pack/CMSIS-Driver_STM32/blob/763ce5d06d08193edc75178f7bb2442ad58f5868/Drivers/USART_STM32.c) | USART3 TX on PB10 | `uart` |
+| `zephyr-dma` | `dma_config` with `dma_start`, `dma_stop`, `dma_get_status` | [dma_stm32.c](https://github.com/zephyrproject-rtos/zephyr/blob/ccf07d45b531ec54cd2fb1eead901c480eecf062/drivers/dma/dma_stm32.c) | DMA1, memory to the pin PB10 | `halves` |
+| `hal-uart-tx` | `HAL_UART_Transmit_DMA`, `HAL_UART_AbortTransmit_IT`, `HAL_UART_GetState` | [stm32l4xx_hal_uart.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_uart.c) | USART3 TX on PB10 | `uart` |
+| `hal-usart-tx` | `HAL_USART_Transmit_DMA`, `HAL_USART_Abort_IT`, `HAL_USART_GetState` | [stm32l4xx_hal_usart.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_usart.c) | USART3 TX on PB10 | `uart` |
+| `hal-irda-tx` | `HAL_IRDA_Transmit_DMA`, `HAL_IRDA_AbortTransmit_IT`, `HAL_IRDA_GetState` | [stm32l4xx_hal_irda.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_irda.c) | USART3 TX on PB10 | `irda` |
+| `hal-smartcard-tx` | `HAL_SMARTCARD_Transmit_DMA`, `HAL_SMARTCARD_AbortTransmit_IT`, `HAL_SMARTCARD_GetState` | [stm32l4xx_hal_smartcard.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_smartcard.c) | USART3 TX on PB10 | `uart` |
+| `hal-spi-tx` | `HAL_SPI_Transmit_DMA`, `HAL_SPI_Abort_IT`, `HAL_SPI_GetState` | [stm32l4xx_hal_spi.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_spi.c) | SPI2 on PB10, PB15 | `spi` |
+| `hal-spi-txrx` | `HAL_SPI_TransmitReceive_DMA`, `HAL_SPI_Abort_IT`, `HAL_SPI_GetState` | [stm32l4xx_hal_spi.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_spi.c) | SPI2 on PB10, PB15 | `spi` |
+| `hal-can-tx` | `HAL_CAN_AddTxMessage`, `HAL_CAN_AbortTxRequest`, `HAL_CAN_IsTxMessagePending` | [stm32l4xx_hal_can.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_can.c) | CAN1 in loopback, TX on PB9 | `can` |
+| `hal-dma` | `HAL_DMA_Start_IT`, `HAL_DMA_Abort_IT`, `HAL_DMA_GetState` | [stm32l4xx_hal_dma.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/6e4716f8ac2c6e6159a958a836e1dcca06804456/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_dma.c) | DMA1, memory to the pin PB10 | `halves` |
+| `chibios-spi` | `spiStartSend`, `spiStopTransfer`; in a callback and with interrupts masked `spiStartSendI`, `spiStopTransferI` | [hal_spi_v2.inc](https://github.com/ChibiOS/ChibiOS/blob/f4bbadf964fc746aef8bbcf34135c7d8fabb8eae/os/hal/src/hal_spi_v2.inc), [hal_spi_v2_lld.c](https://github.com/ChibiOS/ChibiOS/blob/f4bbadf964fc746aef8bbcf34135c7d8fabb8eae/os/hal/ports/STM32/LLD/SPIv2/hal_spi_v2_lld.c) | SPI2 on PB10, PB15 | `spi` |
+| `chibios-uart-tx` | `uartStartSend`, `uartStopSend`; in a callback and with interrupts masked `uartStartSendI`, `uartStopSendI` | [hal_uart.c](https://github.com/ChibiOS/ChibiOS/blob/f4bbadf964fc746aef8bbcf34135c7d8fabb8eae/os/hal/src/hal_uart.c), [hal_uart_lld.c](https://github.com/ChibiOS/ChibiOS/blob/f4bbadf964fc746aef8bbcf34135c7d8fabb8eae/os/hal/ports/STM32/LLD/USARTv2/hal_uart_lld.c) | USART3 TX on PB10 | `uart` |
+| `chibios-can-tx` | `canTransmitTimeout`, `canTryAbortX`; in a callback and with interrupts masked `canTryTransmitI` | [hal_can.c](https://github.com/ChibiOS/ChibiOS/blob/f4bbadf964fc746aef8bbcf34135c7d8fabb8eae/os/hal/src/hal_can.c), [hal_can_lld.c](https://github.com/ChibiOS/ChibiOS/blob/f4bbadf964fc746aef8bbcf34135c7d8fabb8eae/os/hal/ports/STM32/LLD/CANv1/hal_can_lld.c) | CAN1 in loopback, TX on PB9 | `can` |
+| `cmsis-spi` | `ARM_SPI_Send`, `ARM_SPI_Control` with `ARM_SPI_ABORT_TRANSFER`, `ARM_SPI_GetStatus` | [SPI_STM32.c](https://github.com/Open-CMSIS-Pack/CMSIS-Driver_STM32/blob/763ce5d06d08193edc75178f7bb2442ad58f5868/Drivers/SPI_STM32.c) | SPI2 on PB10, PB15 | `spi` |
+| `cmsis-usart-tx` | `ARM_USART_Send`, `ARM_USART_Control` with `ARM_USART_ABORT_SEND`, `ARM_USART_GetStatus` | [USART_STM32.c](https://github.com/Open-CMSIS-Pack/CMSIS-Driver_STM32/blob/763ce5d06d08193edc75178f7bb2442ad58f5868/Drivers/USART_STM32.c) | USART3 TX on PB10 | `uart` |
 | `rtthread-uart-tx` | `rt_device_write` on a serial device opened for DMA transmission | [dev_serial.c](https://github.com/RT-Thread/rt-thread/blob/99428a1e7f7447955aa860f7c969273a12095b8f/components/drivers/serial/dev_serial.c), [drv_usart.c](https://github.com/RT-Thread/rt-thread/blob/99428a1e7f7447955aa860f7c969273a12095b8f/bsp/stm32/libraries/HAL_Drivers/drivers/drv_usart.c) | USART3 TX on PB10 | `uart` |
 | `rtthread-timer` | `rt_device_write`, `rt_device_control` with `CLOCK_TIMER_CTRL_STOP` on a timer device | [clock_timer.c](https://github.com/RT-Thread/rt-thread/blob/99428a1e7f7447955aa860f7c969273a12095b8f/components/drivers/clock_time/clock_timer.c), [drv_tim.c](https://github.com/RT-Thread/rt-thread/blob/99428a1e7f7447955aa860f7c969273a12095b8f/bsp/stm32/libraries/HAL_Drivers/drivers/drv_tim.c) | TIM2, shown by TIM4 on PB9 | `burst` |
-| `nuttx-timer` | `ioctl` with `TCIOC_SETTIMEOUT` and `TCIOC_START`, `TCIOC_STOP` on `/dev/timer0` | [timer.c](https://github.com/apache/nuttx/blob/4268617f28ad0ed7e900a081ea1b33c9347458b3/drivers/timers/timer.c), [stm32l4_tim_lowerhalf.c](https://github.com/apache/nuttx/blob/4268617f28ad0ed7e900a081ea1b33c9347458b3/arch/arm/src/stm32l4/stm32l4_tim_lowerhalf.c) | TIM2, output on PB10 | `during` |
+| `nuttx-timer` | `ioctl` with `TCIOC_SETTIMEOUT` and `TCIOC_START`, `TCIOC_STOP`, `TCIOC_GETSTATUS` on `/dev/timer0` | [timer.c](https://github.com/apache/nuttx/blob/4268617f28ad0ed7e900a081ea1b33c9347458b3/drivers/timers/timer.c), [stm32l4_tim_lowerhalf.c](https://github.com/apache/nuttx/blob/4268617f28ad0ed7e900a081ea1b33c9347458b3/arch/arm/src/stm32l4/stm32l4_tim_lowerhalf.c) | TIM2, output on PB10 | `during` |
 | `nuttx-oneshot` | `ioctl` with `OSIOC_START`, `OSIOC_CANCEL` on `/dev/oneshot0` | [oneshot.c](https://github.com/apache/nuttx/blob/4268617f28ad0ed7e900a081ea1b33c9347458b3/drivers/timers/oneshot.c), [stm32l4_oneshot.c](https://github.com/apache/nuttx/blob/4268617f28ad0ed7e900a081ea1b33c9347458b3/arch/arm/src/stm32l4/stm32l4_oneshot.c) | TIM2, output on PB10 | `during` |
 | `riot-can-tx` | `send`, `abort` of a CAN device | [classiccan.c](https://github.com/RIOT-OS/RIOT/blob/78acd33c53c0148496dfc0112c00404f838c4ef7/cpu/stm32/periph/classiccan.c) | CAN1 in loopback, TX on PB9 | `can` |
 | `riot-timer` | `timer_set`, `timer_clear` | [timer.c](https://github.com/RIOT-OS/RIOT/blob/78acd33c53c0148496dfc0112c00404f838c4ef7/cpu/stm32/periph/timer.c) | TIM2, output on PB10 | `during` |
-| `mbed-uart-tx` | `SerialBase::write`, `SerialBase::abort_write` | [serial_device.c](https://github.com/mbed-ce/mbed-os/blob/a4c70564a53408e748c7bd77c7fc08af2b7297dd/targets/TARGET_STM/TARGET_STM32L4/serial_device.c) | USART3 TX on PB10 | `uart` |
+| `mbed-uart-tx` | `SerialBase::write`, `SerialBase::abort_write` | [SerialBase.cpp](https://github.com/mbed-ce/mbed-os/blob/a4c70564a53408e748c7bd77c7fc08af2b7297dd/drivers/source/SerialBase.cpp), [serial_device.c](https://github.com/mbed-ce/mbed-os/blob/a4c70564a53408e748c7bd77c7fc08af2b7297dd/targets/TARGET_STM/TARGET_STM32L4/serial_device.c) | USART3 TX on PB10 | `uart` |
 | `mbed-spi` | `SPI::transfer`, `SPI::abort_all_transfers` | [SPI.cpp](https://github.com/mbed-ce/mbed-os/blob/a4c70564a53408e748c7bd77c7fc08af2b7297dd/drivers/source/SPI.cpp), [stm_spi_api.c](https://github.com/mbed-ce/mbed-os/blob/a4c70564a53408e748c7bd77c7fc08af2b7297dd/targets/TARGET_STM/stm_spi_api.c) | SPI2 on PB10, PB15 | `spi` |
-| `mbed-can-tx` | `RawCAN::write` | [can_api.c](https://github.com/mbed-ce/mbed-os/blob/a4c70564a53408e748c7bd77c7fc08af2b7297dd/targets/TARGET_STM/can_api.c) | CAN1 in loopback, TX on PB9 | `can` |
+| `mbed-can-tx` | `RawCAN::write` | [CAN.cpp](https://github.com/mbed-ce/mbed-os/blob/a4c70564a53408e748c7bd77c7fc08af2b7297dd/drivers/source/CAN.cpp), [can_api.c](https://github.com/mbed-ce/mbed-os/blob/a4c70564a53408e748c7bd77c7fc08af2b7297dd/targets/TARGET_STM/can_api.c) | CAN1 in loopback, TX on PB9 | `can` |
 
-The `zephyr-` and `hal-` drivers are built inside Zephyr. A driver of another framework is built with that framework's own start-up code and build, from `firmware/target/stacks/<framework>`: ChibiOS as its HAL without a kernel; the CMSIS-Driver on ST's HAL and ST's start-up code, as a program that STM32CubeMX generates; RT-Thread with its kernel, its serial framework and its STM32 driver on the HAL that RT-Thread ships, built by its own `scons` (the first build installs it into `.work/tools/rtthread`); NuttX as a flat build with a board directory of its own and the bench core as its application (the first build unpacks the Ubuntu package `kconfig-frontends` into `.work/tools/nuttx`). Of NuttX only the timer devices are tested: its serial, SPI and CAN interfaces give the caller no notification of the end of a transfer.
+The `zephyr-` and `hal-` drivers are built inside Zephyr. A driver of another framework is built with that framework's own start-up code and build, from `firmware/target/stacks/<framework>`: ChibiOS as its HAL without a kernel; the CMSIS-Driver on ST's HAL and ST's start-up code, as a program that STM32CubeMX generates; RT-Thread with its kernel, its serial framework and its STM32 driver on the HAL that RT-Thread ships, built by its own `scons` (the first build installs it into `.work/tools/rtthread`); NuttX as a flat build with a board directory of its own and the bench core as its application (its build needs `kconfig-frontends`, Section 1.3); RIOT by its own `make`, in a linked copy of its tree, because its build writes into the tree; Mbed OS by its own CMake files and its configuration tool (the first build installs the Python packages of that tool into `.work/tools/mbed`). Of NuttX only the timer devices are tested: its serial, SPI and CAN interfaces give the caller no notification of the end of a transfer.
 
 The decoder reads the output of the driver in the capture of the observer (`signal` in Section 3.1).
 
@@ -231,7 +233,7 @@ firmware/images/build.sh nuttx-timer-13.1.1       # builds it again: nuttx-timer
 firmware/images/build.sh                         # all 27, about 6 minutes
 ```
 
-To build one driver with a version label of your choice, for another Zephyr tree, or with patches:
+To build one driver with a version label of your choice (lower-case letters, digits and dots), for another Zephyr tree, or with patches:
 
 ```bash
 firmware/target/build.sh hal-spi-tx 1.13.5
@@ -291,13 +293,13 @@ The oracle asks three questions ([docs/method.md](docs/method.md#oracle)): is ev
 | `busy` | Query: return value that says that a request is open | Question 2 |
 | `idle` | Stop: return value when no request is open. Query: return value that says the same | Question 2 |
 | `capacity` | Number of requests that can be open at the same time | Question 2 |
-| `reports` | Stop: what tells the caller that the requests have ended. `request`: one callback for each open request. `stop`: one callback for each stop. `return`: the return of the call | Questions 1 and 3 |
-| `whole`, `cut` | Callbacks that mean "all data was transferred" and "ended early", as letters of the adapter | Questions 1 to 3 |
-| `taken` | Callbacks that mean "the driver has taken all data of the request": the caller may go on, and the data may still be on its way out of the device. Left out if there is none | Questions 1 and 2 |
-| `flushed` | Callbacks that mean "the device has transferred everything it was given". They end no request. Left out if there is none | Questions 2 and 3 |
+| `reports` | Stop: what tells the caller that the requests have ended. `request`: one callback for each open request. `stop`: one callback for each stop. `return`: the return of the call | Questions 1 to 3 |
+| `whole`, `cut` | Callbacks that mean "all data was transferred" and "ended early", as letters of the adapter | Questions 2 and 3, state coverage |
+| `taken` | Callbacks that mean "the driver has taken all data of the request": the caller may go on, and the data may still be on its way out of the device. `null` if there is none | Questions 1 and 2 |
+| `flushed` | Callbacks that mean "the device has transferred everything it was given". They end no request. `null` if there is none | Questions 2 and 3 |
 | `quotes` | The text of the documentation that states each value | Audit (Section 5.3) |
 
-`null` means that the documentation leaves the value open. The oracle then does not judge it.
+`null` means that the documentation leaves the value open. The oracle then judges nothing that needs it: with `full` `null` an accepted start is never wrong, with `idle` `null` an accepted stop; with `capacity` `null` only a start that is refused while no request is in work; with `reports` `null` it tries the three values. The adapter passes on only callbacks that end a request, so a letter that stands in none of `whole`, `taken` and `flushed` counts as an early end, also when `cut` is `null`.
 
 [contracts/drivers.json](contracts/drivers.json) has one entry for each driver. It is written by hand and promises nothing about the driver:
 
@@ -319,17 +321,17 @@ The oracle asks three questions ([docs/method.md](docs/method.md#oracle)): is ev
 | Zephyr drivers: `zephyr/include/zephyr/drivers/<api>.h` | Documentation of the driver interface: `uart.h`, `spi.h`, `can.h`, `counter.h` or `dma.h` |
 | HAL drivers: `src/stm32l4xx_hal_<module>.c` | Documentation of the functions and callbacks |
 | HAL drivers: `include/stm32l4xx_hal_def.h` | Status codes |
-| `hal-dma` only: `include/stm32l4xx_hal_dma.h` | Documentation of the callbacks |
-| ChibiOS drivers: `chibios/os/hal/dox/hal_<module>.dox`, `src/hal_<module>.c` or `.inc`, `include/hal_<module>.h` | Documentation of the module with its state diagram, of the functions and of the callbacks |
+| HAL drivers but `hal-can-tx`: `include/stm32l4xx_hal_<module>.h` | The types, states and macros of the module |
+| ChibiOS drivers: `chibios/os/hal/dox/hal_<module>.dox`, `src/hal_<module>.c` or `.inc`, `include/hal_<module>.h`; for the UART and for CAN also `ports/STM32/LLD/<device>/hal_<module>_lld.h`, for CAN `osal/os-less/ARMCMx/osal.h` | Documentation of the module with its state diagram, of the functions and of the callbacks; the settings and types of the STM32 port |
 | CMSIS-Driver: `cmsis/cmsis-6/CMSIS/Documentation/Doxygen/Driver/src/Driver_<interface>.c` and `Driver_Common.c`, `CMSIS/Driver/Include/Driver_<interface>.h` and `Driver_Common.h` | Documentation of the interface, of its events and of the status codes |
-| RT-Thread: `rtthread/documentation/6.components/device-driver/uart/uart.md`, `components/drivers/core/device.c`, `components/drivers/include/drivers/dev_serial.h`; for the timer `clock_time/clock_timer.md` and `drivers/clock_time.h` | The manual page of the device, the documentation of the device calls and of the framework |
+| RT-Thread: `rtthread/documentation/6.components/device-driver/uart/uart.md`, `components/drivers/core/device.c`, `components/drivers/include/drivers/dev_serial.h`; for the timer `clock_time/clock_timer.md`, `drivers/clock_time.h` and `rtthread/include/rtdef.h` | The manual page of the device, the documentation of the device calls and of the framework |
 | NuttX: `nuttx/Documentation/components/drivers/character/timers/oneshot.rst` or `timer.rst`, `include/nuttx/timers/oneshot.h` or `timer.h` | The manual page of the timer and the documentation of its commands |
 | RIOT: `riot/drivers/include/can/candev.h` and `riot/cpu/stm32/include/candev_stm32.h`, or `riot/drivers/include/periph/timer.h` | Documentation of the functions and the events |
 | Mbed OS: `mbed/drivers/include/drivers/<class>.h` and `mbed/hal/include/hal/<device>_api.h` | Documentation of the classes, of the events and of the device functions below |
 
 The documentation comes with the sources of Section 2.1 and lies below `$WS`, the HAL files in `modules/hal/stm32/stm32cube/stm32l4xx/drivers`. `contracts/drivers.json` holds the exact paths of each driver.
 
-`python -m host.contracts prompt <driver>` joins all files into one text. It leaves out function bodies and internal (static) functions, so the model sees the documentation and not the code. A file that is no C file, such as a manual page, goes in as a whole.
+`python -m host.contracts prompt <driver>` joins all files into one text. Of a C file it leaves out the function bodies, and of a `.c` file also the internal (static) functions: the model sees the comments and declarations that a caller can read, not the functions behind them. Macros stay as they are, and so do the bodies inside a C++ class, so the headers bring some code with them: 22 of the 50 C files of the 27 drivers keep a macro of several lines or such a body. A file that is no C file, such as a manual page, goes in as a whole.
 
 ### 3.3 Prompt
 
@@ -406,7 +408,7 @@ python -m host.contracts prompt hal-usart-tx > runs/prompt.txt
 
 2. Give `runs/prompt.txt` to the model in a new conversation, with no other file and no web access. Save the answer as `contracts/hal-usart-tx.json`.
 
-3. Check the form of the answer, and that every quotation stands in the documentation:
+3. Check the answer: the number of its calls, its letters, a quotation for every value, and that every quotation stands in the documentation:
 
 ```bash
 python -m host.contracts check hal-usart-tx      # hal-usart-tx: ok
@@ -424,7 +426,7 @@ A language model writes the adapter too, and before the contract, whose prompt c
 |---|---|
 | [firmware/target/adapters/prompt.md](firmware/target/adapters/prompt.md) | The task: how an adapter has to be written. The same for every driver |
 | `firmware/target/adapters/<driver>/setup.md` | The facts of this driver on this board, written by hand: the calls, the letter of each callback, pins, settings, and the calls that are not made because the documentation does not say what they do |
-| [adapter.h](firmware/target/core/adapter.h) and the header that the adapters of a framework share | The interface of the bench |
+| [adapter.h](firmware/target/core/adapter.h) and the header that the adapters of a framework share, if it has one | The interface of the bench |
 | The documentation of the driver | As in Section 3.2 |
 
 ```bash
@@ -471,8 +473,8 @@ python -m host.report runs/comparison
 |---|---|---|
 | `--method` | `random theoretical observation state full` | The methods to run |
 | `--seed` | `1` | Selects the random cases. With the same seed all methods begin with the same 8 cases, and `random` and `observation` run the same cases throughout |
-| `--rounds` | `20000` | A run ends when so many test cases in a row have shown nothing new. The repeats of rounds with an alarm come on top |
-| `--hours` | `1` | Longest time of a run. 0: exactly `--rounds` cases |
+| `--rounds` | `20000` | A run of `state` or `full` ends when so many test cases in a row have shown nothing new: no new state combination and no new set of broken promises. The other methods count nothing as new and end after so many cases. The repeats of rounds with an alarm come on top |
+| `--hours` | `1` | Longest time of a run, of every method. 0: no limit of time, and exactly `--rounds` cases |
 | `--out` | `runs/campaign` | Folder for the logs |
 
 Finished logs are kept, so the same command continues after a stop. If a campaign stops with `the serial bridge took no data`, unplug the Pandora, plug it in and start the same command again.
@@ -491,7 +493,7 @@ python -m host.campaign chibios-can-tx-21.11.5 chibios-spi-21.11.5 chibios-uart-
 python -m host.report results/comparison/600-cases-seed-1 > report.md    # the tables of Section 5.2
 ```
 
-Its finished folder is `results/comparison/600-cases-seed-1`, named after these values. It holds the logs and alarm files of Section 5.1, `report.md`, and `run.log`, the course of the run: a line at each start, one line for each finished log with its cases and seconds, and the error of a stop. The result tables are in [docs/findings.md](docs/findings.md). A run with other values gets a folder of its own, for example `results/comparison/3000-cases-seed-2`.
+Its finished folder is `results/comparison/600-cases-seed-1`, named after these values. It holds the logs and alarm files of Section 5.1, `report.md`, and `run.log`, the course of the run as a script around this command wrote it: a line at each start and at each end, one line for each finished log with its cases and seconds, the error of a stop, and a note where the run was taken up again. The run stopped once on a damaged `RESET` and went on, with the same command, after the host had been changed to send such a `RESET` again. While it ran, the folder was named `runs/compare-2026-12-21`, as the log shows. The five logs of `riot-can-tx` were made again after its contract was written again (Section 3.4); the log holds the lines of both runs. The result tables are in [docs/findings.md](docs/findings.md). A run with other values gets a folder of its own, for example `results/comparison/3000-cases-seed-2`.
 
 ## 5. Results and audit
 
@@ -506,16 +508,16 @@ Each build, method and seed gives one file, `<build>.<method>.<seed>.jsonl`, wit
 Every other line is one round:
 
 ```json
-{"by": "time", "speed": 921600, "steps": [[0, 46, 0, 0], [1, 0, 38203, 1250], [0, 3, 12, -1], [0, 8, 44938, 0]], "reply": "R 39 4 ...", "wire": {"hz": 16000000, "channels": [[0, 1, 1, "..."], [0, 0, 0, "..."], null, null]}}
+{"by": "time", "speed": 921600, "steps": [[0, 46, 0, 0], [1, 0, 38203, 1250], [0, 3, 12, -1], [0, 8, 82535, 0]], "reply": "R 39 4 ...", "wire": {"hz": 16000000, "channels": [[0, 1, 1, "..."], [0, 0, 0, "..."], null, null]}}
 ```
 
 | Field | Meaning |
 |---|---|
-| `by` | How the case was made: `new` (random), `time` (time mutation), `change` (random mutation), `sequence` (sequence mutation), `retest` (repeat of a round with an alarm) |
+| `by` | How the case was made: `new` (random), `time` (time mutation), `change` (random mutation), `sequence` (sequence mutation), `retest` (one of the three repeats of the first round with each set of broken promises) |
 | `speed` | Clock rate of the peripheral in Hz |
 | `steps` | The calls: index in `calls` of the contract, size in data units, gap after the return of the call before in CPU cycles of 12.5 ns, and the cycles at the end of the gap with interrupts masked, 0 for none. -1 in their place: the call is made in the next callback, and the gap counts from there. The last call is one more request long after the others |
 | `reply` | Software record: the raw `R` line of the target ([docs/protocol.md](docs/protocol.md#r-line)), `null` if the firmware no longer answers |
-| `wire` | Hardware record: the capture of the observer. `hz`: ticks of its timer in one second. `channels`: for the marker and for each channel that the signal uses, the flags, the level at the start, the level at the stop and the edges, as in the `D` line ([docs/protocol.md](docs/protocol.md#d-line)); `null` for a channel that was not captured. `null` in the rounds of `random` and `theoretical`, which do not use the observer |
+| `wire` | Hardware record: the capture of the observer. `hz`: ticks of its timer in one second. `channels`: for the marker and for each channel that the signal uses, the flags, the level at the start, the level at the stop and the edges, as in the `D` line ([docs/protocol.md](docs/protocol.md#d-line)); `null` for a channel that was not captured. `null` in a round without a reply, and in the rounds of `random` and `theoretical`, which do not use the observer |
 
 ### 5.2 Report
 
@@ -528,11 +530,11 @@ Every other line is one round:
 | Column | Meaning |
 |---|---|
 | Rounds | All rounds of the build and method, over all seeds |
-| No evidence | Rounds that the method cannot judge: no usable capture, or a software record without all notifications. They are in no other column; the reasons follow the tables |
+| No evidence | Rounds that the method cannot judge: no usable capture, or a software record without all notifications. They are in Rounds and in no other column; the reasons follow the tables |
 | Alarms | Rounds in which the method reports a broken promise, or the firmware no longer answers |
-| States | State combinations that the method reached, each method counting by its own evidence. The reports alone never show data that has not begun, or data still on the line after the driver told its end |
+| States | State combinations that the method reached, each method counting by its own evidence. By the reports alone the data of a request moves until its end is told and has ended after it, so of the nine cells ([docs/method.md](docs/method.md#state-coverage)) only S4, S8 and S9 are reached |
 | First | For each seed the number of the first round with an alarm, `-` without one |
-| Retests | Repeats of a round with an alarm in which the alarm came again, out of all repeats |
+| Retests | Repeats in which the method raised an alarm again, whichever, out of the repeats that it can judge |
 
 The second table lists the broken promises behind the alarms, each with its number of rounds. They are explained in [docs/method.md](docs/method.md#oracle):
 
@@ -573,14 +575,14 @@ The output is a timeline of both records in CPU cycles, then the verdicts, then 
 | Question | How to check | If not |
 |---|---|---|
 | Does the documentation say what the contract says? | Read the quotation at its `file:line` | A false alarm of the contract: count it as such |
-| Does the alarm come back at the same gaps? | `python -m host.sweep <log> <line>` repeats the round with the gap before its last call moved cycle by cycle, starts the firmware again before each round, judges each round by the evidence of the method of the log, and lists the gaps with a problem. `--call <number>` moves another call | Do not count it |
+| Does the alarm come back at the same gaps? | `python -m host.sweep <log> <line>` repeats the round with the gap before the last call of its case moved cycle by cycle, starts the firmware again before each round, judges each round by the evidence of the method of the log, and lists the gaps with a problem. `--call <number>` moves another call | Do not count it |
 | Does a change of the driver alone remove it? | Write the smallest patch, build it (Section 2.3), then `python -m host.sweep <log> <line> --build <patched build>` and a campaign on the patched build | Look for the cause elsewhere |
 
 3. Count the causes. One problem is one patch: the smallest change of the driver that removes its alarms. With all patches of a driver no alarm is left. The precision is the number of problems divided by the number of causes of alarms.
 
 ### 5.4 Confirm a problem without this tool
 
-The program in `firmware/minimal` holds one driver of ST's HAL 1.13.6 and ST's start-up code, and nothing else. It starts a transfer, aborts it after a gap, aborts again and starts the next transfer, with 8000 gaps in steps of one CPU cycle. Drivers: `uart`, `usart`, `irda`, `smartcard`, `spi`, `i2c`, `qspi`.
+The program in `firmware/minimal` holds one driver of ST's HAL 1.13.6 and ST's start-up code, and nothing else. It starts a transfer, aborts it after a gap, aborts again and starts the next transfer, with 8000 gaps in steps of one CPU cycle. Drivers: `uart`, `usart`, `irda`, `smartcard`, `spi`.
 
 ```bash
 firmware/minimal/build.sh usart 1.13.6
@@ -600,12 +602,13 @@ The output lists each course of events with its number of rounds, for example `A
 
 ## 6. Add a driver
 
-1. **Adapter.** Make the folder `firmware/target/adapters/<driver>` with its `setup.md`: the calls, the letter of each callback, the pins, the settings and the clock rate, in the form of the other drivers. A pin that the driver does not drive all the time gets a pull to the level at which its line rests ([docs/observer.md](docs/observer.md#resting-levels)). Then generate the adapter (Section 3.5).
+1. **Set-up.** Make the folder `firmware/target/adapters/<driver>` with its `setup.md`: the calls, the letter of each callback, the pins, the settings and the clock rate, in the form of the other drivers. A pin that the driver does not drive all the time gets a pull to the level at which its line rests ([docs/observer.md](docs/observer.md#resting-levels)).
    - A `hal-` adapter is one file and uses `adapters/hal.h`; a new HAL module needs its line in `adapters/hal.Kconfig`. A Zephyr adapter also has `prj.conf` and `app.overlay`.
-   - An adapter of another framework is named `<framework>-<driver>`. The framework has a folder `firmware/target/stacks/<framework>` with its `build.sh`, which takes the arguments of `firmware/target/build.sh` and writes `$OUT/<driver>-<version>/image.hex`, with the settings of the framework for this board and with the code that starts the framework before the bench core. The bench core is compiled as it is. A NuttX adapter also has `board.c`, what the board code of NuttX does for the driver, and `defconfig`, the options of NuttX that the driver needs.
+   - An adapter of another framework is named `<framework>-<driver>`. The framework has a folder `firmware/target/stacks/<framework>` with its `build.sh`, which takes the arguments of `firmware/target/build.sh` and writes `$OUT/<driver>-<version>/image.hex`, with the settings of the framework for this board and with the code that starts the framework before the bench core. The bench core is compiled as it is. A header that the adapters of the framework share is named in `SHARED` of `host/contracts.py`.
+   - Files beside the adapter: NuttX `board.c`, what the board code of NuttX does for the driver, and `defconfig`, the options of NuttX that the driver needs; RIOT `modules.mk`, the modules of RIOT that the driver needs; RT-Thread, if needed, `rtconfig.h` with more options. An adapter of Mbed OS is `adapter.cpp`. A new CMSIS-Driver needs its case in `stacks/cmsis/build.sh` and its settings in `stacks/cmsis/cfg/<driver>`.
 2. **Sources.** A driver from another repository needs a line in `firmware/sources.sh`.
 3. **Test range and signal.** Add the driver to `contracts/drivers.json` (Section 3.1). Its `signal` entry names the decoder of its output and the observer channels of its lines. An output that no decoder reads needs a new decoder in `host/wire.py` ([docs/observer.md](docs/observer.md#from-the-capture-to-data-units)). Put its lines on pins that a wire of Section 1.2 already reaches; a line that rests low cannot go to channel 3 or 4.
-4. **Build.** `firmware/target/build.sh <driver> <version>`
+4. **Adapter and build.** Generate the adapter (Section 3.5), then `firmware/target/build.sh <driver> <version>`.
 5. **Contract.** Generate and check it (Section 3.4).
 6. **Comparison and audit.** Sections 4.1 and 5.
-7. **Records.** Add the driver to Section 2.2, its images to `firmware/images` with a line in `build.sh` there and in `configs/target.sha256`, and the result to `docs/findings.md`. `python -m pytest -q tests` checks that nothing is missing.
+7. **Records.** Add the driver to Section 2.2, its images to `firmware/images` with a line in `build.sh` there and in `configs/target.sha256`, and the result to `docs/findings.md`. `python -m pytest -q tests` checks the adapter, the entry in `contracts/drivers.json`, the contract, the row in Section 2.2, the image and its checksum.

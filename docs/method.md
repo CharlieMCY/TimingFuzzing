@@ -47,7 +47,7 @@ What the device does with each request follows from the hardware record in four 
 | One time for both boards | The marker changes its level next to the moment at which the target notes the time of an entry or of a return; no interrupt runs between an edge and its note. These edges tie the timer of the observer to the cycle counter of the target, in every round |
 | Data units | The decoder turns the edges of the output into data units with a begin and an end. For a UART a unit is one frame: start bit, 8 data bits, stop bit |
 | Request of each unit | The target fills the buffer of each request with values that name the place in the buffer, and two in a row the call. A unit on the line therefore names its request. Where the output carries no data, as the pulses of a timer, the time of a unit tells whose it is ([observer.md](observer.md)) |
-| Margin | Every time of the line has a margin: what it can be off by. Next to a marker edge, where a call meets the hardware, it is 20 CPU cycles (0.25 µs) for the end of a UART frame: two ticks of the observer's timer, the cycles between a marker edge and the note of its time, and what the decoder computes from the nominal clock rate. The two boards run from separate oscillators, so the margin grows by 0.1 % of the distance to the nearest marker edge |
+| Margin | Every time of the line has a margin: what it can be off by. Next to a marker edge, where a call meets the hardware, it is 20 CPU cycles (0.25 µs) for the end of a UART frame: two ticks of the observer's timer, the cycles between a marker edge and the note of its time, and what the decoder computes from the nominal clock rate. The two boards run from separate oscillators, so the margin grows by 0.1 % of the distance to the nearest marker edge; for an end that the decoder computes, the distance counts from the begin of its data unit |
 
 Each request then has three key moments:
 
@@ -55,7 +55,7 @@ Each request then has three key moments:
 |---|---|
 | Its data begins on the line | Hardware record |
 | Its data ends on the line | Hardware record |
-| The driver tells its end: a callback that says "complete", or one that says "cut short" | Software record |
+| The driver tells its end: a callback that says "complete", one that says "cut short", or the return of a stop whose return tells it | Software record |
 
 ## Three parts
 
@@ -116,21 +116,21 @@ The next case is a mutation of a saved case, chosen at random. Three mutations h
 
 A measured key moment is used only where the moved call cannot have changed it. A stop ends a request early. For the stop itself, and for a call before it, the end of that request is therefore taken as if nothing had stopped it: the measured begin of its data and the computed time of its size.
 
-Where a case has another size, another place or another clock rate than the saved round, theory gives its key moments: each request begins where it was measured and takes the computed time of its data. The round of the new case then gives the measured ones. These moments only choose the next case. The cells of a round always come from what was measured in that round, and a key moment that did not occur, such as the end of data that never began, is simply absent.
+Where a case has another size or another clock rate than the saved round, theory gives its key moments: each request begins where it was measured and takes the computed time of its data. A change of place gives the call a new random gap as well; the code shifts that call too, but from the entry that was measured with the old gap, so its time is then random. The round of the new case then gives the measured ones. These moments only choose the next case. The cells of a round always come from what was measured in that round, and a key moment that did not occur, such as the end of data that never began, is simply absent.
 
 What a new case draws at random:
 
 | Part | Drawn from |
 |---|---|
 | Calls | 2 to 8, of any kind |
-| Place | The three places, with the same chance. The first call is in the main program |
+| Place | The places that `places` in `contracts/drivers.json` allows for the call, by default all three, with the same chance. The first call is in the main program |
 | Size | 1 to 256 data units, spread evenly over the orders of magnitude; less where a request cannot be that large |
 | Gap | 0 to 1.25 times the largest request of the case. In a callback spread evenly over the orders of magnitude |
 | Masked time before a call | 1 cycle to the whole gap, spread evenly over the orders of magnitude |
 
-Every method begins with the same 8 cases: a request that meets a request, a stop that meets a request, a request after a stopped one, all in the main program, and five random cases. After the calls of a case each round makes one more request, long after the others, which shows whether the driver still works.
+Every method begins with the same 8 cases: a request that meets a request, a stop that meets a request, a request after a stopped one, all in the main program, and random cases to make eight. A driver without a stop call has only the first of the three. After the calls of a case each round makes one more request, long after the others, which shows whether the driver still works.
 
-A run ends when 20000 cases in a row have shown no new state combination and no new set of broken promises, at the latest after one hour. A method without saved cases counts nothing as new, so it ends after 20000 cases. In a comparison every method runs the same number of cases (README Section 4).
+By default a run ends after one hour, or before that when 20000 cases in a row have shown no new state combination and no new set of broken promises. A method without saved cases counts nothing as new and ends after 20000 cases. In a comparison every method runs the same number of cases, without a limit of time (README Section 4).
 
 A case in which the oracle finds a broken promise is listed apart, whether its state combination is new or not. The first round with each kind of alarm is repeated three times at once, on top of the test cases; whether an alarm comes back at the same moments is settled later, cycle by cycle (below).
 
@@ -190,6 +190,8 @@ The three questions cover the life of a request and nothing beyond it: not the d
 | Reports `flushed` | All data of all requests so far is on the line |
 | Reports an amount | So many data units of the request are on the line |
 
+The adapter passes on only callbacks that end a request. A callback whose letter the contract names in none of its fields therefore counts as one that says "cut short".
+
 A return value speaks of some moment of its call, and a callback of the moment at which it comes. A statement is false if it holds at no such moment. If the data of a request ends during a call, its margin included, then both answers hold at some moment, and there is no verdict.
 
 A call takes effect at one moment between its entry and its return. A call in a callback can lie inside another call, and then either of the two can have come first. The oracle tries every order, and one that fits is enough. Only when the callback has told the end of a stop, the stop has come first.
@@ -219,7 +221,7 @@ A call takes effect at one moment between its entry and its return. A call in a 
 
 Besides these, `no reply` means that the firmware no longer answers. A round gets no verdict if the target could not store all notifications of the driver, and, for a method that judges by the capture, if the capture cannot be read.
 
-Some drivers tell the end of a request in two steps: first that they have taken all its data, so that the caller may go on, and later that the device has transferred everything. The contract names the callbacks of both steps (`taken`, `flushed`). A request that is reported as taken is no longer in work for question 2, whatever the line still does, and its data has to reach the line all the same.
+Some drivers tell the end of a request in two steps: first that they have taken all its data, so that the caller may go on, and later that the device has transferred everything. The contract names the callbacks of both steps (`taken`, `flushed`). A request that is reported as taken is no longer in work for a start, a stop and a query that answers idle, whatever the line still does; a query may still answer busy while its data moves. Its data has to reach the line all the same.
 
 The documentation does not say everything, and then there is no verdict:
 
@@ -228,7 +230,7 @@ The documentation does not say everything, and then there is no verdict:
 | A call that the documentation forbids at that moment, or of which it does not say what it does, such as a start while a timer runs | The adapter does not make it and returns -1000. The driver has said nothing |
 | What a stop does to the data unit that is on the line at that moment | It may be damaged, and an amount may count it or not |
 | What a stop does to data that the driver has reported as taken | It may be missing |
-| A value that is `null` in the contract | Nothing that needs it is judged. With `capacity` `null` an accepted start is never wrong, and a refused one only if no request is in work. If `reports` is `null`, the oracle tries its three readings, and one that fits is enough |
+| A value that is `null` in the contract | Nothing that needs it is judged. Without the return value of a refusal (`full`, or `idle` of a stop) an accepted call is never wrong. With `capacity` `null` an accepted start is never wrong, and a refused one only if no request is in work. If `reports` is `null`, the oracle tries its three readings, and one that fits is enough |
 
 ## Comparison of five methods
 
@@ -249,7 +251,7 @@ The three parts need to know what the device does with each request. Each method
 | State and Full | The placing of calls by key moments |
 | Theoretical and Full | Computed against measured, in placing and in judging; and saved cases |
 
-The computed timing is this: a request begins with its call and takes its size times the clock period; after an accepted stop the data unit that has begun completes, and no more follow. The device makes a clock from a whole number of CPU cycles, so a computed time can be off by half a cycle for each clock: 0.5 µs for 8 bytes. When during the call the data begins, theory does not say. The Theoretical method draws a random case and places one of its calls next to a computed key moment; for the length of a call it takes that of the last call of the same kind.
+The computed timing is this: a request begins with its call and takes the shortest time that `clocks` gives for its size, a fixed number of clock periods and a number for each data unit; after an accepted stop the data unit that has begun completes, and no more follow. The device makes a clock from a whole number of CPU cycles, so a computed time can be off by half a cycle for each clock: 0.5 µs for 8 bytes. When during the call the data begins, theory does not say. The Theoretical method draws a random case and places one of its calls next to a computed key moment; for the length of a call it takes that of the last call of the same kind.
 
 No method is judged by the evidence of another one. Whether an alarm is a problem of the driver is decided by the audit below, the same for every method, and the methods are compared by the problems that it confirms:
 
@@ -258,21 +260,21 @@ No method is judged by the evidence of another one. Whether an alarm is a proble
 | Problems found | Confirmed problems among the alarms of the method |
 | False alarms | Alarms of the method that are no problem |
 | Missed problems | Confirmed problems that the method did not report |
-| State coverage | State combinations that the method reached, as its own evidence tells them. The reports alone never show data that has not begun, or data still on the line after the driver told its end, so with them these combinations are not reached |
+| State coverage | State combinations that the method reached, as its own evidence tells them. By the reports alone the data of a request moves until its end is told and has ended after it, so only the cells S4, S8 and S9 are reached |
 | Tests to the first problem | Cases until the first alarm of the method that is a confirmed problem |
 
 ## Contract
 
 The fields are in README Section 3.1. Each field exists because one of the three questions, or the choice of the test cases, needs it. None describes the inside of a driver or a known problem.
 
-A language model writes the contract. It reads the interface documentation without the code of the driver, so a mistake in the code cannot get into the contract, and it gives a quotation for every value. The contract is used as the model wrote it. Two checks follow:
+A language model writes the contract. It reads what a caller of the driver can read: the documentation files, and of the source files the comments and declarations without the function bodies. The macros of the headers stay, and so do the bodies inside a C++ class, so some code comes with them (README Section 3.2). It gives a quotation for every value. The contract is used as the model wrote it. Two checks follow:
 
 | Check | Finds |
 |---|---|
 | `python -m host.contracts check` | A quotation that does not stand in the documentation, a wrong form |
 | Audit of the alarms | A wrong reading of the documentation: its alarms count as false alarms |
 
-The clock rates, the largest size and the shortest duration of a request are set by hand, as is the `signal` entry: they come from the format on the line and are no promise of the driver.
+The clock rates, the largest size and the shortest duration of a request are set by hand, as is the `signal` entry: they come from the format on the line and are no promise of the driver. The places in which a call can be made are set by hand too, for three drivers, each with its reason (`places_why` in `contracts/drivers.json`).
 
 ## From an alarm to a problem
 
@@ -282,6 +284,6 @@ The clock rates, the largest size and the shortest duration of a request are set
 | 2. The alarm comes back at the same moments, cycle by cycle | `python -m host.sweep` |
 | 3. A change of the driver alone removes it | One file in `patches` |
 | 4. With all patches of the driver no alarm is left | Campaign on the patched build |
-| 5. A program with nothing but the driver shows it too | `python -m host.minimal` |
+| 5. A program with nothing but the driver shows it too | `python -m host.minimal`: five drivers of the HAL, one course of calls (start, stop, stop, start) |
 
 One patch is one problem: each is the smallest change that removes its alarms, and none can be left out.

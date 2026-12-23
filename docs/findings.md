@@ -1,6 +1,6 @@
 # Findings
 
-Target STM32L496VET6, with the drivers and versions of README Section 2.2.
+Target STM32L496VET6, with the sources and drivers of README Sections 2.1 and 2.2.
 
 ## Comparison of the methods
 

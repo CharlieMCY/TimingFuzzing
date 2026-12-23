@@ -35,7 +35,7 @@ def cases(records):
 
 def write(path, records, build="zephyr-uart-tx-fixed", method="full", seed=1):
     head = {"build": build, "method": method, "seed": seed, "rounds": len(records), "image_sha256": "",
-            "observer_hz": 16000000}
+            "evidence": EVIDENCE[method], "observer_hz": 16000000}
     path.write_text("".join(json.dumps(r) + "\n" for r in [head, *records]))
     return str(path)
 
