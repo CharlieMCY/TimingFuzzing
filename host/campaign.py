@@ -65,7 +65,7 @@ IMAGES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))
 
 
 def adapter_of(build: str) -> str:
-    """`hal-spi-tx` for the build `hal-spi-tx-1.13.5`."""
+    """`hal-spi-tx` for the build `hal-spi-tx-head`."""
     return build.rsplit("-", 1)[0]
 
 
@@ -292,7 +292,7 @@ COMPARED = ["random", "theoretical", "observation", "state", "full"]
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("build", nargs="+", help="name of a build, for example hal-uart-tx-1.13.5")
+    parser.add_argument("build", nargs="+", help="name of a build, for example hal-uart-tx-head")
     parser.add_argument("--method", nargs="+", choices=METHODS, default=COMPARED)
     parser.add_argument("--seed", nargs="+", type=int, default=[1])
     parser.add_argument("--rounds", type=int, default=20000, help="test cases for each build, method and seed")

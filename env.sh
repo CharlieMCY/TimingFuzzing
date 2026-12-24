@@ -6,12 +6,13 @@ export LAB
 export WS="$LAB/.work/z1"
 export OUT="$LAB/build"
 export BOARD_ROOT="$LAB"
-export ZEPHYR_SDK_INSTALL_DIR="$LAB/.work/zephyr-sdk-0.17.0"
-export ZEPHYR_TOOLCHAIN_VARIANT=zephyr
-export SDKHOST="$ZEPHYR_SDK_INSTALL_DIR/sysroots/$(uname -m)-pokysdk-linux/usr"
-export OCD="$SDKHOST/bin/openocd"
-export OPENOCD_SCRIPTS="$SDKHOST/share/openocd/scripts"
-unset ZEPHYR_BASE Zephyr_DIR
+export ARM_TOOLCHAIN="$LAB/.work/arm-gnu-toolchain-15.2.rel1-$(uname -m)-arm-none-eabi"
+export ZEPHYR_TOOLCHAIN_VARIANT=gnuarmemb
+export GNUARMEMB_TOOLCHAIN_PATH="$ARM_TOOLCHAIN"
+export OPENOCD="$LAB/.work/xpack-openocd-0.12.0-7"
+export OCD="$OPENOCD/bin/openocd"
+export OPENOCD_SCRIPTS="$OPENOCD/openocd/scripts"
+unset ZEPHYR_BASE Zephyr_DIR ZEPHYR_SDK_INSTALL_DIR
 
 if [ -f "$LAB/.venv/bin/activate" ]; then
   source "$LAB/.venv/bin/activate"
@@ -28,7 +29,7 @@ fi
 # in WFI blocks a connection without reset.
 tgt_ocd() {
   "$OCD" -s "$OPENOCD_SCRIPTS" -f interface/stlink.cfg \
-    -c "adapter serial $TGT_SN" -c 'transport select hla_swd' -f "$TGT_CFG" \
+    -c "adapter serial $TGT_SN" -c 'transport select swd' -f "$TGT_CFG" \
     -c 'reset_config srst_only srst_nogate connect_assert_srst' \
     -c 'adapter srst pulse_width 20' -c 'adapter srst delay 100' \
     -c 'adapter speed 1000' "$@"
@@ -42,8 +43,8 @@ obs_stm32flash() {
 }
 
 case ":$PATH:" in
-  *":$ZEPHYR_SDK_INSTALL_DIR/arm-zephyr-eabi/bin:"*) ;;
-  *) export PATH="$ZEPHYR_SDK_INSTALL_DIR/arm-zephyr-eabi/bin:$PATH" ;;
+  *":$ARM_TOOLCHAIN/bin:"*) ;;
+  *) export PATH="$ARM_TOOLCHAIN/bin:$PATH" ;;
 esac
 
 cd "$LAB"

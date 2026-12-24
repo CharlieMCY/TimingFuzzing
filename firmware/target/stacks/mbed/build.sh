@@ -17,7 +17,7 @@ build="$OUT/$adapter-$version"
 copy="$build.src"
 mbed="$WS/mbed"
 tools="$LAB/.work/tools/mbed"
-arm="$ZEPHYR_SDK_INSTALL_DIR/arm-zephyr-eabi/bin/arm-zephyr-eabi"
+arm="$ARM_TOOLCHAIN/bin/arm-none-eabi"
 
 [ -x "$tools/bin/pack-manager" ] || { python3 -m venv "$tools" && "$tools/bin/pip" install -q -r "$here/requirements.txt"; }
 
@@ -43,7 +43,7 @@ export PYTHONPATH="$mbed/tools/python" PYTHONDONTWRITEBYTECODE=1 PYTHONHASHSEED=
     -Dmbed_tools:STRING="$tools/bin/python;-m;mbed_tools.cli.main" \
     -Dmemap:STRING=true -Dmbedhtrun:STRING=true -Dambiq_svl:STRING=true &&
   cmake --build "$build" --target image -j 2 &&
-  arm-zephyr-eabi-size "$build/image.elf"
+  arm-none-eabi-size "$build/image.elf"
 } > "$build.log" 2>&1 || { grep -E 'error|Error' -A 5 "$build.log" | head -n 40; exit 1; }
 grep -E 'warning:' "$build.log" | sort -u || true
 sha256sum "$build/image.hex"

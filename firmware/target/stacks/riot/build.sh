@@ -40,13 +40,13 @@ export PKG_SOURCE_LOCAL_STM32CMSIS="$copy/riot-packages/stm32cmsis/l4"
 export GIT_ALLOW_PROTOCOL=none # a package that is not here stops the build
 
 export LC_ALL=C CC_NOCOLOR=1 # RIOT links the object files in the order of sort
-export RIOTBASE="$copy/riot" BINDIRBASE="$build/bin" TARGET_ARCH_CORTEXM=arm-zephyr-eabi
+export RIOTBASE="$copy/riot" BINDIRBASE="$build/bin" TARGET_ARCH_CORTEXM=arm-none-eabi
 export LAB_TARGET="$target" LAB_ADAPTER="$adapter" LAB_VERSION="$version"
 {
   make -C "${LAB_PROGRAM:-$here/app}" -j 2 all &&
   cp "$build"/bin/*/*.elf "$build/image.elf" &&
   cp "$build"/bin/*/*.map "$build/image.map" &&
-  arm-zephyr-eabi-objcopy -O ihex "$build/image.elf" "$build/image.hex"
+  arm-none-eabi-objcopy -O ihex "$build/image.elf" "$build/image.hex"
 } > "$build.log" 2>&1 || { grep -E 'error|Error' -A 5 "$build.log" | head -n 40; exit 1; }
 rm -rf "$build/bin"
 

@@ -7,9 +7,7 @@
 # they are. The build needs kconfig-frontends: the installed package, or the one
 # that stacks/nuttx/tools.sh unpacks.
 # With LAB_PROGRAM, the folder of an application of NuttX with its board.c and its
-# defconfig, it builds that application in place of the bench, and with LAB_NUTTX, the
-# ending of other folders of sources such as -master, from $WS/nuttx-master and
-# $WS/nuttx-apps-master (firmware/minimal/build.sh).
+# defconfig, it builds that application in place of the bench (firmware/minimal/build.sh).
 set -euo pipefail
 adapter=$1 version=$2
 shift 2
@@ -27,7 +25,7 @@ fi
 rm -rf "$build" "$copy"
 mkdir -p "$build" "$copy"
 for tree in nuttx nuttx-apps; do
-  cp -al "$WS/$tree${LAB_NUTTX:-}" "$copy/$tree"
+  cp -al "$WS/$tree" "$copy/$tree"
   rm -rf "$copy/$tree/.git"
 done
 for patch in "$@"; do
@@ -54,13 +52,13 @@ run() {
 : > "$build.log"
 cd "$copy/nuttx"
 run tools/configure.sh -l -a ../nuttx-apps ../board/configs/bench
-run make -j 4 CROSSDEV=arm-zephyr-eabi-
+run make -j 4 CROSSDEV=arm-none-eabi-
 cp nuttx "$build/image.elf"
 cp nuttx.hex "$build/image.hex"
 cp .config "$build/config"
 
 # The build must not have changed the sources through a link.
-for tree in "nuttx${LAB_NUTTX:-}" "nuttx-apps${LAB_NUTTX:-}"; do
+for tree in nuttx nuttx-apps; do
   [ -z "$(git -C "$WS/$tree" status --porcelain)" ] ||
     { echo "$tree: the build changed $WS/$tree, see: git -C $WS/$tree status" >&2; exit 1; }
 done

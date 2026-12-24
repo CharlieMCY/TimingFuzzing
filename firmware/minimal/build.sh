@@ -19,20 +19,20 @@ hal-*)
   cp -r "$hal/Src" "$hal/Inc" "$build"
   cp "$hal/Inc/stm32l4xx_hal_conf_template.h" "$build/Inc/stm32l4xx_hal_conf.h"
   for patch in "$@"; do
-    patch -d "$build/Src" -p8 --no-backup-if-mismatch < "$patch"
+    patch -d "$build/Src" -p4 --no-backup-if-mismatch < "$patch"
   done
   sources=()
   for part in "" _cortex _dma _flash _flash_ex _gpio _pwr _pwr_ex _rcc _rcc_ex _uart _uart_ex _usart _usart_ex \
               _spi _spi_ex _can; do
     sources+=("$build/Src/stm32l4xx_hal$part.c")
   done
-  arm-zephyr-eabi-gcc -mcpu=cortex-m4 -mthumb -O2 -g -ffunction-sections -fdata-sections \
+  arm-none-eabi-gcc -mcpu=cortex-m4 -mthumb -O2 -g -ffunction-sections -fdata-sections \
     -DUSE_HAL_DRIVER -DSTM32L496xx -I "$here" -I "$build/Inc" -I "$device/Include" \
     -I "$WS/modules/hal/cmsis/CMSIS/Core/Include" -nostartfiles -Wl,--gc-sections -T "$here/hal.ld" \
     "$here/$driver/main.c" "${sources[@]}" "$device/Source/Templates/system_stm32l4xx.c" \
     "$device/Source/Templates/gcc/startup_stm32l496xx.s" -o "$build/image.elf" > "$build.log" 2>&1 ||
     { grep -E 'error|Error' -A 5 "$build.log" | head -n 40; exit 1; }
-  arm-zephyr-eabi-objcopy -O ihex "$build/image.elf" "$build/image.hex"
+  arm-none-eabi-objcopy -O ihex "$build/image.elf" "$build/image.hex"
   rm -rf "$build/Src" "$build/Inc"
   ;;
 zephyr-*)
@@ -51,16 +51,14 @@ zephyr-*)
   fi
   { ZEPHYR_BASE="$zephyr" cmake -G Ninja -S "$here/$driver" -B "$build" -DBOARD=pandora_stm32l496 \
       -DBOARD_ROOT="$BOARD_ROOT" -DZephyr_DIR="$zephyr/share/zephyr-package/cmake" \
-      -DZEPHYR_MODULES="$modules/hal/cmsis;$modules/hal/stm32" &&
+      -DZEPHYR_MODULES="$modules/hal/cmsis;$modules/hal/cmsis_6;$modules/hal/stm32;$modules/lib/picolibc" &&
     ZEPHYR_BASE="$zephyr" cmake --build "$build" -j 4; } > "$build.log" 2>&1 ||
     { grep -E 'error|Error' -A 5 "$build.log" | head -n 40; exit 1; }
   cp "$build/zephyr/zephyr.hex" "$build/image.hex"
   rm -rf "$build.src"
   ;;
 *)
-  # An application of another framework, built by the script of that framework. The
-  # program of NuttX is built with the newest NuttX, $WS/nuttx-master.
-  [ "${driver%%-*}" != nuttx ] || export LAB_NUTTX=-master
+  # An application of another framework, built by the script of that framework.
   LAB_PROGRAM="$here/$driver" exec "$here/../target/stacks/${driver%%-*}/build.sh" "minimal-$driver" "$version" "$@"
   ;;
 esac

@@ -10,7 +10,7 @@ if(NOT EXISTS ${HERE}/adapters/${ADAPTER}/adapter.c)
   message(FATAL_ERROR "Set ADAPTER to a folder in ${HERE}/adapters")
 endif()
 if(NOT LAB_VERSION MATCHES "^[a-z0-9.]+$")
-  message(FATAL_ERROR "Set LAB_VERSION to a label of a-z, 0-9 and dots, for example 1.13.5")
+  message(FATAL_ERROR "Set LAB_VERSION to a label of a-z, 0-9 and dots, for example head")
 endif()
 
 # A HAL adapter is one file; a Zephyr adapter also has its options and devicetree.

@@ -55,11 +55,11 @@ flags=(-mcpu=cortex-m4 -mthumb -O2 -g -ffunction-sections -fdata-sections -Wall 
 # The bench core is compiled as it is. Its main() gets the name bench_main: the
 # main() of this framework starts the HAL first (glue.c).
 {
-  arm-zephyr-eabi-gcc "${flags[@]}" -Dmain=bench_main -c "$target/core/bench.c" -o "$build/bench.o" &&
-  arm-zephyr-eabi-gcc "${flags[@]}" -nostartfiles -Wl,--gc-sections "-Wl,-Map=$build/image.map" -T "$here/link.ld" \
+  arm-none-eabi-gcc "${flags[@]}" -Dmain=bench_main -c "$target/core/bench.c" -o "$build/bench.o" &&
+  arm-none-eabi-gcc "${flags[@]}" -nostartfiles -Wl,--gc-sections "-Wl,-Map=$build/image.map" -T "$here/link.ld" \
     "$build/bench.o" "${sources[@]}" -o "$build/image.elf" &&
-  arm-zephyr-eabi-objcopy -O ihex "$build/image.elf" "$build/image.hex" &&
-  arm-zephyr-eabi-size "$build/image.elf"
+  arm-none-eabi-objcopy -O ihex "$build/image.elf" "$build/image.hex" &&
+  arm-none-eabi-size "$build/image.elf"
 } > "$build.log" 2>&1 || { grep -E 'error|Error' -A 5 "$build.log" | head -n 40; exit 1; }
 grep -E 'warning:' "$build.log" | sort -u || true
 sha256sum "$build/image.hex"

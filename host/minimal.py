@@ -1,6 +1,6 @@
 """Run a minimal program on the target and print what it writes (README Section 5.4).
 
-    python -m host.minimal <build>...          for example hal-uart-tx-1.13.6 hal-uart-tx-1.13.6.p1
+    python -m host.minimal <build>...          for example hal-uart-tx-head hal-uart-tx-head.p1
 
 Flashes $OUT/minimal-<build>/image.hex and prints the lines that the program writes to
 its console, the serial port of the target at 115200 baud, up to the line `done`.
@@ -20,9 +20,9 @@ DONE = "done"
 
 
 def lines(port, wait: float) -> list[str]:
-    """The lines of a program up to `done`. `wait`: longest time without a line, in seconds."""
-    while port.read_line(wait) != "":       # what the pin shows while the chip starts, then an empty line
-        pass
+    """The lines of a program up to `done`. `wait`: longest time without a line, in seconds.
+    A program writes an empty line before its own lines and none among them; what comes
+    before that line is what the pin shows while the chip starts, or what its framework writes."""
     found = []
     while True:
         line = port.read_line(wait)
@@ -30,11 +30,13 @@ def lines(port, wait: float) -> list[str]:
             return found
         if line:
             found.append(line)
+        else:
+            found = []
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("build", nargs="+", help="name of a build without `minimal-`, for example hal-uart-tx-1.13.6")
+    parser.add_argument("build", nargs="+", help="name of a build without `minimal-`, for example hal-uart-tx-head")
     parser.add_argument("--wait", type=float, default=120, help="longest time without a line, in seconds")
     args = parser.parse_args()
     for build in args.build:

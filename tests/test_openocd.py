@@ -33,7 +33,7 @@ while True:
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 PROBE_ARGS = ["-s", "/scripts", "-f", "interface/stlink.cfg", "-c", "adapter serial SN1",
-              "-c", "transport select hla_swd", "-f", "target/stm32l4x.cfg",
+              "-c", "transport select swd", "-f", "target/stm32l4x.cfg",
               "-c", "reset_config srst_only srst_nogate connect_assert_srst",
               "-c", "adapter srst pulse_width 20", "-c", "adapter srst delay 100",
               "-c", "adapter speed 1000"]

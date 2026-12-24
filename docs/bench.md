@@ -5,23 +5,24 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | Stage | README sections | State |
 |---|---|---|
 | Platform, installation and wiring | 1 | Done for both boards |
-| Drivers, versions and images | 2 | Done: 27 drivers of eight frameworks (Zephyr, STM32Cube HAL, ChibiOS, CMSIS-Driver, RT-Thread, NuttX, RIOT, Mbed OS), 27 images, each driver with a decoder for its output |
-| Observer firmware | 2.4 | Done: flashed, captures the marker and the lines of the driver under test |
-| Check of the bench | 2.5 | Done |
-| Contracts | 3 | Done: 27 contracts, written by a language model |
-| Comparison | 4 | The five methods have run on the 27 drivers, 600 cases each, seed 1 (`results/comparison/600-cases-seed-1`) |
+| Drivers and sources | 2 | 27 drivers of eight frameworks (Zephyr, STM32Cube HAL, ChibiOS, CMSIS-Driver, RT-Thread, NuttX, RIOT, Mbed OS), each with an adapter and a decoder for its output. The sources are the heads of the repositories on 2026-12-24; the bench firmware is not yet built on them |
+| Observer firmware | 2.4 | Built with Arm's GNU toolchain 15.2.Rel1 and flashed on 2026-12-24, written and verified. Not yet checked with a capture |
+| Check of the bench | 2.5 | Not done on the present sources |
+| Contracts | 3 | 27 contracts, written by a language model from earlier sources. To be written again from the present ones: the quotations of the five Zephyr contracts are no longer found |
+| Comparison | 4 | Not run on the present sources |
 | Audit | 5 | Not done |
+| Minimal programs | 5.4 | All ten built and run on the present sources on 2026-12-24 |
 
 ## Section 1: platform, installation and wiring
 
 | Item | State |
 |---|---|
-| Host | Ubuntu 22.04.5 LTS, kernel 5.15.0-125-generic, VMware virtual machine, aarch64, 4 cores, 3.8 GiB RAM, Python 3.10.12 |
+| Host | Ubuntu 22.04.5 LTS, kernel 5.15.0-125-generic, VMware virtual machine, aarch64, 4 cores, 3.8 GiB RAM |
 | Board | Alientek Pandora, STM32L496VET6: DEV_ID `0x461`, Rev B, LQFP100, 512 KB dual-bank Flash, RDP level 0 |
 | Probe | On-board ST-LINK/V2-1, firmware V2J27M15, USB `0483:374b`, serial `0701061F3030161332303030`, whole device passed through to the virtual machine |
-| Packages | cmake `3.22.1-1ubuntu1.22.04.2`, ninja `1.10.1`, python3-dev and python3-venv `3.10.6-1~22.04.1`, stm32flash `0.5+git20200914+2b0f078-1` (observer only) |
-| Python environment | 40 packages of `configs/python-versions.txt`, equal to `pip freeze` |
-| Zephyr SDK 0.17.0 | Archives `sha256sum -c` OK; `arm-zephyr-eabi-gcc` 12.2.0; OpenOCD `0.11.0+dev-00728-gb6f95a16c-dirty` |
+| Packages | ninja `1.10.1`, stm32flash `0.5+git20200914+2b0f078-1` (observer only) |
+| Python environment | Python 3.12.16 below `.work`, 53 packages of `configs/python-versions.txt`, equal to `pip freeze`, CMake 4.5.1 among them |
+| Toolchain | Arm GNU Toolchain 15.2.Rel1, archive `sha256sum -c` OK: `arm-none-eabi-gcc` 15.2.1 with newlib. xPack OpenOCD `0.12.0+dev-02228-ge5888bda3` |
 | `configs/90-bench-serial.rules` | Both serial ports carry `ID_MM_DEVICE_IGNORE=1`, and ModemManager 1.20.0 leaves them alone. Without the rule it writes to both ports 2.5 s after they appear |
 | `TGT` | `/dev/serial/by-id/usb-STMicroelectronics_STM32_STLink_0701061F3030161332303030-if02` → `/dev/ttyACM0` |
 | Zephyr board | `pandora_stm32l496` in `boards/alientek/pandora_stm32l496`, 80 MHz from the HSI PLL, derived from the Zephyr Pandora board files |
@@ -29,12 +30,13 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | Factory firmware | `runs/pandora/factory-flash-20261215.bin`, 524288 bytes, SHA-256 `f0282804b2d0304eb7b292411606445ef924e8745142b77921457c1cc1ed6b9a` (not in the repository) |
 | Target serial port | Can stop taking data after hours of use. Unplugging and plugging in the USB cable restores it |
 
-## Section 2: drivers, versions and images
+## Section 2: drivers and sources
 
 | Item | State |
 |---|---|
-| HAL 1.13.5 | 18 of the 21 HAL source files that the `hal-` and `zephyr-` images compile equal ST's tag `v1.13.5`. `hal_stm32` changes the other three: white space in `stm32l4xx_hal_cortex.c` and `stm32l4xx_hal_irda.c`, and an earlier parameter check in three receive functions of `stm32l4xx_hal_spi.c` that no adapter calls |
-| Difference of `before` and `fixed` | `drivers/serial/uart_stm32.c` only: `before` clears `data->dma_tx.buffer_length` in `uart_stm32_dma_tx_cb()` |
+| Sources | The 24 lines of `firmware/sources.sh`: the heads of the repositories on 2026-12-24 at 05:14 UTC, the two CMSIS repositories at 05:30 UTC, and the commits that these heads name for their parts. All unmodified |
+| Zephyr board | The node of the flash chip follows the binding of the present Zephyr (`size` in bits) |
+| Build options added for the compiler | RT-Thread: the pointer type mismatch in `drv_tim.c`, an error since GCC 14, stays a warning. Zephyr: the toolchain variant `gnuarmemb`, with picolibc built from its module |
 
 ## Section 3: contracts
 

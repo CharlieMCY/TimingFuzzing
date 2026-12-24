@@ -15,11 +15,11 @@ build() {   # <adapter> <version> [<patch>...]
 }
 
 only=("$@")
-for adapter in zephyr-{uart-tx,can-tx,spi,counter,dma}; do build $adapter fixed; done
-for adapter in hal-{uart-tx,usart-tx,irda-tx,smartcard-tx,spi-tx,spi-txrx,can-tx,dma}; do build $adapter 1.13.5; done
-for adapter in chibios-{spi,uart-tx,can-tx}; do build $adapter 21.11.5; done
-for adapter in cmsis-{usart-tx,spi}; do build $adapter 1.5.0; done
-for adapter in rtthread-{uart-tx,timer}; do build $adapter 5.3.0; done
-for adapter in nuttx-{oneshot,timer}; do build $adapter 13.1.1; done
-for adapter in riot-{can-tx,timer}; do build $adapter 2026.10; done
-for adapter in mbed-{uart-tx,spi,can-tx}; do build $adapter 7.1.0; done
+for adapter in zephyr-{uart-tx,can-tx,spi,counter,dma}; do build $adapter head; done
+for adapter in hal-{uart-tx,usart-tx,irda-tx,smartcard-tx,spi-tx,spi-txrx,can-tx,dma}; do build $adapter head; done
+for adapter in chibios-{spi,uart-tx,can-tx}; do build $adapter head; done
+for adapter in cmsis-{usart-tx,spi}; do build $adapter head; done
+for adapter in rtthread-{uart-tx,timer}; do build $adapter head; done
+for adapter in nuttx-{oneshot,timer}; do build $adapter head; done
+for adapter in riot-{can-tx,timer}; do build $adapter head; done
+for adapter in mbed-{uart-tx,spi,can-tx}; do build $adapter head; done

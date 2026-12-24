@@ -44,7 +44,7 @@ class Probe:
     def base_args(self) -> list[str]:
         """OpenOCD arguments that select this probe, its chip and the connection."""
         args = [self.ocd, "-s", self.scripts, "-f", "interface/stlink.cfg",
-                "-c", f"adapter serial {self.serial}", "-c", "transport select hla_swd",
+                "-c", f"adapter serial {self.serial}", "-c", "transport select swd",
                 "-f", self.target_cfg]
         if self.srst:
             args += ["-c", "reset_config srst_only srst_nogate connect_assert_srst",

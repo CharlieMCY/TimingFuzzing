@@ -35,8 +35,8 @@ fi
 cp -r "$here/bsp" "$build/bsp"
 options="${LAB_PROGRAM:-$here/../../adapters/$adapter}/rtconfig.h"
 [ ! -e "$options" ] || sed -i "/^#endif/e cat '$options'" "$build/bsp/rtconfig.h"
-(cd "$build/bsp" && RTT_ROOT="$rtthread" RTT_PACKAGES="$packages" RTT_CC=gcc RTT_CC_PREFIX=arm-zephyr-eabi- \
-  RTT_EXEC_PATH="$ZEPHYR_SDK_INSTALL_DIR/arm-zephyr-eabi/bin" LAB_TARGET="$(realpath "$here/../..")" \
+(cd "$build/bsp" && RTT_ROOT="$rtthread" RTT_PACKAGES="$packages" RTT_CC=gcc RTT_CC_PREFIX=arm-none-eabi- \
+  RTT_EXEC_PATH="$ARM_TOOLCHAIN/bin" LAB_TARGET="$(realpath "$here/../..")" \
   LAB_ADAPTER="$adapter" LAB_VERSION="$version" LAB_PROGRAM="${LAB_PROGRAM:-}" "$tools/bin/scons" -j 4) > "$build.log" 2>&1 ||
   { grep -E 'error|Error' -A 5 "$build.log" | head -n 40; exit 1; }
 cp "$build/bsp/rt-thread.elf" "$build/image.elf"

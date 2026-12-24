@@ -2,7 +2,7 @@
 
 Messages between the host and the two boards. They are the same for every driver.
 
-Each target firmware build tests one driver. Its build name, `<adapter>-<version>`, is the second field of the target's `PING` reply: for example `hal-spi-tx-1.13.5`. The adapter (a folder in `firmware/target/adapters`) defines the calls and the letters of the notifications.
+Each target firmware build tests one driver. Its build name, `<adapter>-<version>`, is the second field of the target's `PING` reply: for example `hal-spi-tx-head`. The adapter (a folder in `firmware/target/adapters`) defines the calls and the letters of the notifications.
 
 ## Ports and signals
 
@@ -62,7 +62,7 @@ Values are examples.
 
 | Board | Request | Reply | Meaning |
 |---|---|---|---|
-| Target | `PING` | `T 2 hal-spi-tx-1.13.5 80000000` | Version of the messages of this board, build name, CPU frequency in Hz |
+| Target | `PING` | `T 2 hal-spi-tx-head 80000000` | Version of the messages of this board, build name, CPU frequency in Hz |
 | Target | `RUN 13 312500 3000 0:8:0:0,1:0:9000:500` | `R 13 2 …` | Round ID, clock rate in Hz (1 to 80000000), settle time in µs (at most 1000000), 1 to 9 calls as `call:size:gap:masked`. Call: index in the adapter's list. Size: 0 to 256 units. Gap: CPU cycles, at most 80000000. Masked: cycles at the end of the gap with interrupts off, at most the gap, 0 for none, or `c` for a call in a callback, not for the first call. The driver gets the clock rate only when it differs from that of the round before |
 | Target | `MARK 1` or `MARK 0` | `OK` | Sets the marker level |
 | Target | `RESET` | `OK` | Restarts the firmware after the reply |

@@ -37,7 +37,7 @@ run() {
 ZEPHYR_BASE="$zephyr" run cmake -G Ninja -S "$here" -B "$build" \
   -DBOARD=pandora_stm32l496 -DBOARD_ROOT="$BOARD_ROOT" -DADAPTER="$adapter" -DLAB_VERSION="$version" \
   -DZephyr_DIR="$zephyr/share/zephyr-package/cmake" \
-  -DZEPHYR_MODULES="$modules/hal/cmsis;$modules/hal/stm32"
+  -DZEPHYR_MODULES="$modules/hal/cmsis;$modules/hal/cmsis_6;$modules/hal/stm32;$modules/lib/picolibc"
 ZEPHYR_BASE="$zephyr" run cmake --build "$build" -j 4
 grep -E 'warning:' "$build.log" | sort -u || true
 sha256sum "$build/zephyr/zephyr.hex"

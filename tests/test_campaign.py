@@ -33,7 +33,7 @@ def cases(records):
     return [(r["speed"], r["steps"]) for r in records if r["by"] != "retest"]
 
 
-def write(path, records, build="zephyr-uart-tx-fixed", method="full", seed=1):
+def write(path, records, build="zephyr-uart-tx-head", method="full", seed=1):
     head = {"build": build, "method": method, "seed": seed, "rounds": len(records), "image_sha256": "",
             "evidence": EVIDENCE[method], "observer_hz": 16000000}
     path.write_text("".join(json.dumps(r) + "\n" for r in [head, *records]))
@@ -53,24 +53,24 @@ def test_parse():
 def test_an_archived_image_is_used_when_there_is_no_build(tmp_path, monkeypatch):
     monkeypatch.setenv("OUT", str(tmp_path / "build"))
     monkeypatch.setattr(campaign, "IMAGES", str(tmp_path))
-    built, archived = tmp_path / "build/hal-dma-1.13.5/zephyr/zephyr.hex", tmp_path / "hal-dma-1.13.5.hex"
-    assert campaign.image_of("hal-dma-1.13.5") == str(built)
+    built, archived = tmp_path / "build/hal-dma-head/zephyr/zephyr.hex", tmp_path / "hal-dma-head.hex"
+    assert campaign.image_of("hal-dma-head") == str(built)
     archived.touch()
-    assert campaign.image_of("hal-dma-1.13.5") == str(archived)
+    assert campaign.image_of("hal-dma-head") == str(archived)
     built.parent.mkdir(parents=True)
     built.touch()
-    assert campaign.image_of("hal-dma-1.13.5") == str(built)
+    assert campaign.image_of("hal-dma-head") == str(built)
 
 
 def test_the_build_of_another_framework_is_found(tmp_path, monkeypatch):
     monkeypatch.setenv("OUT", str(tmp_path / "build"))
     monkeypatch.setattr(campaign, "IMAGES", str(tmp_path))
-    built, archived = tmp_path / "build/chibios-spi-21.11.5/image.hex", tmp_path / "chibios-spi-21.11.5.hex"
+    built, archived = tmp_path / "build/chibios-spi-head/image.hex", tmp_path / "chibios-spi-head.hex"
     archived.touch()
-    assert campaign.image_of("chibios-spi-21.11.5") == str(archived)
+    assert campaign.image_of("chibios-spi-head") == str(archived)
     built.parent.mkdir(parents=True)
     built.touch()
-    assert campaign.image_of("chibios-spi-21.11.5") == str(built)
+    assert campaign.image_of("chibios-spi-head") == str(built)
 
 
 # ---- the campaign -----------------------------------------------------------
@@ -106,11 +106,11 @@ def test_the_firmware_starts_again_before_every_round():
 
 def test_a_damaged_reset_is_sent_again(board):
     board_fd, path = board
-    replies = {"RESET": ["ERR 0 RX_ERROR", "OK"], "PING": [f"T 2 hal-uart-tx-1.13.5 {CPU}"]}
+    replies = {"RESET": ["ERR 0 RX_ERROR", "OK"], "PING": [f"T 2 hal-uart-tx-head {CPU}"]}
     answer = lambda request: (seal(replies[request].pop(0)) + "\n").encode()
     with fake_board(board_fd, answer) as seen, Port(path, quiet=0.05) as port:
         target = campaign.Target.__new__(campaign.Target)
-        target.build, target.port, target.board = "hal-uart-tx-1.13.5", port, Board(port)
+        target.build, target.port, target.board = "hal-uart-tx-head", port, Board(port)
         target.restart()
     assert seen.requests == ["RESET", "RESET", "PING"]
 
@@ -119,12 +119,12 @@ def test_a_round_whose_reply_was_lost_runs_again_after_a_restart(board):
     """The round may have run before its R line was lost: the driver starts
     afresh before the round is sent again."""
     board_fd, path = board
-    ping = seal(f"T 2 hal-uart-tx-1.13.5 {CPU}")
+    ping = seal(f"T 2 hal-uart-tx-head {CPU}")
     replies = {"RUN": ["R 1 1 0 5 0 0 0 0 *0000", seal("R 1 1 0 5 0 0 0 0")], "PING": [ping, ping], "RESET": [seal("OK")]}
     answer = lambda request: (replies[request.split()[0]].pop(0) + "\n").encode()
     with fake_board(board_fd, answer) as seen, Port(path, quiet=0.05) as port:
         target = campaign.Target.__new__(campaign.Target)
-        target.build, target.port, target.board = "hal-uart-tx-1.13.5", port, Board(port)
+        target.build, target.port, target.board = "hal-uart-tx-head", port, Board(port)
         target.round_id, target.observer = 0, None
         reply, capture = target.run(115200, 1000, [(0, 8, 0, 0)], observe=False)
     assert [request.split()[0] for request in seen.requests] == ["RUN", "PING", "RESET", "PING", "RUN"]
@@ -318,12 +318,12 @@ def test_the_tables(results):
 
 def test_rounds_without_evidence_are_counted_apart(tmp_path):
     seen = run(Bench(watch=False), "observation", rounds=50)
-    s = report.summarize([write(tmp_path / "blind.jsonl", seen, method="observation")])["zephyr-uart-tx-fixed", "observation"]
+    s = report.summarize([write(tmp_path / "blind.jsonl", seen, method="observation")])["zephyr-uart-tx-head", "observation"]
     assert (s.rounds, dict(s.blind), s.alarms) == (50, {"no capture": 50}, 0)
-    assert report.tables({("zephyr-uart-tx-fixed", "observation"): s})[-1] == \
-        "zephyr-uart-tx-fixed, observation, no evidence: no capture (50)"
+    assert report.tables({("zephyr-uart-tx-head", "observation"): s})[-1] == \
+        "zephyr-uart-tx-head, observation, no evidence: no capture (50)"
     software = run(Bench(watch=False), "random", rounds=50)
-    s = report.summarize([write(tmp_path / "software.jsonl", software, method="random")])["zephyr-uart-tx-fixed", "random"]
+    s = report.summarize([write(tmp_path / "software.jsonl", software, method="random")])["zephyr-uart-tx-head", "random"]
     assert (s.rounds, dict(s.blind)) == (50, {})                    # it needs no capture
 
 
@@ -337,8 +337,8 @@ and its call returns 120 cycles before that."""
 def test_audit_shows_both_boards_and_every_source(monkeypatch):
     reply, capture = Bench(free=300).run(115200, 1000, NARROW)
     record = {"by": "time", "speed": 115200, "steps": NARROW, "reply": reply, "wire": capture}
-    text = audit.describe("zephyr-uart-tx-before", 7, record).splitlines()
-    assert text[:3] == ["zephyr-uart-tx-before, line 7, time: 115200 Hz, 694.444 cycles per clock",
+    text = audit.describe("zephyr-uart-tx-head", 7, record).splitlines()
+    assert text[:3] == ["zephyr-uart-tx-head, line 7, time: 115200 Hz, 694.444 cycles per clock",
                         "     cycle  call",
                         "        25  1  uart_tx, 8 units"]
     assert text[3].endswith("line: data unit 1 of call 1 begins") and abs(int(text[3].split()[0]) - 65) < 20
@@ -356,9 +356,9 @@ def test_audit_shows_both_boards_and_every_source(monkeypatch):
     ends = [line.split() for line in text if "line: data unit" in line and " ends, " in line]
     assert [(words[7], words[4], words[-2]) for words in ends] == [("1", "8", "27"), ("2", "1", "20"), ("4", "8", "69")]
     assert abs(int(ends[0][0]) - 55621) < 27                # the line is done with call 1 after call 2 has returned
-    assert audit.describe("zephyr-uart-tx-before", 7, {**record, "wire": None}).splitlines()[-1] == \
+    assert audit.describe("zephyr-uart-tx-head", 7, {**record, "wire": None}).splitlines()[-1] == \
         "  -> by the capture: no evidence, no capture"
-    dead = audit.describe("zephyr-uart-tx-before", 8, {**record, "reply": None})
+    dead = audit.describe("zephyr-uart-tx-head", 8, {**record, "reply": None})
     assert dead.endswith("  uart_tx, 8 units, 200000 cycles after the last return\n  -> no reply")
 
 
