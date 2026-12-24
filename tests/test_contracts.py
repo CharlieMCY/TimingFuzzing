@@ -6,7 +6,7 @@ import os
 import pytest
 
 from host import contracts
-from host.contracts import CONTRACTS, DRIVERS, answer_of, contract_of, documentation, faults, lines_of, places
+from host.contracts import BENCH, CONTRACTS, DRIVERS, answer_of, contract_of, documentation, faults, lines_of, places
 
 SOURCE = """\
 #define BLOCK(x) do { x; } while (0)
@@ -55,7 +55,8 @@ def tape(tmp_path, monkeypatch):
     """An invented driver with one call and its documentation."""
     (tmp_path / "tape.c").write_text(SOURCE)
     monkeypatch.setenv("WS", str(tmp_path))
-    monkeypatch.setitem(DRIVERS, "tape", {"documentation": ["tape.c"], "speeds": [1000], "most": 4, "clocks": [1, 2]})
+    monkeypatch.setitem(DRIVERS, "tape", {"documentation": ["tape.c"]})
+    monkeypatch.setitem(BENCH, "tape", {"speeds": [1000], "most": 4, "clocks": [1, 2]})
     monkeypatch.setattr(contracts, "adapter", lambda driver: "const adapter_call adapter_calls[] = { tx };\n"
                                                              "HAL_NOTE('C', Tape_Done, Handle)\n")
     return str(tmp_path / "tape.c")
@@ -89,7 +90,7 @@ def test_a_repeated_passage_is_taken_from_the_function(tape):
 
 
 def test_an_answer_becomes_a_contract(tape):
-    contract = contract_of(ANSWER, DRIVERS["tape"])
+    contract = contract_of(ANSWER, BENCH["tape"])
     assert (contract.calls[0].ok, contract.calls[0].full, contract.calls[0].most) == (0, None, 4)
     assert (contract.whole, contract.capacity, contract.duration(3), contract.speeds) == ("C", None, 7, (1000,))
 

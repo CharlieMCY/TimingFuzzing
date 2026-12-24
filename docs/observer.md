@@ -16,7 +16,7 @@ The wiring and the installation are in README Sections 1.2 and 1.6, the requests
 | Channel 1, PC6, TIM3_CH1 | Output of the driver under test | PB10: USART3 TX, SPI2 clock, TIM2 output, or a pin that a DMA transfer writes |
 | Channel 2, PC7, TIM3_CH2 | Marker | PB12 |
 | Channel 3, PC8, TIM3_CH3 | Second line of the output | PB15: SPI2 data |
-| Channel 4, PC9, TIM3_CH4 | Output of the driver under test | PB9: CAN1 transmit, or TIM4 output |
+| Channel 4, PC9, TIM3_CH4 | Output of the driver under test | PB9: CAN1 transmit |
 
 A round captures the marker and the lines of its driver. `ARM` names them, each with the level at which its line rests; the other inputs are neither captured nor pulled.
 
@@ -30,7 +30,7 @@ A driver does not drive its line all the time: an open-drain line is high by a p
 | The adapter gives a pin that the driver can let go a pull to the same level | Two pulls against each other leave the line between the levels. Then every edge of the marker tips it |
 | A line on channel 3 or 4 rests high | The Apollo board pulls PC8 and PC9 up by itself: they are also data lines of its card slot |
 
-The resting level of each line of a signal is in `REST` of [host/wire.py](../host/wire.py): high for `uart`, `can` and `burst`, low for `irda`, `during`, `halves` and the clock of `spi`. The data line of `spi` has no level of its own while the device is off; it is on channel 3 and so rests high.
+The resting level of each line of a signal is in `REST` of [host/wire.py](../host/wire.py): high for `uart` and `can`, low for `irda`, `during`, `halves` and the clock of `spi`. The data line of `spi` has no level of its own while the device is off; it is on channel 3 and so rests high.
 
 ## Capture
 
@@ -55,7 +55,7 @@ The resting level of each line of a signal is in `REST` of [host/wire.py](../hos
 | Edges | `edges` | Level at the start and tick of each edge, for each channel. A flag or a number of edges that does not fit the levels makes the capture unusable |
 | Time | `Clock` | CPU cycles of the target for each tick, interpolated between the marker edges, whose times the target has noted. The capture is unusable if the marker does not show two edges for each call, or if the time between two edges and between their notes differs by more than 20 cycles and 0.1 %, or if the marker does not start low |
 | Margin | `Clock.margin` | What a time can be off by: 15 cycles at a marker edge, and 0.1 % of the distance to the nearest marker edge more, because the oscillators of the two boards wander against each other |
-| Data units | `DECODERS` | The decoder named by the `signal` entry of the driver in `contracts/drivers.json` turns the edges of the output into data units. It adds to the margin what its own computation can be off by: for the end of a UART frame half a cycle for each bit, 5 cycles for a frame of 10 bits. A unit whose end is an edge of the line, and not computed from its begin, takes the larger margin of its two ends |
+| Data units | `DECODERS` | The decoder named by the `signal` entry of the driver in `configs/bench.json` turns the edges of the output into data units. It adds to the margin what its own computation can be off by: for the end of a UART frame half a cycle for each bit, 5 cycles for a frame of 10 bits. A unit whose end is an edge of the line, and not computed from its begin, takes the larger margin of its two ends |
 
 | `code` | Lines | A data unit |
 |---|---|---|
@@ -63,16 +63,17 @@ The resting level of each line of a signal is in `REST` of [host/wire.py](../hos
 | `irda` | One | The same frame as pulses: a bit that is 0 is a pulse of 3/16 of the bit time, which begins `lead` bit times into the bit. The USART of the STM32L4 gives it after 1/16 |
 | `spi` | Clock and data | Eight clock pulses in a row; the data is taken at each rising edge, the highest bit first |
 | `can` | One | One data byte of a frame. The units of a frame cover it from its first bit to the end of frame; stuffed bits are left out, and the check sum is verified |
-| `during` | One | A time in which the line is high: the device has a request to work on. With `pause`, the line can fall for so many clocks in between: a timer that loads its time again lets it |
-| `burst` | One | A row of changes, one every `half` clocks: the device has a request to work on. Otherwise the line stands still |
+| `during` | One | A time in which the line is high: the device has a request to work on |
+| `laps` | One | The same reading, for a timer whose counter goes round and whose line is high while the counter is not 0: the line falls for one clock when the driver sets the counter back after it has started it, and again when the time has run out; then the counter counts on until the driver switches it off. A request so has up to three highs |
 | `halves` | One | A pulse and the pause after it, `unit` clocks in all: the line is set at the begin of each data unit and cleared in its middle. The falling edge counts the unit, so a unit shows also when the line was left high before it |
 
-The units of the first four carry the data of the request and so name it. The units of `during`, `burst` and `halves` carry none, so their time tells whose they are (`put` in [host/rounds.py](../host/rounds.py)):
+The units of the first four carry the data of the request and so name it. The units of `during`, `laps` and `halves` carry none, so their time tells whose they are (`put` in [host/rounds.py](../host/rounds.py)):
 
 | `code` | A unit is | It belongs to |
 |---|---|---|
 | `halves` | One data unit | The oldest accepted request that still lacks a unit, and that no stop has ended before |
-| `during`, `burst` | All the time in which the device works on a request | The last request accepted before it. It stands for as many data units as this time has room for, by the shortest duration of the contract, counted from the entry of the call |
+| `during` | All the time in which the device works on a request | The last request accepted before it. It stands for as many data units as this time has room for, by the shortest duration of the contract, counted from the entry of the call |
+| `laps` | One of up to three highs of a request | The last request accepted before it. Of the highs of one request the second is all the time in which the device works on it, or the only one; it is read as a unit of `during`, and the others are left out |
 
 Another kind of output is one more decoder in `DECODERS`, with the resting levels of its lines in `REST`, its form in `FORMS` if its units carry no data, and a `signal` entry that names it.
 

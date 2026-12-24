@@ -1,0 +1,106 @@
+{
+  "zephyr-uart-tx": {
+    "speeds": [115200, 921600], "most": 256, "clocks": [0, 10], "why": "8N1: 10 bits per byte",
+    "signal": {"code": "uart", "frame": 10}
+  },
+  "zephyr-spi": {
+    "speeds": [312500, 625000], "most": 256, "clocks": [0, 8], "why": "8 bits per byte",
+    "signal": {"code": "spi", "lines": [1, 3]}
+  },
+  "zephyr-can-tx": {
+    "speeds": [500000, 1000000], "most": 8, "clocks": [44, 8], "why": "a frame has 44 bits and 8 for each byte; stuff bits come on top",
+    "signal": {"code": "can", "lines": [4]}
+  },
+  "zephyr-counter": {
+    "speeds": [1000000], "most": 256, "clocks": [-1, 4], "why": "a unit is 4 ticks, the first tick can come at once",
+    "signal": {"code": "during"}
+  },
+  "zephyr-dma": {
+    "speeds": [80000000], "most": 256, "clocks": [0, 320], "why": "a unit is 64 words of 5 cycles each, as measured on the pin",
+    "signal": {"code": "halves", "unit": 320}
+  },
+  "hal-uart-tx": {
+    "speeds": [115200, 921600], "most": 256, "clocks": [0, 10], "why": "8N1: 10 bits per byte",
+    "signal": {"code": "uart", "frame": 10}
+  },
+  "hal-usart-tx": {
+    "speeds": [115200, 921600], "most": 256, "clocks": [0, 10], "why": "8N1: 10 bits per byte",
+    "signal": {"code": "uart", "frame": 10}
+  },
+  "hal-irda-tx": {
+    "speeds": [57600, 115200], "most": 256, "clocks": [0, 10], "why": "8N1: 10 bits per byte, at most 115200 baud",
+    "signal": {"code": "irda", "lead": 0.0625}
+  },
+  "hal-smartcard-tx": {
+    "speeds": [57600, 115200], "most": 256, "clocks": [-0.5, 12], "why": "8E1.5: 11.5 bits per byte and half a bit before the next byte; the open-drain line rises in 0.7 us, too slowly for a faster clock",
+    "signal": {"code": "uart", "frame": 11.5, "bits": 9, "parity": "even"}
+  },
+  "hal-spi-tx": {
+    "speeds": [312500, 625000], "most": 256, "clocks": [0, 8], "why": "8 bits per byte",
+    "signal": {"code": "spi", "lines": [1, 3]}
+  },
+  "hal-spi-txrx": {
+    "speeds": [312500, 625000], "most": 256, "clocks": [0, 8], "why": "8 bits per byte",
+    "signal": {"code": "spi", "lines": [1, 3]}
+  },
+  "hal-can-tx": {
+    "speeds": [500000, 1000000], "most": 8, "clocks": [44, 8], "why": "a frame has 44 bits and 8 for each byte; stuff bits come on top",
+    "signal": {"code": "can", "lines": [4]}
+  },
+  "hal-dma": {
+    "speeds": [80000000], "most": 256, "clocks": [0, 320], "why": "a unit is 64 words of 5 cycles each, as measured on the pin",
+    "signal": {"code": "halves", "unit": 320}
+  },
+  "chibios-spi": {
+    "speeds": [312500, 625000], "most": 256, "clocks": [0, 8], "why": "8 bits per byte",
+    "signal": {"code": "spi", "lines": [1, 3]}
+  },
+  "chibios-uart-tx": {
+    "speeds": [115200, 921600], "most": 256, "clocks": [0, 10], "why": "8N1: 10 bits per byte",
+    "signal": {"code": "uart", "frame": 10}
+  },
+  "chibios-can-tx": {
+    "speeds": [500000, 1000000], "most": 8, "clocks": [44, 8], "why": "a frame has 44 bits and 8 for each byte; stuff bits come on top",
+    "signal": {"code": "can", "lines": [4]}
+  },
+  "cmsis-spi": {
+    "speeds": [312500, 625000], "most": 256, "clocks": [0, 8], "why": "8 bits per byte",
+    "signal": {"code": "spi", "lines": [1, 3]}
+  },
+  "cmsis-usart-tx": {
+    "speeds": [115200, 921600], "most": 256, "clocks": [0, 10], "why": "8N1: 10 bits per byte",
+    "signal": {"code": "uart", "frame": 10}
+  },
+  "rtthread-uart-tx": {
+    "speeds": [115200, 921600], "most": 256, "clocks": [0, 10], "why": "8N1: 10 bits per byte",
+    "signal": {"code": "uart", "frame": 10}
+  },
+  "nuttx-oneshot": {
+    "speeds": [1000000], "most": 256, "clocks": [0, 4], "why": "a unit is 4 ticks",
+    "signal": {"code": "during"}
+  },
+  "nuttx-timer": {
+    "speeds": [1000000], "most": 256, "clocks": [0, 4], "why": "a unit is 4 ticks",
+    "signal": {"code": "laps"}
+  },
+  "riot-can-tx": {
+    "speeds": [500000, 1000000], "most": 8, "clocks": [44, 8], "why": "a frame has 44 bits and 8 for each byte; stuff bits come on top",
+    "signal": {"code": "can", "lines": [4]}
+  },
+  "riot-timer": {
+    "speeds": [1000000], "most": 256, "clocks": [-1, 4], "why": "a unit is 4 ticks, the first tick can come at once",
+    "signal": {"code": "during"}
+  },
+  "mbed-uart-tx": {
+    "speeds": [115200, 921600], "most": 256, "clocks": [0, 10], "why": "8N1: 10 bits per byte",
+    "signal": {"code": "uart", "frame": 10}
+  },
+  "mbed-spi": {
+    "speeds": [312500, 625000], "most": 256, "clocks": [0, 8], "why": "8 bits per byte",
+    "signal": {"code": "spi", "lines": [1, 3]}
+  },
+  "mbed-can-tx": {
+    "speeds": [500000, 1000000], "most": 8, "clocks": [44, 8], "why": "a frame has 44 bits and 8 for each byte; stuff bits come on top",
+    "signal": {"code": "can", "lines": [4]}
+  }
+}

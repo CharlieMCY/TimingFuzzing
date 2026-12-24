@@ -304,7 +304,7 @@ def main() -> None:
         if driver not in CONTRACTS:
             parser.error(f"{build}: no contract for {driver} in contracts")
         if signal_of(driver) is None:
-            parser.error(f"{build}: no signal for {driver} in contracts/drivers.json, so no method can be compared")
+            parser.error(f"{build}: no signal for {driver} in configs/bench.json, so no method can be compared")
     watch = any(EVIDENCE[method] == "wire" for method in args.method)
     if watch and "OBS" not in os.environ:
         parser.error("the observer board is needed: set OBS (docs/observer.md)")

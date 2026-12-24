@@ -4,8 +4,9 @@
     python -m host.contracts prompt <driver>         the input for a language model that writes the contract
     python -m host.contracts check [<driver>...]     the contracts: form and quotations
 
-contracts/drivers.json names the documentation of each driver, and what to test:
-clock rates, largest size and shortest duration of a request.
+contracts/drivers.json names the documentation of each driver. configs/bench.json
+holds what to test of each driver, clock rates, largest size and shortest duration of
+a request, and how to read its output in the capture.
 contracts/<driver>.json is the answer of the language model. A driver has the name
 of its adapter in firmware/target/adapters.
 """
@@ -21,8 +22,6 @@ import sys
 
 from host.method import Contract, Query, Start, Stop
 
-PLACES = ["main", "masked", "callback"]
-"""Names of host.method.PLACES in contracts/drivers.json."""
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FOLDER = os.path.join(REPO, "contracts")
 
@@ -33,6 +32,9 @@ def read(path: str) -> str:
 
 
 DRIVERS = json.loads(read(os.path.join(FOLDER, "drivers.json")))
+"""Where the documentation of each driver is."""
+BENCH = json.loads(read(os.path.join(REPO, "configs", "bench.json")))
+"""What to test of each driver, and how to read its output."""
 
 
 def adapter_file(driver: str) -> str:
@@ -61,16 +63,15 @@ def answer_of(driver: str) -> dict:
 
 
 def contract_of(answer: dict, test: dict) -> Contract:
-    """The contract for an answer and an entry of drivers.json."""
+    """The contract for an answer and an entry of configs/bench.json."""
     calls = tuple(Start(call["ok"], call["full"], test["most"]) if call["type"] == "start" else
                   Stop(call["ok"], call["idle"], call["reports"]) if call["type"] == "stop" else
                   Query(call["busy"], call["idle"]) for call in answer["calls"])
     return Contract(calls, answer["whole"] or "", answer["cut"] or "", answer["capacity"],
-                    tuple(test["clocks"]), tuple(test["speeds"]), answer.get("taken") or "", answer.get("flushed") or "",
-                    tuple(tuple(PLACES.index(place) for place in places) for places in test.get("places", [PLACES] * len(calls))))
+                    tuple(test["clocks"]), tuple(test["speeds"]), answer.get("taken") or "", answer.get("flushed") or "")
 
 
-CONTRACTS = {driver: contract_of(answer_of(driver), DRIVERS[driver]) for driver in DRIVERS
+CONTRACTS = {driver: contract_of(answer_of(driver), BENCH[driver]) for driver in DRIVERS
              if os.path.exists(os.path.join(FOLDER, driver + ".json"))}
 
 

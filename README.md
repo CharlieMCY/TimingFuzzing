@@ -42,7 +42,7 @@ State on 2026-12-24: the sources are the heads of the upstream repositories (Sec
 | Output of the driver under test: USART3 TX, SPI2 clock, the output of TIM2, or the pin that a DMA transfer writes | J3-2, PB10 | PC6 |
 | Marker, changes at each entry and return of a call | J3-3, PB12 | PC7 |
 | SPI2 data | J3-17, PB15 | PC8 |
-| CAN1 transmit, or the output of TIM4 | J3-12, PB9 | PC9 |
+| CAN1 transmit | J3-12, PB9 | PC9 |
 | Ground | J3-10, GND | GND |
 
    - **Pandora J3** runs along the top edge and has two rows of ten pins. In its inner row, pin 1 is the square pad at the right end. Counting to the left: PC4, PB10, PB12, PB14, PC2, PD13, PD15, PC7, PB8, GND. The outer row faces it pin by pin: PA4, PB11, PB13, PB15, PD12, PD14, PC6, PA8, PB9, 3V3. PB15 is the outer pin opposite PB14, and PB9 the outer pin opposite PB8. Leave the 3V3 pin next to PB9 unconnected.
@@ -229,7 +229,6 @@ A driver has the same name everywhere: adapter, contract, builds and logs.
 | `cmsis-spi` | `ARM_SPI_Send`, `ARM_SPI_Control` with `ARM_SPI_ABORT_TRANSFER`, `ARM_SPI_GetStatus` | [SPI_STM32.c](https://github.com/Open-CMSIS-Pack/CMSIS-Driver_STM32/blob/bf8563054bb169d9c028ad5d8b9259c0056003d4/Drivers/SPI_STM32.c) | SPI2 on PB10, PB15 | `spi` |
 | `cmsis-usart-tx` | `ARM_USART_Send`, `ARM_USART_Control` with `ARM_USART_ABORT_SEND`, `ARM_USART_GetStatus` | [USART_STM32.c](https://github.com/Open-CMSIS-Pack/CMSIS-Driver_STM32/blob/bf8563054bb169d9c028ad5d8b9259c0056003d4/Drivers/USART_STM32.c) | USART3 TX on PB10 | `uart` |
 | `rtthread-uart-tx` | `rt_device_write` on a serial device opened for DMA transmission | [dev_serial.c](https://github.com/RT-Thread/rt-thread/blob/2b9d73da3cd85b2ba1cd50e116bfd4a8c5542595/components/drivers/serial/dev_serial.c), [drv_usart.c](https://github.com/RT-Thread/rt-thread/blob/2b9d73da3cd85b2ba1cd50e116bfd4a8c5542595/bsp/stm32/libraries/HAL_Drivers/drivers/drv_usart.c) | USART3 TX on PB10 | `uart` |
-| `rtthread-timer` | `rt_device_write`, `rt_device_control` with `CLOCK_TIMER_CTRL_STOP` on a timer device | [clock_timer.c](https://github.com/RT-Thread/rt-thread/blob/2b9d73da3cd85b2ba1cd50e116bfd4a8c5542595/components/drivers/clock_time/clock_timer.c), [drv_tim.c](https://github.com/RT-Thread/rt-thread/blob/2b9d73da3cd85b2ba1cd50e116bfd4a8c5542595/bsp/stm32/libraries/HAL_Drivers/drivers/drv_tim.c) | TIM2, shown by TIM4 on PB9 | `burst` |
 | `nuttx-timer` | `ioctl` with `TCIOC_SETTIMEOUT` and `TCIOC_START`, `TCIOC_STOP`, `TCIOC_GETSTATUS` on `/dev/timer0` | [timer.c](https://github.com/apache/nuttx/blob/cd551311738d66e12082efa8053dac5788c3d63e/drivers/timers/timer.c), [stm32_tim_lowerhalf.c](https://github.com/apache/nuttx/blob/cd551311738d66e12082efa8053dac5788c3d63e/arch/arm/src/common/stm32/stm32_tim_lowerhalf.c) | TIM2, output on PB10 | `during` |
 | `nuttx-oneshot` | `ioctl` with `OSIOC_START`, `OSIOC_CANCEL` on `/dev/oneshot0` | [oneshot.c](https://github.com/apache/nuttx/blob/cd551311738d66e12082efa8053dac5788c3d63e/drivers/timers/oneshot.c), [stm32_oneshot.c](https://github.com/apache/nuttx/blob/cd551311738d66e12082efa8053dac5788c3d63e/arch/arm/src/common/stm32/stm32_oneshot.c) | TIM2, output on PB10 | `during` |
 | `riot-can-tx` | `send`, `abort` of a CAN device | [classiccan.c](https://github.com/RIOT-OS/RIOT/blob/f295aa797db6c3155b0b90da12eeeb8dcfb1dc4b/cpu/stm32/periph/classiccan.c) | CAN1 in loopback, TX on PB9 | `can` |
@@ -311,16 +310,7 @@ The oracle asks three questions ([docs/method.md](docs/method.md#oracle)): is ev
 
 `null` means that the documentation leaves the value open. The oracle then judges nothing that needs it: with `full` `null` an accepted start is never wrong, with `idle` `null` an accepted stop; with `capacity` `null` only a start that is refused while no request is in work; with `reports` `null` it tries the three values. The adapter passes on only callbacks that end a request, so a letter that stands in none of `whole`, `taken` and `flushed` counts as an early end, also when `cut` is `null`.
 
-[contracts/drivers.json](contracts/drivers.json) has one entry for each driver. It promises nothing about the driver:
-
-| Field | Meaning |
-|---|---|
-| `documentation` | Files that the language model reads, below `$WS` |
-| `speeds` | Clock rates to test, in Hz |
-| `most` | Largest request to test, in data units |
-| `clocks` | Shortest duration of a request in clocks: fixed part, part for each data unit. `why` says where it comes from |
-| `places` | Where to make each call: `main`, `masked` (interrupts masked), `callback`. Left out: everywhere. `places_why` gives the reason for a place that is left out |
-| `signal` | How to read the output of the driver in the capture of the observer: `code` names the decoder, `lines` the observer channels of its lines (channel 1 if left out), the other values are options of the decoder ([docs/observer.md](docs/observer.md#from-the-capture-to-data-units)) |
+[contracts/drivers.json](contracts/drivers.json) records where the documentation of each driver is: the files that the language model reads, below `$WS`.
 
 ### 3.2 Files for the language model
 
@@ -334,8 +324,8 @@ The oracle asks three questions ([docs/method.md](docs/method.md#oracle)): is ev
 | HAL drivers but `hal-can-tx`: `include/stm32l4xx_hal_<module>.h` | The types, states and macros of the module |
 | ChibiOS drivers: `chibios/os/hal/dox/hal_<module>.dox`, `src/hal_<module>.c` or `.inc`, `include/hal_<module>.h`; for the UART and for CAN also `ports/STM32/LLD/<device>/hal_<module>_lld.h`, for CAN `osal/os-less/ARMCMx/osal.h` | Documentation of the module with its state diagram, of the functions and of the callbacks; the settings and types of the STM32 port |
 | CMSIS-Driver: `cmsis/cmsis-6/CMSIS/Documentation/Doxygen/Driver/src/Driver_<interface>.c` and `Driver_Common.c`, `CMSIS/Driver/Include/Driver_<interface>.h` and `Driver_Common.h` | Documentation of the interface, of its events and of the status codes |
-| RT-Thread: `rtthread/documentation/6.components/device-driver/uart/uart.md`, `components/drivers/core/device.c`, `components/drivers/include/drivers/dev_serial.h`; for the timer `clock_time/clock_timer.md`, `drivers/clock_time.h` and `rtthread/include/rtdef.h` | The manual page of the device, the documentation of the device calls and of the framework |
-| NuttX: `nuttx/Documentation/components/drivers/character/timers/oneshot.rst` or `timer.rst`, `include/nuttx/timers/oneshot.h` or `timer.h` | The manual page of the timer and the documentation of its commands |
+| RT-Thread: `rtthread/documentation/6.components/device-driver/uart/uart.md`, `components/drivers/core/device.c`, `components/drivers/include/drivers/dev_serial.h` | The manual page of the device, the documentation of the device calls and of the framework |
+| NuttX: `nuttx/Documentation/os/drivers/character/timers/oneshot.rst` or `timer.rst`, `include/nuttx/timers/oneshot.h` or `timer.h` | The manual page of the timer and the documentation of its commands |
 | RIOT: `riot/drivers/include/can/candev.h` and `riot/cpu/stm32/include/candev_stm32.h`, or `riot/drivers/include/periph/timer.h` | Documentation of the functions and the events |
 | Mbed OS: `mbed/drivers/include/drivers/<class>.h` and `mbed/hal/include/hal/<device>_api.h` | Documentation of the classes, of the events and of the device functions below |
 
@@ -426,7 +416,7 @@ python -m host.contracts check hal-usart-tx      # hal-usart-tx: ok
 
 The contract is used as the model wrote it, without a review by a person. An alarm that comes from a mistake of the contract or of the adapter is counted as a false alarm in the audit (Section 5.3).
 
-The contracts of the 27 drivers were written by Claude Opus 5.5 (`claude-opus-5-5`) on 2026-12-20, in one new conversation for each driver, after their adapters (Section 3.5); that of `riot-can-tx` again on 2026-12-22, from the prompt of its present adapter, which had been written again after the contract.
+The contracts of the 26 drivers were written by Claude Opus 5.5 (`claude-opus-5-5`) on 2026-12-20, in one new conversation for each driver, after their adapters (Section 3.5); that of `riot-can-tx` again on 2026-12-22, from the prompt of its present adapter, which had been written again after the contract.
 
 ### 3.5 Generate an adapter
 
@@ -443,9 +433,11 @@ A language model writes the adapter too, and before the contract, whose prompt c
 python -m host.contracts adapter hal-usart-tx > runs/prompt.txt
 ```
 
+The bench makes every call in every place: in the main program, with interrupts masked and in a callback. Whether a call may be made in a place is for the model to decide when it writes the adapter: where the documentation forbids it, the adapter does not make the call and returns `REFUSED`.
+
 Give `runs/prompt.txt` to the model in a new conversation, with no other file and no web access, and save the answer as `firmware/target/adapters/hal-usart-tx/adapter.c`. If it does not compile, send the message of the compiler in the same conversation. An adapter that does not keep to the task is generated again with the same prompt.
 
-The adapters of the 27 drivers were written so by Claude Opus 5.5 (`claude-opus-5-5`) on 2026-12-20, each in one new conversation with the prompt of this repository; every one of them compiled as it came.
+The adapters of the 26 drivers were written so by Claude Opus 5.5 (`claude-opus-5-5`) on 2026-12-20, each in one new conversation with the prompt of this repository; every one of them compiled as it came.
 
 ## 4. Run the comparison
 
@@ -488,6 +480,17 @@ python -m host.report runs/comparison
 | `--out` | `runs/campaign` | Folder for the logs |
 
 Finished logs are kept, so the same command continues after a stop. If a campaign stops with `the serial bridge took no data`, unplug the Pandora, plug it in and start the same command again.
+
+### 4.4 Test range
+
+[configs/bench.json](configs/bench.json) has one entry for each driver: what the bench tests of it, and how it reads its output.
+
+| Field | Meaning |
+|---|---|
+| `speeds` | Clock rates to test, in Hz |
+| `most` | Largest request to test, in data units |
+| `clocks` | Shortest duration of a request in clocks: fixed part, part for each data unit. `why` says where it comes from |
+| `signal` | How to read the output of the driver in the capture of the observer: `code` names the decoder, `lines` the observer channels of its lines (channel 1 if left out), the other values are options of the decoder ([docs/observer.md](docs/observer.md#from-the-capture-to-data-units)) |
 
 ## 5. Results and audit
 
@@ -623,7 +626,7 @@ A program is its folder: `main.c` or `main.cpp` and the application files of its
    - An adapter of another framework is named `<framework>-<driver>`. The framework has a folder `firmware/target/stacks/<framework>` with its `build.sh`, which takes the arguments of `firmware/target/build.sh` and writes `$OUT/<driver>-<version>/image.hex`, with the settings of the framework for this board and with the code that starts the framework before the bench core. The bench core is compiled as it is. A header that the adapters of the framework share is named in `SHARED` of `host/contracts.py`.
    - Files beside the adapter: NuttX `board.c`, what the board code of NuttX does for the driver, and `defconfig`, the options of NuttX that the driver needs; RIOT `modules.mk`, the modules of RIOT that the driver needs; RT-Thread, if needed, `rtconfig.h` with more options. An adapter of Mbed OS is `adapter.cpp`. A new CMSIS-Driver needs its case in `stacks/cmsis/build.sh` and its settings in `stacks/cmsis/cfg/<driver>`.
 2. **Sources.** A driver from another repository needs a line in `firmware/sources.sh`.
-3. **Test range and signal.** Add the driver to `contracts/drivers.json` (Section 3.1). Its `signal` entry names the decoder of its output and the observer channels of its lines. An output that no decoder reads needs a new decoder in `host/wire.py` ([docs/observer.md](docs/observer.md#from-the-capture-to-data-units)). Put its lines on pins that a wire of Section 1.2 already reaches; a line that rests low cannot go to channel 3 or 4.
+3. **Documentation, test range and signal.** Add the documentation files of the driver to `contracts/drivers.json` (Section 3.2) and the driver to `configs/bench.json` (Section 4.4). Its `signal` entry names the decoder of its output and the observer channels of its lines. An output that no decoder reads needs a new decoder in `host/wire.py` ([docs/observer.md](docs/observer.md#from-the-capture-to-data-units)). Put its lines on pins that a wire of Section 1.2 already reaches; a line that rests low cannot go to channel 3 or 4.
 4. **Adapter and build.** Generate the adapter (Section 3.5), then `firmware/target/build.sh <driver> <version>`.
 5. **Contract.** Generate and check it (Section 3.4).
 6. **Comparison and audit.** Sections 4.1 and 5.

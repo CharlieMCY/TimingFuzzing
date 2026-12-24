@@ -12,7 +12,7 @@ inside the device:
 from __future__ import annotations
 
 from host import wire
-from host.contracts import DRIVERS
+from host.contracts import BENCH
 from host.method import (CALLBACK, IN_CALLBACK, MAIN, MASKED, Call, Contract, Note, Round, Sent, Transfer,
                          by_model, by_reports, by_wire, combinations, judge)
 from host.wire import Unusable
@@ -25,7 +25,7 @@ LOST = "the target could not store all notifications"
 
 def signal_of(driver: str) -> dict | None:
     """How to read the output of a driver on the line; None: no decoder yet."""
-    return DRIVERS[driver].get("signal")
+    return BENCH[driver].get("signal")
 
 
 def parse(steps, reply: str) -> tuple[list[Call], list[Note]]:
@@ -94,7 +94,23 @@ def put(units: list[wire.Unit], facts: Round, form: str = "data", clock: float =
               this time has room for: place p, when the unit ends no earlier
               than the shortest request of p + 1 data units would, counted from
               the entry of the call. `clock`: cycles of one clock.
+    second    For a timer whose counter goes round and whose line is high while
+              the counter is not 0. The driver sets the counter back once after
+              it has started it; at the end of its time the counter goes back to
+              0 by itself and counts on until the driver switches it off. Each
+              time the line falls for one clock, so a request has up to three
+              units: a short one before the counter is set back, the one of the
+              time itself, and, if the time ran out, the one in which the counter
+              counts on. Of the units after one accepted request and before the
+              next, the second is taken as `whole`, or the only one; the others
+              are left out.
     """
+    if form == "second":
+        of: dict[int | None, list[wire.Unit]] = {}
+        for unit in units:
+            before = [c.i for c in facts.taken if c.t_in - unit.margin <= unit.begin]
+            of.setdefault(before[-1] if before else None, []).append(unit)
+        units, form = [u for i, mine in of.items() for u in (mine if i is None else mine[1:2] or mine)], "whole"
     line: list[Sent] = []
     waits = dict.fromkeys((c.i for c in facts.starts), 0)
     """The place for which each request waits."""

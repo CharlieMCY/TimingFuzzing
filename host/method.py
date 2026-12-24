@@ -96,8 +96,6 @@ class Contract:
     flushed: str = ""
     """Notifications that say: the device has transferred everything it was
     given. They end no request."""
-    places: tuple[tuple[int, ...], ...] | None = None
-    """For each call the places to test. None: all of them."""
 
     def duration(self, size: int) -> float:
         """Clocks that a request of `size` units takes at least."""
@@ -583,7 +581,7 @@ def any_step(rng, contract: Contract, call: tuple[int, int], high: float, gap: i
     """The call in a random place, after `gap` or a random gap up to `high`. The
     masked cycles are spread evenly over their orders of magnitude, up to the
     whole gap."""
-    place = rng.choice(contract.places[call[0]] if contract.places else PLACES)
+    place = rng.choice(PLACES)
     masked = IN_CALLBACK if place == CALLBACK else 0
     gap = any_gap(rng, high, masked) if gap is None else gap
     return timed((*call, 0, max(1, round(gap ** rng.random())) if place == MASKED else masked), gap)

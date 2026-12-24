@@ -5,10 +5,10 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | Stage | README sections | State |
 |---|---|---|
 | Platform, installation and wiring | 1 | Done for both boards |
-| Drivers and sources | 2 | 27 drivers of eight frameworks (Zephyr, STM32Cube HAL, ChibiOS, CMSIS-Driver, RT-Thread, NuttX, RIOT, Mbed OS), each with an adapter and a decoder for its output. The sources are the heads of the repositories on 2026-12-24; the bench firmware is not yet built on them |
+| Drivers and sources | 2 | 26 drivers of eight frameworks (Zephyr, STM32Cube HAL, ChibiOS, CMSIS-Driver, RT-Thread, NuttX, RIOT, Mbed OS), each with an adapter and a decoder for its output. The sources are the heads of the repositories on 2026-12-24; the bench firmware is not yet built on them |
 | Observer firmware | 2.4 | Built with Arm's GNU toolchain 15.2.Rel1 and flashed on 2026-12-24, written and verified. Not yet checked with a capture |
 | Check of the bench | 2.5 | Not done on the present sources |
-| Contracts | 3 | 27 contracts, written by a language model from earlier sources. To be written again from the present ones: the quotations of the five Zephyr contracts are no longer found |
+| Contracts | 3 | 26 contracts, written by a language model from earlier sources. To be written again from the present ones: the quotations of the five Zephyr contracts are no longer found |
 | Comparison | 4 | Not run on the present sources |
 | Audit | 5 | Not done |
 | Minimal programs | 5.4 | All ten built and run on the present sources on 2026-12-24 |
@@ -42,7 +42,7 @@ Current state of the reference bench. Each entry holds the latest result of its 
 
 | Item | State |
 |---|---|
-| Model | Claude Opus 5.5 (`claude-opus-5-5`), 2026-12-20, one new conversation for each of the 27 drivers, `riot-can-tx` again on 2026-12-22 from the prompt of its present adapter |
+| Model | Claude Opus 5.5 (`claude-opus-5-5`), 2026-12-20, one new conversation for each of the 26 drivers, `riot-can-tx` again on 2026-12-22 from the prompt of its present adapter |
 
 ## Values taken from measurements
 
@@ -55,9 +55,9 @@ Measured on 2026-12-19 with the firmware of both boards of that day, on builds w
 | Margin | `Clock.margin` in `host/wire.py` | What a time from the observer can be off by: 2 ticks, `MARK`, and `DRIFT` times the distance to the nearest marker edge. Inside it the oracle decides nothing | 24480 frame starts of UART requests of 2 to 64 bytes against the bit clock of the target: none outside the margin, the largest at 31 % of it | 15 cycles at a marker edge, 0.1 % of the distance more |
 | `EDGES` | `Observer` in `host/wire.py` | Edges in one reply of the observer. After a damaged reply the host asks for half as many, below 64 only if the same request fails again and again, and for twice as many after 200 good replies | Replies of each length read again and again, with two builds on all four processors of the host and without: during the builds 64 edges arrived whole 1824 of 1824 times, 96 edges were damaged 4 of 1298 times, 128 and more a quarter to a third of the times; without a build 256 edges arrived whole 2190 of 2190 times | 256, at least 64, doubled after 200 |
 | Bus clock of the observer | `firmware/observer` | DMA stores each captured edge, and an edge that comes before the last one is stored is lost; when edges of several channels come together, the marker is stored first | UART frames at 0.92 to 5 MHz put the edges of the line 17.4 to 3.2 ticks apart: every edge was stored, also with a second call among the frames, in 1200 rounds of 64 bytes; a call right after a HAL transmit call makes the marker fall in the tick of the first start bit and rise 34 cycles later: no edge lost in 1000 rounds | 192 MHz from the 25 MHz crystal, the timers at 16 MHz |
-| `lead` of `hal-irda-tx` | `contracts/drivers.json` | Where in a bit the pulse of a 0 begins | Captured line: a pulse is 3/16 of the bit time and begins 1/16 into the bit; with this, the complete callback comes 120 to 138 cycles after the end of the last frame at both speeds | 1/16 |
-| `frame`, `clocks` and `speeds` of `hal-smartcard-tx` | `contracts/drivers.json` | Length of a frame and of a byte in bit times, and the clock rates | Captured line: frames follow each other after 12 bit times, and the last one takes 11.5. The line is open drain and rises 0.7 µs late: at 921600 Hz the frames cannot be read | Frame 11.5, a byte 12 bit times less 0.5 for the last, 57600 and 115200 Hz |
-| `unit` and `clocks` of `hal-dma` and `zephyr-dma` | `contracts/drivers.json` | Length of one data unit of 64 words | Captured pin: a word takes 5 cycles, a unit 320; the first unit begins 1390 (Zephyr) or 110 to 160 (HAL) cycles after the entry of the call; a stopped transfer leaves the pin as it is | 320 CPU cycles |
+| `lead` of `hal-irda-tx` | `configs/bench.json` | Where in a bit the pulse of a 0 begins | Captured line: a pulse is 3/16 of the bit time and begins 1/16 into the bit; with this, the complete callback comes 120 to 138 cycles after the end of the last frame at both speeds | 1/16 |
+| `frame`, `clocks` and `speeds` of `hal-smartcard-tx` | `configs/bench.json` | Length of a frame and of a byte in bit times, and the clock rates | Captured line: frames follow each other after 12 bit times, and the last one takes 11.5. The line is open drain and rises 0.7 µs late: at 921600 Hz the frames cannot be read | Frame 11.5, a byte 12 bit times less 0.5 for the last, 57600 and 115200 Hz |
+| `unit` and `clocks` of `hal-dma` and `zephyr-dma` | `configs/bench.json` | Length of one data unit of 64 words | Captured pin: a word takes 5 cycles, a unit 320; the first unit begins 1390 (Zephyr) or 110 to 160 (HAL) cycles after the entry of the call; a stopped transfer leaves the pin as it is | 320 CPU cycles |
 
 ## Observer board
 

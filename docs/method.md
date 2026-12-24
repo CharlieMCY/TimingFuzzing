@@ -123,7 +123,7 @@ What a new case draws at random:
 | Part | Drawn from |
 |---|---|
 | Calls | 2 to 8, of any kind |
-| Place | The places that `places` in `contracts/drivers.json` allows for the call, by default all three, with the same chance. The first call is in the main program |
+| Place | One of the three places, with the same chance: main program, interrupts masked, callback. The first call is in the main program. Where the documentation forbids a call in a place, the adapter does not make it and returns `REFUSED`: the language model decides that when it writes the adapter |
 | Size | 1 to 256 data units, spread evenly over the orders of magnitude; less where a request cannot be that large |
 | Gap | 0 to 1.25 times the largest request of the case. In a callback spread evenly over the orders of magnitude |
 | Masked time before a call | 1 cycle to the whole gap, spread evenly over the orders of magnitude |
@@ -274,7 +274,7 @@ A language model writes the contract. It reads what a caller of the driver can r
 | `python -m host.contracts check` | A quotation that does not stand in the documentation, a wrong form |
 | Audit of the alarms | A wrong reading of the documentation: its alarms count as false alarms |
 
-The clock rates, the largest size and the shortest duration of a request and the `signal` entry come from the format on the line and are no promise of the driver. For three drivers the places in which a call can be made are given, each with its reason (`places_why` in `contracts/drivers.json`).
+The clock rates, the largest size and the shortest duration of a request and the `signal` entry (`configs/bench.json`) come from the format on the line and are no promise of the driver.
 
 ## From an alarm to a problem
 

@@ -9,7 +9,7 @@ from host.protocol import seal
 from host.method import Round, Sent
 from host.rounds import Seen, parse, put, signal_of, value_of
 from host.contracts import CONTRACTS
-from host.wire import (DRIFT, MARK, MARKER, TICKS, Clock, Observer, Unit, Unusable, burst, can, during, edges, lines_of,
+from host.wire import (DRIFT, MARK, MARKER, TICKS, Clock, Observer, Unit, Unusable, can, during, edges, lines_of,
                        halves, irda, numbers, spi, uart)
 
 from fakes import fake_board
@@ -231,12 +231,6 @@ def test_lines_that_show_only_that_the_device_works():
     bit = 80.0
     assert during([(0, [1000, 3210, 3260, 4000])], bit) == ([Unit(1000, 3210, 0), Unit(3260, 4000, 0)], 0)
     assert during([(1, [400, 500])], bit) == ([Unit(500, float("inf"), 0)], 0)          # high at first; never done
-    again = [500, 1900, 2000, 2060, 4000, 5000]             # it fell for a moment, and went on
-    assert during([(0, again)], bit, pause=1.5)[0] == [Unit(500, 2060, 0), Unit(4000, 5000, 0)]
-    assert len(during([(0, again)], bit)[0]) == 3
-    changes = [1000, 1160, 1320, 1480, 5000, 5160]          # every 2 clocks while the device works
-    assert burst([(1, changes)], bit, half=2) == ([Unit(920, 1560, 0), Unit(4920, 5240, 0)], 80)
-    assert burst([(1, [])], bit, half=2)[0] == []
     moves = [t for n in range(5) for t in (2000 + 400 * n, 2200 + 400 * n)] + [9000, 9160]
     found, slack = halves([(0, moves)], bit, unit=5)        # a unit is 5 clocks, 400 cycles
     assert [(unit.begin, unit.end) for unit in found] == [(2000, 2400), (2400, 2800), (2800, 3200), (3200, 3600),
@@ -342,6 +336,20 @@ def test_a_unit_that_is_all_of_a_request_stands_for_the_data_units_it_has_room_f
     assert shown(put([Unit(1040, 1280, 0, 12.0)], facts, "whole", 10.0)) == "0.0 0.1"
     assert shown(put([Unit(5030, 5080, 0)], facts, "whole", 10.0)) == "2.-"                     # done before one unit
     assert shown(put([Unit(1040, float("inf"), 0, 12.0)], facts, "whole", 10.0)) == "0.0 0.1 0.2"   # never done: all of it
+
+
+def test_of_the_highs_of_a_counter_that_goes_round_the_second_is_the_time_of_the_request():
+    """As captured from the timer of NuttX on 2026-12-24, in CPU cycles: the counter is set back 11 us after its
+    start, counts 200 us and then 24 us on; the second time was stopped after 146 us. A clock is 80 cycles."""
+    out = [Unit(830, 1690, 0), Unit(1770, 17770, 0), Unit(17850, 19730, 0)]
+    stopped = [Unit(87220, 88090, 0), Unit(88170, 99800, 0)]
+    calls = parse([(0, 3, 0, 0), (0, 3, 0, 0)], "R 1 2 700 800 0 0 87100 87200 0 0 0 0")[0]
+    facts = Round(CONTRACTS["zephyr-uart-tx"], calls, [])
+    line = put(out + stopped, facts, "second", 80.0)
+    assert [(s.begin, s.end, s.owner) for s in line if s.place == 0] == [(1770, 17770, 0), (88170, 99800, 1)]
+    assert {(s.begin, s.end) for s in line} == {(1770, 17770), (88170, 99800)}
+    alone = put([Unit(400, 500, 0), Unit(900, 5000, 0)], facts, "second", 80.0)     # one before every request, one high
+    assert [(s.begin, s.owner) for s in alone if s.place in (None, 0)] == [(400, None), (900, 0)]
 
 
 @pytest.mark.parametrize("spoil, reason", [

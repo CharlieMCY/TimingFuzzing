@@ -7,7 +7,7 @@ return of each call; it ties the observer's time to the target's, which notes
 its cycle counter at the same edges. The other channels take the lines of the driver under test.
 
 A decoder turns the edges of these lines into data units. The `signal` entry of
-the driver in contracts/drivers.json names the decoder and the channels that
+the driver in configs/bench.json names the decoder and the channels that
 its lines are on, so another kind of signal needs another decoder and nothing
 else.
 """
@@ -343,33 +343,13 @@ def can(lines: list, bit: float) -> tuple[list[Unit], float]:
     return units, slack
 
 
-def during(lines: list, bit: float, pause: float = 0) -> tuple[list[Unit], float]:
+def during(lines: list, bit: float) -> tuple[list[Unit], float]:
     """A line that is high while the device has a request to work on, such as
     a timer output between the setting of an alarm and its time. Each time in
     which the line is high gives one unit, however many data units the request
-    has; it ends with the falling edge, where the device is done. A timer that
-    loads its time again and goes on until the interrupt stops it lets the line
-    fall for a moment: up to `pause` clocks do not end a unit."""
-    (_, times), units = lines[0], []
-    for k in rising(lines[0]):
-        end = times[k + 1] if k + 1 < len(times) else INF
-        if units and times[k] - units[-1].end <= pause * bit:
-            units[-1] = replace(units[-1], end=end)
-        else:
-            units.append(Unit(times[k], end, 0))
-    return units, 0
-
-
-def burst(lines: list, bit: float, half: float) -> tuple[list[Unit], float]:
-    """A line that changes its level all the time while the device has a request
-    to work on, and stands still otherwise, such as the output of a timer that
-    counts only while the timer under test does. `half`: clocks between two
-    changes. A row of changes gives one unit, however many data units the request
-    has. The device begins and ends up to one such time before and after it."""
-    (_, times), step = lines[0], half * bit
-    begins = [k for k in range(len(times)) if k == 0 or times[k] - times[k - 1] > 1.5 * step]
-    ends = [k - 1 for k in begins[1:]] + [len(times) - 1]
-    return [Unit(times[a] - step / 2, times[b] + step / 2, 0) for a, b in zip(begins, ends)], step / 2
+    has; it ends with the falling edge, where the device is done."""
+    (_, times) = lines[0]
+    return [Unit(times[k], times[k + 1] if k + 1 < len(times) else INF, 0) for k in rising(lines[0])], 0
 
 
 def halves(lines: list, bit: float, unit: float) -> tuple[list[Unit], float]:
@@ -389,23 +369,24 @@ def halves(lines: list, bit: float, unit: float) -> tuple[list[Unit], float]:
     return units, half / 5
 
 
-DECODERS = {"uart": uart, "irda": irda, "spi": spi, "can": can, "during": during, "burst": burst, "halves": halves}
+DECODERS = {"uart": uart, "irda": irda, "spi": spi, "can": can, "during": during, "laps": during, "halves": halves}
 """Decoder for each `code` of a `signal` entry. `lines` of the entry names the
 channels of its lines, channel 1 if left out; the other values are options of
 the decoder. A decoder gets each line as (level before the first edge, edges in
 cycles) and the cycles of one clock of the round's speed. It returns the data
 units and by how many cycles a time that it computes can be off."""
-REST = {"uart": (1,), "irda": (0,), "spi": (0, 1), "can": (1,), "during": (0,), "burst": (1,), "halves": (0,)}
+REST = {"uart": (1,), "irda": (0,), "spi": (0, 1), "can": (1,), "during": (0,), "laps": (0,), "halves": (0,)}
 """The level at which each line of a signal rests, in the order of `lines`. The
 observer holds a captured line at this level while nothing drives it. A data
 line of `spi` has no level of its own then; it is taken to rest high."""
 HIGH = (3, 4)
 """Channels whose inputs the observer board itself pulls up: a line on them
 has to rest high (docs/observer.md)."""
-FORMS = {"during": "whole", "burst": "whole", "halves": "counted"}
+FORMS = {"during": "whole", "laps": "second", "halves": "counted"}
 """Codes whose units carry no data, and what a unit of them shows. `counted`:
 one data unit of a request. `whole`: all the time in which the device works on
-a request."""
+a request. `second`: one of several units of a request, of which the second is
+all the time in which the device works on it."""
 
 
 def units(signal: dict, capture: dict | None, moments: list[int], bit: float) -> list[Unit]:

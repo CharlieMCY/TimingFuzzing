@@ -3,7 +3,7 @@
 Run with BENCH_HW=1 after `source ./env.sh`, with the wires of README
 Section 1.2 in place. The tests flash both boards (tests/hwboards.py):
 the target gets the build TGT_BUILD, whose driver needs a `signal` entry in
-contracts/drivers.json.
+configs/bench.json.
 """
 
 import os

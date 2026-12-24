@@ -427,16 +427,6 @@ def test_cases_are_random_and_within_the_contract():
     assert places == {(kind, place) for kind in (0, 1) for place in (MAIN, MASKED, CALLBACK)}
 
 
-def test_a_call_is_made_only_where_the_table_allows_it():
-    some = Contract(calls=SMALL.calls, whole="C", cut="A", capacity=None, clocks=(0, 8), speeds=(1,), places=((MAIN, CALLBACK), (MASKED,)))
-    rng, places = random.Random(4), set()
-    for _ in range(300):
-        case = new_case(rng, some, HZ)
-        for changed in (case, change(rng, some, HZ, case), sequence(rng, some, HZ, case)):
-            places |= {(step[0], where(step)) for step in changed.steps[1:]}
-    assert places == {(0, MAIN), (0, CALLBACK), (1, MASKED)} | places & {(1, MAIN)}     # the first call of a case can become a later one
-
-
 def test_the_masked_cycles_lie_inside_the_gap():
     assert timed((0, 8, 500, 300), 200) == (0, 8, 200, 200) and timed((0, 8, 500, 300), 900) == (0, 8, 900, 300)
     assert timed((0, 8, 500, 300), 0) == (0, 8, 1, 1)

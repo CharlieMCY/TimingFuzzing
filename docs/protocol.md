@@ -13,7 +13,7 @@ Each board has one control serial port: 921600 baud, 8N1, no flow control. The p
 | Channel 1, PC6 | Output under test | PB10: USART3 TX, SPI2 clock, TIM2 output, or a pin that a DMA transfer writes |
 | Channel 2, PC7 | Marker, changes its level at the entry and at the return of each test call | PB12 |
 | Channel 3, PC8 | Second line of the output under test | PB15: SPI2 data |
-| Channel 4, PC9 | Output under test | PB9: CAN1 transmit, or TIM4 output |
+| Channel 4, PC9 | Output under test | PB9: CAN1 transmit |
 
 Target times are CPU cycles of the DWT cycle counter, 80 MHz. Observer times are ticks of its capture timer, 16 MHz.
 
