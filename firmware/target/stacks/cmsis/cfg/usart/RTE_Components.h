@@ -1,5 +1,5 @@
 /* The components of the project, as the tools for CMSIS packs write them. This
- * one is written by hand for the bench: the device header, and the line of the
+ * one is written for the bench: the device header, and the line of the
  * component "CMSIS Driver:USART" of the pack CMSIS-Driver_STM32 for USART3.
  */
 #ifndef RTE_COMPONENTS_H

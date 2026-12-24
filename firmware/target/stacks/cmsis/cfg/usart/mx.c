@@ -1,5 +1,5 @@
 /* The code that the USART driver of the pack CMSIS-Driver_STM32 expects from
- * STM32CubeMX, written by hand for the bench (MX_Device.h in this folder): the
+ * STM32CubeMX, written for the bench (MX_Device.h in this folder): the
  * handle huart3, its first set-up, the pin, the DMA channel and the interrupts.
  * USART3 transmits on PB10 through DMA1 channel 2, request 2. PB11 is not
  * connected: the receiver stays off and its pin is not set up.

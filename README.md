@@ -311,7 +311,7 @@ The oracle asks three questions ([docs/method.md](docs/method.md#oracle)): is ev
 
 `null` means that the documentation leaves the value open. The oracle then judges nothing that needs it: with `full` `null` an accepted start is never wrong, with `idle` `null` an accepted stop; with `capacity` `null` only a start that is refused while no request is in work; with `reports` `null` it tries the three values. The adapter passes on only callbacks that end a request, so a letter that stands in none of `whole`, `taken` and `flushed` counts as an early end, also when `cut` is `null`.
 
-[contracts/drivers.json](contracts/drivers.json) has one entry for each driver. It is written by hand and promises nothing about the driver:
+[contracts/drivers.json](contracts/drivers.json) has one entry for each driver. It promises nothing about the driver:
 
 | Field | Meaning |
 |---|---|
@@ -435,7 +435,7 @@ A language model writes the adapter too, and before the contract, whose prompt c
 | Part | Content |
 |---|---|
 | [firmware/target/adapters/prompt.md](firmware/target/adapters/prompt.md) | The task: how an adapter has to be written. The same for every driver |
-| `firmware/target/adapters/<driver>/setup.md` | The facts of this driver on this board, written by hand: the calls, the letter of each callback, pins, settings, and the calls that are not made because the documentation does not say what they do |
+| `firmware/target/adapters/<driver>/setup.md` | The facts of this driver on this board: the calls, the letter of each callback, pins, settings, and the calls that are not made because the documentation does not say what they do |
 | [adapter.h](firmware/target/core/adapter.h) and the header that the adapters of a framework share, if it has one | The interface of the bench |
 | The documentation of the driver | As in Section 3.2 |
 

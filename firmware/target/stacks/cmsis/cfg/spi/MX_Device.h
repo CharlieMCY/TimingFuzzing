@@ -2,7 +2,7 @@
  * File Name   : MX_Device.h
  * Description : STM32Cube MX parameter definitions
  * Note        : STM32CubeMX generates this file from its project. This one is
- *               written by hand for the bench, in the same form: SPI2, full
+ *               written for the bench, in the same form: SPI2, full
  *               duplex master without a slave select, clock on PB10 and data
  *               on PB15 of the STM32L496VET6.
  *               mx.c in this folder holds the code that belongs to it.

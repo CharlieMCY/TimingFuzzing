@@ -4,8 +4,8 @@
     python -m host.contracts prompt <driver>         the input for a language model that writes the contract
     python -m host.contracts check [<driver>...]     the contracts: form and quotations
 
-contracts/drivers.json is written by hand: the documentation of each driver, and
-what to test: clock rates, largest size and shortest duration of a request.
+contracts/drivers.json names the documentation of each driver, and what to test:
+clock rates, largest size and shortest duration of a request.
 contracts/<driver>.json is the answer of the language model. A driver has the name
 of its adapter in firmware/target/adapters.
 """

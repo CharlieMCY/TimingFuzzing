@@ -274,7 +274,7 @@ A language model writes the contract. It reads what a caller of the driver can r
 | `python -m host.contracts check` | A quotation that does not stand in the documentation, a wrong form |
 | Audit of the alarms | A wrong reading of the documentation: its alarms count as false alarms |
 
-The clock rates, the largest size and the shortest duration of a request are set by hand, as is the `signal` entry: they come from the format on the line and are no promise of the driver. The places in which a call can be made are set by hand too, for three drivers, each with its reason (`places_why` in `contracts/drivers.json`).
+The clock rates, the largest size and the shortest duration of a request and the `signal` entry come from the format on the line and are no promise of the driver. For three drivers the places in which a call can be made are given, each with its reason (`places_why` in `contracts/drivers.json`).
 
 ## From an alarm to a problem
 

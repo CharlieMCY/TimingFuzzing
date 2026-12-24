@@ -1,5 +1,5 @@
 /* The code that the SPI driver of the pack CMSIS-Driver_STM32 expects from
- * STM32CubeMX, written by hand for the bench (MX_Device.h in this folder): the
+ * STM32CubeMX, written for the bench (MX_Device.h in this folder): the
  * handle hspi2, its first set-up, the pins, the DMA channels and the
  * interrupts. SPI2 has its clock on PB10 and its output on PB15; nothing is
  * connected to the input, and its pin is not set up. DMA1 channel 4 receives

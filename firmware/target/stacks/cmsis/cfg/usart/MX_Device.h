@@ -2,7 +2,7 @@
  * File Name   : MX_Device.h
  * Description : STM32Cube MX parameter definitions
  * Note        : STM32CubeMX generates this file from its project. This one is
- *               written by hand for the bench, in the same form: USART3,
+ *               written for the bench, in the same form: USART3,
  *               asynchronous, transmit only, on PB10 of the STM32L496VET6.
  *               mx.c in this folder holds the code that belongs to it.
  ******************************************************************************/
