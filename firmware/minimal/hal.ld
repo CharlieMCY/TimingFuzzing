@@ -1,5 +1,4 @@
-/* Memory of the STM32L496 for ST's start-up code. `results` lies at the start of the
- * RAM, where host/minimal.py reads it. */
+/* Memory of the STM32L496 for ST's start-up code. */
 ENTRY(Reset_Handler)
 
 MEMORY
@@ -24,7 +23,6 @@ SECTIONS
 
 	.bss (NOLOAD) : {
 		_sbss = .;
-		*(.bss.results)
 		*(.bss .bss.*)
 		*(COMMON)
 		. = ALIGN(4);
@@ -41,4 +39,3 @@ SECTIONS
 	_sidata = LOADADDR(.data);
 }
 
-ASSERT(results == ORIGIN(RAM), "results must lie at the start of the RAM")

@@ -1,6 +1,8 @@
 #!/bin/bash
 # Builds the target firmware for one driver of ChibiOS (README Section 2.3):
 #   firmware/target/stacks/chibios/build.sh <adapter> <version label> [<patch>...]
+# With LAB_PROGRAM, the folder of a program with main(), it builds that program in place
+# of the bench (firmware/minimal/build.sh).
 # Patches have paths below $WS, like chibios/os/hal/..., and change a linked copy.
 set -euo pipefail
 adapter=$1 version=$2
@@ -23,7 +25,7 @@ if [ $# -gt 0 ]; then
 fi
 
 make -C "$here" -j 4 TRGT=arm-zephyr-eabi- CHIBIOS="$chibios" HERE="$here" TARGET="$(realpath "$here/../..")" \
-  ADAPTER="$adapter" VERSION="$version" BUILD="$build" > "$build.log" 2>&1 ||
+  ADAPTER="$adapter" VERSION="$version" BUILD="$build" PROGRAM="${LAB_PROGRAM:-}" > "$build.log" 2>&1 ||
   { grep -E 'error|Error' -A 5 "$build.log" | head -n 40; exit 1; }
 grep -E 'warning:' "$build.log" | sort -u || true
 sha256sum "$build/image.hex"

@@ -4,3 +4,4 @@ CPU_MODEL = stm32l496ve
 
 FEATURES_PROVIDED += periph_can
 FEATURES_PROVIDED += periph_timer
+FEATURES_PROVIDED += periph_uart

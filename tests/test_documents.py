@@ -39,6 +39,12 @@ def test_the_readme_names_every_source_and_every_driver():
     assert [driver for driver in DRIVERS if f"| `{driver}` |" not in README] == []
 
 
+def test_the_readme_names_every_minimal_program():
+    programs = sorted({path.split(os.sep)[2] for path in files("firmware/minimal/*/main.c", "firmware/minimal/*/main.cpp")})
+    section = README[README.index("### 5.4 "):README.index("### 5.5 ")]
+    assert programs and [program for program in programs if f"`{program}`" not in section] == []
+
+
 def test_every_driver_has_its_images_and_every_image_its_checksum():
     images = files("firmware/images/*.hex")
     names = [os.path.basename(image).rsplit("-", 1)[0] for image in images]

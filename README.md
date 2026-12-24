@@ -171,16 +171,18 @@ python -m pytest -q tests                        # no failures; tests that need 
 | CMSIS core headers as RT-Thread ships them | Core 5.6 | [RT-Thread-packages/CMSIS-Core at 39d8e01f](https://github.com/RT-Thread-packages/CMSIS-Core/tree/39d8e01f0be84b83a8f11d33756e82ce1ef07a84) |
 | NuttX, newest release on 2026-12-19, build label `13.1.1` | 13.1.1 | [apache/nuttx at 4268617f](https://github.com/apache/nuttx/tree/4268617f28ad0ed7e900a081ea1b33c9347458b3) |
 | NuttX applications, needed by the build of NuttX | 13.1.1 | [apache/nuttx-apps at 3c772ea3](https://github.com/apache/nuttx-apps/tree/3c772ea35b9245972e18999828f7b533e6fc57cc) |
+| NuttX at the head of its repository on 2026-12-24, for Section 5.4, build label `master` | master | [apache/nuttx at cd551311](https://github.com/apache/nuttx/tree/cd551311738d66e12082efa8053dac5788c3d63e) |
+| NuttX applications to it | master | [apache/nuttx-apps at 4a84de34](https://github.com/apache/nuttx-apps/tree/4a84de34013abf923406d01856cde6aad9934182) |
 | RIOT | 2026.10 | [RIOT-OS/RIOT at 78acd33c](https://github.com/RIOT-OS/RIOT/tree/78acd33c53c0148496dfc0112c00404f838c4ef7) |
 | Chip headers, at the commit that RIOT names | - | [STMicroelectronics/cmsis-device-l4 at 013bf0e4](https://github.com/STMicroelectronics/cmsis-device-l4/tree/013bf0e41256ffbc2b539676f2007d08b297a86a) |
 | Core headers, at the commit that RIOT names | - | [ARM-software/CMSIS_5 at 2b7495b8](https://github.com/ARM-software/CMSIS_5/tree/2b7495b8535bdcb306dac29b9ded4cfb679d7e5c) |
 | Mbed OS, community fork | 7.1.0 | [mbed-ce/mbed-os at a4c70564](https://github.com/mbed-ce/mbed-os/tree/a4c70564a53408e748c7bd77c7fc08af2b7297dd) |
 | Three parts of Mbed OS, at the commits that it names | - | [ARM-software/CMSIS_6 at 6f0a58d0](https://github.com/ARM-software/CMSIS_6/tree/6f0a58d01aa9bd2feba212097f9afe7acd991d52), [ARM-software/CMSIS-RTX at ad98f97d](https://github.com/ARM-software/CMSIS-RTX/tree/ad98f97df50191d765ec8456b66784bd30bcab7e), [SEGGERMicro/RTT at 4d8feab3](https://github.com/SEGGERMicro/RTT/tree/4d8feab3150f86f37a9d323ddc88d6cdf5673072) |
 
-Download all of them into `$WS` (`.work/z1`), 6 GB on disk. The script also checks that no file differs from its commit:
+Download all of them into `$WS` (`.work/z1`), 7 GB on disk. The script also checks that no file differs from its commit:
 
 ```bash
-firmware/sources.sh                              # 23 lines that end in "unmodified"
+firmware/sources.sh                              # 25 lines that end in "unmodified"
 ```
 
 The sources stay unmodified. A corrected driver is built from a copy.
@@ -582,15 +584,38 @@ The output is a timeline of both records in CPU cycles, then the verdicts, then 
 
 ### 5.4 Confirm a problem without this tool
 
-The program in `firmware/minimal` holds one driver of ST's HAL 1.13.6 and ST's start-up code, and nothing else. It starts a transfer, aborts it after a gap, aborts again and starts the next transfer, with 8000 gaps in steps of one CPU cycle. Drivers: `uart`, `usart`, `irda`, `smartcard`, `spi`.
+A minimal program is an application of the framework of its driver and is built with that framework alone. It makes the calls of one problem at every delay of a range, and prints what the driver reported for each range of delays with the same outcome. It needs the target board with its console, and neither the bench firmware nor the observer.
+
+| Program in `firmware/minimal` | Built with | The calls of a run |
+|---|---|---|
+| `hal-uart-tx`, `hal-usart-tx` | ST's HAL 1.13.6 and ST's start-up code | Send three bytes by DMA, abort after the delay |
+| `hal-spi-txrx` | The same | Transfer eight bytes by DMA in both directions, abort after the delay |
+| `hal-can-tx` | The same | Send two frames; the callback of the first one aborts all mailboxes after the delay |
+| `zephyr-uart-tx` | Zephyr `fixed` | Send, abort, send again after the delay, then send two more buffers |
+| `chibios-uart-tx` | ChibiOS 21.11.5 | Send eight frames, stop after the delay |
+| `mbed-spi` | Mbed OS 7.1.0 | Transfer, abort after the delay, transfer again |
+| `nuttx-oneshot` | NuttX `master`, the head of its repository on 2026-12-24 | Start a oneshot timer, cancel it after the delay, start the next one |
+| `riot-can-tx` | RIOT 2026.10 | Send a frame, abort it after the delay, send the next frame |
+| `rtthread-timer` | RT-Thread 5.3.0 | Start a oneshot timer, stop it after the delay, start the next one |
 
 ```bash
-firmware/minimal/build.sh usart 1.13.6
-firmware/minimal/build.sh usart 1.13.6.p1 patches/<driver>-1.diff
-python -m host.minimal usart-1.13.6 usart-1.13.6.p1             # about 1 minute for each build
+firmware/minimal/build.sh hal-uart-tx 1.13.6                       # $OUT/minimal-hal-uart-tx-1.13.6/image.hex
+firmware/minimal/build.sh hal-uart-tx 1.13.6.p1 <patch>...         # the same program with a changed driver
+python -m host.minimal hal-uart-tx-1.13.6 hal-uart-tx-1.13.6.p1    # flashes each build and prints what it writes
 ```
 
-The output lists each course of events with its number of rounds, for example `AO,A|T`: aborted, and then another callback for the same transfer. A course of events that the released driver shows and the patched one does not is the problem that the patch removes.
+```text
+hal-uart-tx-1.13.6
+  HAL_UART_Transmit_DMA(3 bytes), then HAL_UART_AbortTransmit_IT() after a delay in CPU cycles (80 MHz)
+  0-1032: abort complete callback
+  1036-1068: abort complete callback, Tx complete callback
+  1072-2804: abort complete callback
+  2808-3200: Tx complete callback, abort complete callback
+```
+
+Each line is a range of delays in CPU cycles and what the program noted in the runs of that range, in order. A line that the released driver prints and the changed one does not is the problem that the change removes. A patch is one of Section 2.3, with paths below `$WS`.
+
+A program is its folder: `main.c` or `main.cpp` and the application files of its framework. All programs share `sweep.h`, which waits for the delay with the cycle counter, keeps the notes of a run and prints the lines. The programs of the HAL share `hal.h` for clock, console and pins. Every program writes to USART1 on PA9 at 115200 baud, the serial port of the ST-LINK.
 
 ### 5.5 Record a problem
 

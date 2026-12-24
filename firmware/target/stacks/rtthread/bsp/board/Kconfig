@@ -19,6 +19,10 @@ menu "On-chip Peripheral Drivers"
                 default 2000
                 depends on RT_USING_SERIAL_V1
 
+            config BSP_USING_UART1
+                bool "Enable UART1, the console of a minimal program"
+                default n
+
             config BSP_USING_UART3
                 bool "Enable UART3"
                 default y

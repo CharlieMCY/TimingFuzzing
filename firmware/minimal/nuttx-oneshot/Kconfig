@@ -1,0 +1,11 @@
+#
+# For a description of the syntax of this configuration file,
+# see the file kconfig-language.txt in the NuttX tools repository.
+#
+
+config LAB_MINIMAL
+	bool "Minimal program of the oneshot timer"
+	default n
+	---help---
+		firmware/minimal/nuttx-oneshot. It is the first task of NuttX
+		(CONFIG_INIT_ENTRYPOINT="minimal_main").

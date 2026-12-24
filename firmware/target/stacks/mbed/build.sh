@@ -1,6 +1,8 @@
 #!/bin/bash
 # Builds the target firmware for one driver of Mbed OS (README Section 2.3):
 #   firmware/target/stacks/mbed/build.sh <adapter> <version label> [<patch>...]
+# With LAB_PROGRAM, the folder of a program of Mbed OS, it builds that program in place
+# of the bench (firmware/minimal/build.sh).
 # Patches have paths below $WS, like mbed/targets/TARGET_STM/..., and change a
 # linked copy, which is removed after the build.
 # Mbed OS builds with its own CMake files, which call its configuration tool. The
@@ -33,7 +35,7 @@ fi
 # The tool runs from the sources and must not write its cache files there.
 export PYTHONPATH="$mbed/tools/python" PYTHONDONTWRITEBYTECODE=1 PYTHONHASHSEED=0
 {
-  cmake -G Ninja -S "$here" -B "$build" -DMBED="$mbed" -DLAB_TARGET="$(realpath "$here/../..")" \
+  cmake -G Ninja -S "${LAB_PROGRAM:-$here}" -B "$build" -DMBED="$mbed" -DLAB_TARGET="$(realpath "$here/../..")" \
     -DLAB_ADAPTER="$adapter" -DLAB_VERSION="$version" \
     -DCMAKE_C_COMPILER="$arm-gcc" -DCMAKE_CXX_COMPILER="$arm-g++" -DCMAKE_ASM_COMPILER="$arm-gcc" \
     -DCMAKE_OBJCOPY="$arm-objcopy" -DPython3_EXECUTABLE="$tools/bin/python" \

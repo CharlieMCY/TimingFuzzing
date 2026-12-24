@@ -284,6 +284,6 @@ The clock rates, the largest size and the shortest duration of a request are set
 | 2. The alarm comes back at the same moments, cycle by cycle | `python -m host.sweep` |
 | 3. A change of the driver alone removes it | One file in `patches` |
 | 4. With all patches of the driver no alarm is left | Campaign on the patched build |
-| 5. A program with nothing but the driver shows it too | `python -m host.minimal`: five drivers of the HAL, one course of calls (start, stop, stop, start) |
+| 5. A program with nothing but the driver and its framework shows it too | `firmware/minimal/<driver>` and `python -m host.minimal`: ten programs of seven frameworks, each with the calls of one problem at every delay of a range |
 
 One patch is one problem: each is the smallest change that removes its alarms, and none can be left out.

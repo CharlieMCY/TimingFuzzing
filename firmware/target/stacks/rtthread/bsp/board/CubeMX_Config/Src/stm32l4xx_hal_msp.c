@@ -1,7 +1,7 @@
 /* Clocks and pins of the peripherals in use, in the form in which STM32CubeMX
  * writes them. The HAL calls these functions when a driver of RT-Thread
- * initializes its peripheral. They touch nothing of the bench core: USART1,
- * PA9, PA10 and PB12.
+ * initializes its peripheral. In the bench they touch nothing of its core:
+ * USART1, PA9, PA10 and PB12.
  *
  * A pin of a driver gets the pull that holds the line at its resting level
  * while the peripheral does not drive it. No function releases a pin again.
@@ -53,4 +53,24 @@ void HAL_UART_MspInit(UART_HandleTypeDef* huart)
     GPIO_InitStruct.Alternate = GPIO_AF7_USART3;
     HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
   }
+#ifdef BSP_USING_UART1
+  /* The console of a program that has one: USART1 on PA9 and PA10. */
+  if(huart->Instance==USART1)
+  {
+    PeriphClkInit.PeriphClockSelection = RCC_PERIPHCLK_USART1;
+    PeriphClkInit.Usart1ClockSelection = RCC_USART1CLKSOURCE_PCLK2;
+    if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInit) != HAL_OK)
+    {
+      Error_Handler();
+    }
+    __HAL_RCC_USART1_CLK_ENABLE();
+    __HAL_RCC_GPIOA_CLK_ENABLE();
+    GPIO_InitStruct.Pin = GPIO_PIN_9|GPIO_PIN_10;
+    GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
+    GPIO_InitStruct.Pull = GPIO_PULLUP;
+    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+    GPIO_InitStruct.Alternate = GPIO_AF7_USART1;
+    HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+  }
+#endif
 }

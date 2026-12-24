@@ -53,4 +53,9 @@
 #define STM32_LPTIM1_CLKIN      STM32_PCLK1_FREQUENCY
 #define STM32_LPTIM2_CLKIN      STM32_PCLK1_FREQUENCY
 
+/* The console of a program that has one: USART1 on PA9 and PA10. */
+
+#define GPIO_USART1_TX           GPIO_USART1_TX_1
+#define GPIO_USART1_RX           GPIO_USART1_RX_1
+
 #endif /* __ARCH_BOARD_BOARD_H */

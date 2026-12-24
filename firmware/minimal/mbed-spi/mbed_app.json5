@@ -1,0 +1,11 @@
+// Mbed OS without its kernel, with the console on USART1 of the board at 115200 baud.
+{
+    "target_overrides": {
+        "*": {
+            "target.application-profile": "bare-metal",
+            "target.stdio-uart-tx": "PA_9",
+            "target.stdio-uart-rx": "PA_10",
+            "platform.stdio-baud-rate": 115200
+        }
+    }
+}

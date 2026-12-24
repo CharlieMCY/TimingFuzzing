@@ -1,6 +1,8 @@
 # Target firmware with a driver of ChibiOS: its HAL without a kernel, as in its
 # example demos/STM32/HAL-STM32F407-DISCOVERY, the bench core and one adapter.
-# build.sh calls it with CHIBIOS, HERE, TARGET, ADAPTER, VERSION and BUILD.
+# build.sh calls it with CHIBIOS, HERE, TARGET, ADAPTER, VERSION and BUILD. With PROGRAM,
+# the folder of a program with main() and its own cfg, it builds that program in place
+# of the bench core and an adapter.
 USE_OPT = -O2 -ggdb -fomit-frame-pointer -falign-functions=16
 USE_COPT =
 USE_CPPOPT = -fno-rtti
@@ -8,7 +10,9 @@ USE_LINK_GC = yes
 USE_LDOPT =
 USE_LTO = no
 USE_VERBOSE_COMPILE = no
-USE_SMART_BUILD = yes
+# The smart build reads halconf.h of CONFDIR itself, and that of a program only names
+# what it adds: a program is built with all files of the HAL.
+USE_SMART_BUILD = $(if $(PROGRAM),no,yes)
 USE_PROCESS_STACKSIZE = 0x800
 USE_EXCEPTIONS_STACKSIZE = 0x800
 USE_FPU = no
@@ -16,7 +20,7 @@ USE_FPU_OPT = -mfloat-abi=$(USE_FPU) -mfpu=fpv4-sp-d16
 
 PROJECT = image
 MCU = cortex-m4
-CONFDIR := $(HERE)/cfg
+CONFDIR := $(if $(PROGRAM),$(PROGRAM)/cfg,$(HERE)/cfg)
 BUILDDIR := $(BUILD)
 DEPDIR := $(BUILD)/.dep
 
@@ -30,15 +34,21 @@ include $(CHIBIOS)/os/hal/osal/os-less/ARMCMx/osal.mk
 include $(CHIBIOS)/tools/mk/autobuild.mk
 
 LDSCRIPT = $(STARTUPLD)/STM32L496xG.ld
+ifdef PROGRAM
+CSRC = $(ALLCSRC) $(PROGRAM)/main.c
+INCDIR = $(CONFDIR) $(ALLINC) $(dir $(PROGRAM))
+UDEFS = -DSTM32L496xx
+else
 CSRC = $(ALLCSRC) $(HERE)/glue.c $(TARGET)/core/bench.c $(TARGET)/core/control.c \
        $(TARGET)/../common/proto.c $(TARGET)/adapters/$(ADAPTER)/adapter.c
+INCDIR = $(CONFDIR) $(ALLINC) $(TARGET)/core $(TARGET)/../common
+UDEFS = -DSTM32L496xx -DLAB_BUILD=\"$(ADAPTER)-$(VERSION)\"
+endif
 CPPSRC = $(ALLCPPSRC)
 ASMSRC = $(ALLASMSRC)
 ASMXSRC = $(ALLXASMSRC)
-INCDIR = $(CONFDIR) $(ALLINC) $(TARGET)/core $(TARGET)/../common
 CWARN = -Wall -Wextra -Wundef -Wstrict-prototypes
 CPPWARN = -Wall -Wextra -Wundef
-UDEFS = -DSTM32L496xx -DLAB_BUILD=\"$(ADAPTER)-$(VERSION)\"
 UADEFS =
 UINCDIR =
 ULIBDIR =

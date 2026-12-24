@@ -34,6 +34,29 @@ static const timer_conf_t timer_config[] = {
 
 #define TIMER_NUMOF ARRAY_SIZE(timer_config)
 
+/* The console of the board, USART1 on PA9 and PA10, for a program that writes to it
+ * with the UART driver of RIOT (firmware/minimal). The bench core drives this port
+ * itself.
+ */
+static const uart_conf_t uart_config[] = {
+	{
+		.dev = USART1,
+		.rcc_mask = RCC_APB2ENR_USART1EN,
+		.rx_pin = GPIO_PIN(PORT_A, 10),
+		.tx_pin = GPIO_PIN(PORT_A, 9),
+		.rx_af = GPIO_AF7,
+		.tx_af = GPIO_AF7,
+		.bus = APB2,
+		.irqn = USART1_IRQn,
+		.type = STM32_USART,
+		.clk_src = 0,
+	},
+};
+
+#define UART_0_ISR isr_usart1
+
+#define UART_NUMOF ARRAY_SIZE(uart_config)
+
 #ifdef __cplusplus
 }
 #endif

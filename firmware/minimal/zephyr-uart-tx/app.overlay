@@ -1,0 +1,17 @@
+/* The UART under test: USART3, TX on PB10, through DMA1 channel 2. The console stays
+ * where the board has it.
+ */
+#include <zephyr/dt-bindings/dma/stm32_dma.h>
+
+&dma1 {
+	status = "okay";
+};
+
+dut: &usart3 {
+	pinctrl-0 = <&usart3_tx_pb10>;
+	pinctrl-names = "default";
+	current-speed = <115200>;
+	dmas = <&dma1 2 2 (STM32_DMA_PERIPH_TX | STM32_DMA_PRIORITY_HIGH)>;
+	dma-names = "tx";
+	status = "okay";
+};

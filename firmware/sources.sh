@@ -33,6 +33,8 @@ get rtthread-packages/stm32l4_cmsis_driver RT-Thread-packages/stm32l4_cmsis_driv
 get rtthread-packages/CMSIS-Core           RT-Thread-packages/CMSIS-Core            39d8e01f0be84b83a8f11d33756e82ce1ef07a84
 get nuttx                   apache/nuttx                            4268617f28ad0ed7e900a081ea1b33c9347458b3
 get nuttx-apps              apache/nuttx-apps                       3c772ea35b9245972e18999828f7b533e6fc57cc
+get nuttx-master            apache/nuttx                            cd551311738d66e12082efa8053dac5788c3d63e
+get nuttx-apps-master       apache/nuttx-apps                       4a84de34013abf923406d01856cde6aad9934182
 get riot                        RIOT-OS/RIOT                        78acd33c53c0148496dfc0112c00404f838c4ef7
 get riot-packages/stm32cmsis/l4 STMicroelectronics/cmsis-device-l4  013bf0e41256ffbc2b539676f2007d08b297a86a
 get riot-packages/cmsis         ARM-software/CMSIS_5                2b7495b8535bdcb306dac29b9ded4cfb679d7e5c

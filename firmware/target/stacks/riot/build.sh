@@ -1,6 +1,8 @@
 #!/bin/bash
 # Builds the target firmware for one driver of RIOT (README Section 2.3):
 #   firmware/target/stacks/riot/build.sh <adapter> <version label> [<patch>...]
+# With LAB_PROGRAM, the folder of an application of RIOT, it builds that application in
+# place of the bench (firmware/minimal/build.sh).
 # Patches have paths below $WS, like riot/cpu/stm32/... or
 # riot-packages/stm32cmsis/l4/..., and change a linked copy. RIOT writes files
 # into its source tree when it builds, so every build is made in a linked copy,
@@ -41,9 +43,9 @@ export LC_ALL=C CC_NOCOLOR=1 # RIOT links the object files in the order of sort
 export RIOTBASE="$copy/riot" BINDIRBASE="$build/bin" TARGET_ARCH_CORTEXM=arm-zephyr-eabi
 export LAB_TARGET="$target" LAB_ADAPTER="$adapter" LAB_VERSION="$version"
 {
-  make -C "$here/app" -j 2 all &&
-  cp "$build"/bin/*/bench.elf "$build/image.elf" &&
-  cp "$build"/bin/*/bench.map "$build/image.map" &&
+  make -C "${LAB_PROGRAM:-$here/app}" -j 2 all &&
+  cp "$build"/bin/*/*.elf "$build/image.elf" &&
+  cp "$build"/bin/*/*.map "$build/image.map" &&
   arm-zephyr-eabi-objcopy -O ihex "$build/image.elf" "$build/image.hex"
 } > "$build.log" 2>&1 || { grep -E 'error|Error' -A 5 "$build.log" | head -n 40; exit 1; }
 rm -rf "$build/bin"
