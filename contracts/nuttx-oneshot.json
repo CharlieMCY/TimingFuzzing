@@ -1,10 +1,10 @@
 {
   "calls": [
-    {"name": "OSIOC_START", "type": "start", "ok": 0, "full": null,
+    {"name": "ioctl(OSIOC_START)", "type": "start", "ok": 0, "full": null,
      "quotes": {"ok": "Zero (OK) is returned on success"}},
-    {"name": "OSIOC_CANCEL", "type": "stop", "ok": 0, "idle": 1, "reports": "return",
-     "quotes": {"ok": "Zero (OK) is returned on success.", "idle": "A time of zero is returned if the timer is not running.", "reports": "Cancel the oneshot timer and return the time remaining on the timer."}}
+    {"name": "ioctl(OSIOC_CANCEL)", "type": "stop", "ok": 0, "idle": 0, "reports": "return",
+     "quotes": {"ok": "Zero (OK) is returned on success.", "idle": "A call to up_timer_cancel() when ... the timer is not active should also return success", "reports": "Cancel the oneshot timer and return the time remaining on the timer."}}
   ],
-  "whole": "C", "cut": null, "taken": null, "flushed": null, "capacity": null,
-  "quotes": {"whole": "the callback function that will be invoked when the oneshot timer expires"}
+  "whole": null, "cut": null, "taken": null, "flushed": null, "capacity": null,
+  "quotes": {}
 }

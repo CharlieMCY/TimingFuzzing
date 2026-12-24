@@ -4,7 +4,7 @@
     python -m host.contracts prompt <driver>         the input for a language model that writes the contract
     python -m host.contracts check [<driver>...]     the contracts: form and quotations
 
-contracts/drivers.json names the documentation of each driver. configs/bench.json
+contracts/drivers.json names the calls and the documentation of each driver. configs/bench.json
 holds what to test of each driver, clock rates, largest size and shortest duration of
 a request, and how to read its output in the capture.
 contracts/<driver>.json is the answer of the language model. A driver has the name
@@ -62,13 +62,17 @@ def answer_of(driver: str) -> dict:
     return json.loads(text[text.index("{"):text.rindex("}") + 1])
 
 
+MEANINGS = ("whole", "cut", "taken", "flushed")
+"""The fields of a contract that hold notifications, each by its meaning."""
+
+
 def contract_of(answer: dict, test: dict) -> Contract:
     """The contract for an answer and an entry of configs/bench.json."""
     calls = tuple(Start(call["ok"], call["full"], test["most"]) if call["type"] == "start" else
                   Stop(call["ok"], call["idle"], call["reports"]) if call["type"] == "stop" else
                   Query(call["busy"], call["idle"]) for call in answer["calls"])
-    return Contract(calls, answer["whole"] or "", answer["cut"] or "", answer["capacity"],
-                    tuple(test["clocks"]), tuple(test["speeds"]), answer.get("taken") or "", answer.get("flushed") or "")
+    whole, cut, taken, flushed = (tuple(answer.get(meaning) or ()) for meaning in MEANINGS)
+    return Contract(calls, whole, cut, answer["capacity"], tuple(test["clocks"]), tuple(test["speeds"]), taken, flushed)
 
 
 CONTRACTS = {driver: contract_of(answer_of(driver), BENCH[driver]) for driver in DRIVERS
@@ -135,10 +139,12 @@ def adapter_prompt(driver: str) -> str:
 
 
 def prompt(driver: str) -> str:
-    """The whole input for the language model that writes the contract."""
-    parts = [(f"Adapter: {os.path.basename(adapter_file(driver))}", adapter(driver))]
-    parts += [(f"Documentation: {os.path.basename(path)}", documentation(path)) for path in sources(driver)]
-    return read(os.path.join(FOLDER, "prompt.md")) + "".join(block(title, text) for title, text in parts)
+    """The whole input for the language model that writes the contract: the task,
+    the calls of the driver that it is about, and the documentation."""
+    calls = "".join(f"{n}. `{call}`\n" for n, call in enumerate(DRIVERS[driver]["calls"], 1))
+    parts = [(f"Documentation: {os.path.basename(path)}", documentation(path)) for path in sources(driver)]
+    return (read(os.path.join(FOLDER, "prompt.md")) + "\n# Calls\n\n" + calls +
+            "".join(block(title, text) for title, text in parts))
 
 
 def block(title: str, text: str) -> str:
@@ -166,9 +172,9 @@ def places(driver: str, quotation: str, name: str = "") -> list[str | None]:
     """`file:line` of each passage of a quotation, None if it is not in the documentation.
 
     A passage that stands there more than once is taken from the comment above the
-    function `name`, or else from the first place.
+    function of the call `name`, or else from the first place.
     """
-    result = []
+    result, name = [], re.split(r"::|\.", re.match(r"[\w:.]*", name)[0])[-1]
     for passage in quotation.split(" ... "):
         found = None
         for path in sources(driver):
@@ -185,25 +191,41 @@ def places(driver: str, quotation: str, name: str = "") -> list[str | None]:
 FIELDS = {"start": ("ok", "full"), "stop": ("ok", "idle", "reports"), "query": ("busy", "idle")}
 
 
+NAME = re.compile(r"([A-Za-z_][\w:.]*)(?: (?:==|!=|<|>|&) -?(?:0[xX][0-9A-Fa-f]+|\d+))?")
+"""A notification in a contract: its identifier in the documentation, and, if one
+callback tells different things, the condition on the number that it passes."""
+
+
 def faults(driver: str, answer: dict) -> list[str]:
     """What is wrong with the form or with the quotations of an answer."""
-    bad, code = [], adapter(driver)
-    count = len(re.search(r"adapter_calls\[\] = \{(.*?)\}", code, re.S)[1].split(","))
-    if len(answer["calls"]) != count:
-        bad.append(f"{len(answer['calls'])} calls, the adapter has {count}")
-    letters = "".join(answer.get(field) or "" for field in ("whole", "cut", "taken", "flushed"))
-    for letter in sorted(set(letters)):
-        if f"'{letter}'" not in code or letters.count(letter) > 1:
-            bad.append(f"letter {letter}: not in the adapter, or given twice")
+    bad, wanted = [], DRIVERS[driver]["calls"]
+    if [call["name"] for call in answer["calls"]] != wanted:
+        bad.append(f"calls {[call['name'] for call in answer['calls']]}, the driver has {wanted}")
+    text = "\n".join(documentation(path) for path in sources(driver))
+    told = []
+    for meaning in MEANINGS:
+        names = answer.get(meaning)
+        if names is not None and not (isinstance(names, list) and names and all(isinstance(name, str) for name in names)):
+            bad.append(f"{meaning} is {names!r}, no list of names")
+        else:
+            told += names or []
+    for name in sorted(set(told)):
+        match = NAME.fullmatch(name)
+        if not match:
+            bad.append(f"notification {name}: no name of the form that the prompt gives")
+        elif not re.search(rf"(?<![\w]){re.escape(match[1])}(?![\w])", text):
+            bad.append(f"notification {name}: {match[1]} is not in the documentation")
+        elif told.count(name) > 1:
+            bad.append(f"notification {name}: given twice")
     parts = [(call["name"], call, FIELDS[call["type"]]) for call in answer["calls"]]
-    for name, part, fields in [*parts, ("contract", answer, ("whole", "cut", "taken", "flushed", "capacity"))]:
+    for name, part, fields in [*parts, ("contract", answer, (*MEANINGS, "capacity"))]:
         for field in fields:
             value, quotation = part.get(field), part["quotes"].get(field)
             if field == "ok" and value is None:
                 bad.append(f"{name}: ok is needed")
             if field == "reports" and value not in (None, "request", "stop", "return"):
                 bad.append(f"{name}: reports is {value!r}")
-            if (value in (None, "")) != (quotation is None):
+            if (value is None) != (quotation is None):
                 bad.append(f"{name}: {field} is {value!r}, its quotation is {quotation!r}")
             elif quotation is not None and None in places(driver, quotation):
                 bad.append(f"{name}: {field}: not in the documentation: {quotation}")

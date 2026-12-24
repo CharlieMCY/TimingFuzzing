@@ -281,13 +281,39 @@ The contract of a driver is the file `contracts/<driver>.json`. It holds what th
 ```json
 {
   "calls": [
-    {"name": "uart_tx", "type": "start", "ok": 0, "full": -16,
-     "quotes": {"ok": "@retval 0 If successful.", "full": "@retval -EBUSY If There is already an ongoing transfer."}},
-    {"name": "uart_tx_abort", "type": "stop", "ok": 0, "idle": -14, "reports": "request",
-     "quotes": {"ok": "@retval 0 If successful.", "idle": "@retval -EFAULT There is no active transmission.", "reports": "Transmitting can be aborted using @ref uart_tx_abort, after calling that ... function #UART_TX_ABORTED event will be generated."}}
+    {
+      "name": "uart_tx",
+      "type": "start",
+      "ok": 0,
+      "full": -16,
+      "quotes": {
+        "ok": "@return 0 on success, negative errno value on failure.",
+        "full": "@retval -EBUSY There is already an ongoing transfer."
+      }
+    },
+    {
+      "name": "uart_tx_abort",
+      "type": "stop",
+      "ok": 0,
+      "idle": -14,
+      "reports": "request",
+      "quotes": {
+        "ok": "@return 0 on success, negative errno value on failure.",
+        "idle": "@retval -EFAULT There is no active transmission.",
+        "reports": "#UART_TX_ABORTED event will be generated with amount of data sent."
+      }
+    }
   ],
-  "whole": "D", "cut": "X", "taken": null, "flushed": null, "capacity": 1,
-  "quotes": {"whole": "If whole buffer was transmitted #UART_TX_DONE is generated.", "cut": "Transmitting aborted due to timeout or uart_tx_abort call ... UART_TX_ABORTED", "capacity": "@retval -EBUSY If There is already an ongoing transfer."}
+  "whole": ["UART_TX_DONE"],
+  "cut": ["UART_TX_ABORTED"],
+  "taken": null,
+  "flushed": null,
+  "capacity": 1,
+  "quotes": {
+    "whole": "If whole buffer was transmitted #UART_TX_DONE is generated.",
+    "cut": "Transmitting aborted due to timeout or uart_tx_abort call ... UART_TX_ABORTED",
+    "capacity": "@retval -EBUSY There is already an ongoing transfer."
+  }
 }
 ```
 
@@ -295,7 +321,7 @@ The oracle asks three questions ([docs/method.md](docs/method.md#oracle)): is ev
 
 | Field | Meaning | Needed for |
 |---|---|---|
-| `calls` | The calls of the adapter, in its order | Test cases |
+| `calls` | The calls of the driver, as `contracts/drivers.json` lists them | Test cases |
 | `type` | `start`: the call opens a request, for example a transfer. `stop`: it ends the open requests early. `query`: it asks whether a request is open | Test cases, questions 1 to 3 |
 | `ok` | Return value that accepts the call | Questions 1 to 3 |
 | `full` | Start: return value when no more request fits | Question 2 |
@@ -303,21 +329,21 @@ The oracle asks three questions ([docs/method.md](docs/method.md#oracle)): is ev
 | `idle` | Stop: return value when no request is open. Query: return value that says the same | Question 2 |
 | `capacity` | Number of requests that can be open at the same time | Question 2 |
 | `reports` | Stop: what tells the caller that the requests have ended. `request`: one callback for each open request. `stop`: one callback for each stop. `return`: the return of the call | Questions 1 to 3 |
-| `whole`, `cut` | Callbacks that mean "all data was transferred" and "ended early", as letters of the adapter | Questions 2 and 3, state coverage |
-| `taken` | Callbacks that mean "the driver has taken all data of the request": the caller may go on, and the data may still be on its way out of the device. `null` if there is none | Questions 1 and 2 |
-| `flushed` | Callbacks that mean "the device has transferred everything it was given". They end no request. `null` if there is none | Questions 2 and 3 |
+| `whole`, `cut` | Notifications that mean "all data was transferred" and "ended early", each by its name in the documentation | Questions 2 and 3, state coverage |
+| `taken` | Notifications that mean "the driver has taken all data of the request": the caller may go on, and the data may still be on its way out of the device. `null` if there is none | Questions 1 and 2 |
+| `flushed` | Notifications that mean "the device has transferred everything it was given". They end no request. `null` if there is none | Questions 2 and 3 |
 | `quotes` | The text of the documentation that states each value | Audit (Section 5.3) |
 
 `null` means that the documentation leaves the value open. The oracle then judges nothing that needs it: with `full` `null` an accepted start is never wrong, with `idle` `null` an accepted stop; with `capacity` `null` only a start that is refused while no request is in work; with `reports` `null` it tries the three values. The adapter passes on only callbacks that end a request, so a letter that stands in none of `whole`, `taken` and `flushed` counts as an early end, also when `cut` is `null`.
 
-[contracts/drivers.json](contracts/drivers.json) records where the documentation of each driver is: the files that the language model reads, below `$WS`.
+[contracts/drivers.json](contracts/drivers.json) records for each driver the calls that are tested (`calls`) and where its documentation is (`documentation`): the files that the language model reads, below `$WS`.
 
 ### 3.2 Files for the language model
 
 | File | Content |
 |---|---|
 | [contracts/prompt.md](contracts/prompt.md) | The task (Section 3.3). The same for every driver |
-| `firmware/target/adapters/<driver>/adapter.c`, or `adapter.cpp` for Mbed OS | Which calls and callbacks the contract is about |
+| `calls` of the driver in [contracts/drivers.json](contracts/drivers.json) | Which calls the contract is about |
 | Zephyr drivers: `zephyr/include/zephyr/drivers/<api>.h` | Documentation of the driver interface: `uart.h`, `spi.h`, `can.h`, `counter.h` or `dma.h` |
 | HAL drivers: `src/stm32l4xx_hal_<module>.c` | Documentation of the functions and callbacks |
 | HAL drivers: `include/stm32l4xx_hal_def.h` | Status codes |
@@ -340,11 +366,11 @@ The documentation comes with the sources of Section 2.1 and lies below `$WS`, th
 
 Write the contract of one driver interface: what its documentation promises to the caller. A test bench calls the driver at chosen moments on the real chip and compares every return value and every notification with this contract.
 
-Below you find the adapter, the C file through which the bench calls the driver, and the documentation of the driver: its header or source file without the code.
+Below you find the calls that the contract is about, and the documentation of the driver: its manual page, or its header or source file without the code.
 
 # Rules
 
-1. Take every value from the documentation. The adapter only shows which calls and notifications are used. Do not use anything you know about this driver or about drivers in general.
+1. Take every value from the documentation. Do not use anything you know about this driver or about drivers in general.
 2. Write `null` if no sentence of the documentation states the value for this call. That a code, a state or a name exists states nothing about a start or a stop. For a query the description of each value that it can return states what that value says. Only the `ok` of a start and of a stop is always needed: if nothing else is said, it is the success code of the return type.
 3. Give a quotation for every value that is not `null`: the shortest text that shows the value to a reader, copied exactly from the documentation. Join two passages with ` ... `.
 
@@ -354,31 +380,57 @@ Below you find the adapter, the C file through which the bench calls the driver,
 - Start: a call that opens a request.
 - Stop: a call that ends the open requests early.
 - Query: a call that asks whether a request is open. It changes nothing.
-- Notification: a letter that the adapter passes to `bench_note`. `HAL_NOTE('C', f, type)` defines the callback `f`, which passes on `C`.
+- Notification: a callback or an event by which the driver tells the caller something about a request.
+
+# Names
+
+A call is named in one of these forms:
+
+| Form | The call |
+|---|---|
+| `f` | The function `f` |
+| `f(X)` | The function `f` with the command `X` |
+| `f: v` | The function `f`, of whose result the bench takes the field or flag `v` |
+
+A notification is named by its identifier in the documentation: the callback function, the type of the callback, or the event. If one callback tells different things by a number that it passes, add the condition to the name: `name == 0`, `name != 0`, `name < 0`, `name > 0`, or `name & 1` for a bit that is set, with the number of the documentation in place of `0` or `1`.
+
+# Return values
+
+The bench sees one number for each call:
+
+| The call | The number |
+|---|---|
+| Returns a status code | That code |
+| Returns nothing | 0 |
+| Tells success by a number that is no status code, such as the bytes it has taken or the number of a mailbox | 0 for success, a failure as it is returned |
+| Returns -1 and gives the reason in `errno` | The negated `errno` |
+| Is named `f: v` | 1 if `v` is set, 0 if not |
+
+Write a return value as this number, for example `-16` for `-EBUSY`.
 
 # Fields
 
 | Field | Value |
 |---|---|
-| `calls` | One entry for each element of `adapter_calls`, in the same order |
-| `name` | The driver function that the call is about |
+| `calls` | One entry for each call of the list below, in the same order |
+| `name` | The call, as the list names it |
 | `type` | `"start"`, `"stop"` or `"query"` |
 | `ok` | Start and stop: return value that accepts the call |
 | `full` | Start: return value when the driver can take no more requests |
 | `busy` | Query: return value that says that a request is open |
 | `idle` | Stop: return value when no request is open. Query: return value that says that no request is open |
 | `reports` | Stop: how the caller learns that the requests have ended. `"request"`: one notification for each request that was open. `"stop"`: one notification for each accepted stop, also when no request was open. `"return"`: no notification, the requests have ended when the call returns |
-| `whole` | Letters that mean: all data of a request was transferred |
-| `cut` | Letters that mean: a request ended early, because it was stopped or failed |
-| `taken` | Letters that mean: the driver has taken all data of a request and the caller may go on, while the data may still be on its way out of the device |
-| `flushed` | Letters that mean: the device has finished transferring everything it was given. Such a letter ends no request |
+| `whole` | Notifications that mean: all data of a request was transferred |
+| `cut` | Notifications that mean: a request ended early, because it was stopped or failed |
+| `taken` | Notifications that mean: the driver has taken all data of a request and the caller may go on, while the data may still be on its way out of the device |
+| `flushed` | Notifications that mean: the device has finished transferring everything it was given. Such a notification ends no request |
 | `capacity` | Number of requests that can be open at the same time |
 
-Write return values as numbers, for example `-16` for `-EBUSY`. Give a letter to the one field whose meaning its documentation states, and leave it out of all four if it means none of this for this adapter.
+Each of `whole`, `cut`, `taken` and `flushed` is a list of names, or `null`. Put a notification into the one of them whose meaning its documentation states, and into none if it means none of this.
 
 # Answer
 
-Answer with one JSON object and nothing else. This is the form, for an invented driver:
+Answer with one JSON object and nothing else. This is the form, for an invented driver with the calls `tape_write`, `tape_cancel` and `tape_state`:
 
 ```json
 {
@@ -390,7 +442,7 @@ Answer with one JSON object and nothing else. This is the form, for an invented 
     {"name": "tape_state", "type": "query", "busy": 2, "idle": 1,
      "quotes": {"busy": "TAPE_MOVES = 2: a block is being written.", "idle": "TAPE_RESTS = 1: ready for the next block."}}
   ],
-  "whole": "D", "cut": "F", "taken": null, "flushed": null, "capacity": 1,
+  "whole": ["TAPE_DONE"], "cut": ["TAPE_FAILED"], "taken": null, "flushed": null, "capacity": 1,
   "quotes": {"whole": "TAPE_DONE: the block is on the tape.", "cut": "TAPE_FAILED: writing ended early.", "capacity": "The tape takes one block at a time."}
 }
 ```
@@ -400,15 +452,31 @@ The adapter and the documentation follow, each under its own heading.
 
 ### 3.4 Generate and check a contract
 
-1. Write the input for the model:
+1. Let the model write the contract:
 
 ```bash
-python -m host.contracts prompt hal-usart-tx > runs/prompt.txt
+CLAUDE=<the program of Claude Code> contracts/generate.sh hal-usart-tx
 ```
 
-2. Give `runs/prompt.txt` to the model in a new conversation, with no other file and no web access. Save the answer as `contracts/hal-usart-tx.json`.
+[contracts/generate.sh](contracts/generate.sh) writes the input with `python -m host.contracts prompt hal-usart-tx` and gives it to the model in one call of Claude Code, from an empty folder. Each driver is a new conversation:
 
-3. Check the answer: the number of its calls, its letters, a quotation for every value, and that every quotation stands in the documentation:
+```bash
+claude -p --model claude-opus-5-6 --effort max --tools "" --system-prompt "" --setting-sources "" \
+    --strict-mcp-config --disable-slash-commands --no-session-persistence --output-format json < prompt.txt
+```
+
+| Part of the call | Effect |
+|---|---|
+| `--model`, `--effort` | The model and how much it reasons. Claude Code has no option for a temperature or a seed, so two runs can give two answers |
+| `--tools ""` | No tools: the model can read no file and nothing from the web |
+| `--system-prompt ""` | Not the system prompt of Claude Code. The program still tells the model that it is an agent of the Claude Agent SDK, the folder, the platform, the date, the name of the model and the e-mail address of the account |
+| `--setting-sources ""`, `--strict-mcp-config`, `--disable-slash-commands` | No settings and so no hooks or plugins, no MCP servers, no skills |
+| `--no-session-persistence` | The conversation is not stored |
+| The empty folder | No project instructions and no memory of a project |
+
+The answer becomes `contracts/hal-usart-tx.json` as it came. The input and the whole reply of the program, with the model and its token counts, stay in `runs/contracts/`.
+
+2. Check the answer: its calls, the names of its notifications, a quotation for every value, and that every quotation stands in the documentation:
 
 ```bash
 python -m host.contracts check hal-usart-tx      # hal-usart-tx: ok
@@ -416,11 +484,11 @@ python -m host.contracts check hal-usart-tx      # hal-usart-tx: ok
 
 The contract is used as the model wrote it, without a review by a person. An alarm that comes from a mistake of the contract or of the adapter is counted as a false alarm in the audit (Section 5.3).
 
-The contracts of the 26 drivers were written by Claude Opus 5.5 (`claude-opus-5-5`) on 2026-12-20, in one new conversation for each driver, after their adapters (Section 3.5); that of `riot-can-tx` again on 2026-12-22, from the prompt of its present adapter, which had been written again after the contract.
+The contracts of the 26 drivers were written so by Claude Opus 5.6 (`claude-opus-5-6`) on 2026-12-24, with Claude Code 2.1.357 and one run of `contracts/generate.sh` for each driver. Every answer passed the check as it came.
 
 ### 3.5 Generate an adapter
 
-A language model writes the adapter too, and before the contract, whose prompt contains it. The input has four parts:
+A language model writes the adapter too. The input has four parts:
 
 | Part | Content |
 |---|---|
@@ -626,7 +694,7 @@ A program is its folder: `main.c` or `main.cpp` and the application files of its
    - An adapter of another framework is named `<framework>-<driver>`. The framework has a folder `firmware/target/stacks/<framework>` with its `build.sh`, which takes the arguments of `firmware/target/build.sh` and writes `$OUT/<driver>-<version>/image.hex`, with the settings of the framework for this board and with the code that starts the framework before the bench core. The bench core is compiled as it is. A header that the adapters of the framework share is named in `SHARED` of `host/contracts.py`.
    - Files beside the adapter: NuttX `board.c`, what the board code of NuttX does for the driver, and `defconfig`, the options of NuttX that the driver needs; RIOT `modules.mk`, the modules of RIOT that the driver needs; RT-Thread, if needed, `rtconfig.h` with more options. An adapter of Mbed OS is `adapter.cpp`. A new CMSIS-Driver needs its case in `stacks/cmsis/build.sh` and its settings in `stacks/cmsis/cfg/<driver>`.
 2. **Sources.** A driver from another repository needs a line in `firmware/sources.sh`.
-3. **Documentation, test range and signal.** Add the documentation files of the driver to `contracts/drivers.json` (Section 3.2) and the driver to `configs/bench.json` (Section 4.4). Its `signal` entry names the decoder of its output and the observer channels of its lines. An output that no decoder reads needs a new decoder in `host/wire.py` ([docs/observer.md](docs/observer.md#from-the-capture-to-data-units)). Put its lines on pins that a wire of Section 1.2 already reaches; a line that rests low cannot go to channel 3 or 4.
+3. **Calls, documentation, test range and signal.** Add the calls and the documentation files of the driver to `contracts/drivers.json` (Section 3.2) and the driver to `configs/bench.json` (Section 4.4). Its `signal` entry names the decoder of its output and the observer channels of its lines. An output that no decoder reads needs a new decoder in `host/wire.py` ([docs/observer.md](docs/observer.md#from-the-capture-to-data-units)). Put its lines on pins that a wire of Section 1.2 already reaches; a line that rests low cannot go to channel 3 or 4.
 4. **Adapter and build.** Generate the adapter (Section 3.5), then `firmware/target/build.sh <driver> <version>`.
 5. **Contract.** Generate and check it (Section 3.4).
 6. **Comparison and audit.** Sections 4.1 and 5.

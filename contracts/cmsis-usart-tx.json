@@ -1,12 +1,12 @@
 {
   "calls": [
     {"name": "ARM_USART_Send", "type": "start", "ok": 0, "full": null,
-     "quotes": {"ok": "The value 0 or positive values indicate that the function execution is completed without any errors."}},
-    {"name": "ARM_USART_Control", "type": "stop", "ok": 0, "idle": null, "reports": "return",
-     "quotes": {"ok": "The value 0 or positive values indicate that the function execution is completed without any errors.", "reports": "Send operation can be aborted by calling \\ref ARM_USART_Control with \\ref ARM_USART_ABORT_SEND as the control parameter. ... The value 0 or positive values indicate that the function execution is completed without any errors."}},
-    {"name": "ARM_USART_GetStatus", "type": "query", "busy": 1, "idle": 0,
-     "quotes": {"busy": "calling the \\ref ARM_USART_GetStatus and checking the \\em tx_busy flag ... which indicates if transmission is still in progress", "idle": "When all data has been physically transmitted ... At that point also the \\em tx_busy data field in \\ref ARM_USART_STATUS is cleared."}}
+     "quotes": {"ok": "#define ARM_DRIVER_OK                 0 ///< Operation succeeded"}},
+    {"name": "ARM_USART_Control(ARM_USART_ABORT_SEND)", "type": "stop", "ok": 0, "idle": null, "reports": null,
+     "quotes": {"ok": "#define ARM_DRIVER_OK                 0 ///< Operation succeeded"}},
+    {"name": "ARM_USART_GetStatus: tx_busy", "type": "query", "busy": 1, "idle": 0,
+     "quotes": {"busy": "checking the \\em tx_busy flag ... which indicates if transmission is still in progress", "idle": "When all data has been physically transmitted ... At that point also the \\em tx_busy data field in \\ref ARM_USART_STATUS is cleared."}}
   ],
-  "whole": null, "cut": null, "taken": "B", "flushed": "C", "capacity": 1,
-  "quotes": {"taken": "When send operation is completed (requested number of items sent) the \\ref ARM_USART_EVENT_SEND_COMPLETE event is generated. ... After send operation has completed there might still be some data left in the driver's hardware buffer which is still being transmitted.", "flushed": "After send operation has completed there might still be some data left in the driver's hardware buffer which is still being transmitted. ... When all data has been physically transmitted the \\ref ARM_USART_EVENT_TX_COMPLETE event is generated", "capacity": "During the operation it is not allowed to call this function again"}
+  "whole": null, "cut": null, "taken": ["ARM_USART_EVENT_SEND_COMPLETE"], "flushed": ["ARM_USART_EVENT_TX_COMPLETE"], "capacity": 1,
+  "quotes": {"taken": "#define ARM_USART_EVENT_SEND_COMPLETE       (1UL << 0)  ///< Send completed; however USART may still transmit data", "flushed": "When all data has been physically transmitted the \\ref ARM_USART_EVENT_TX_COMPLETE event is generated", "capacity": "During the operation it is not allowed to call this function again"}
 }

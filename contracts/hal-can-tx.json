@@ -3,10 +3,18 @@
     {"name": "HAL_CAN_AddTxMessage", "type": "start", "ok": 0, "full": null,
      "quotes": {"ok": "@retval HAL status ... HAL_OK       = 0x00"}},
     {"name": "HAL_CAN_AbortTxRequest", "type": "stop", "ok": 0, "idle": null, "reports": "request",
-     "quotes": {"ok": "@retval HAL status ... HAL_OK       = 0x00", "reports": "Abort transmission requests ... Transmission Mailbox 0 Cancellation callback."}},
+     "quotes": {"ok": "@retval HAL status ... HAL_OK       = 0x00", "reports": "List of the Tx Mailboxes to abort. ... Transmission Mailbox 0 Cancellation callback."}},
     {"name": "HAL_CAN_IsTxMessagePending", "type": "query", "busy": 1, "idle": 0,
-     "quotes": {"busy": "- 1 : Pending transmission request on at least one of the selected ... Tx Mailbox.", "idle": "- 0 : No pending transmission request on any selected Tx Mailboxes."}}
+     "quotes": {"busy": "1 : Pending transmission request on at least one of the selected", "idle": "0 : No pending transmission request on any selected Tx Mailboxes."}}
   ],
-  "whole": "C", "cut": "A", "taken": null, "flushed": null, "capacity": 3,
-  "quotes": {"whole": "Transmission Mailbox 0 complete callback.", "cut": "Transmission Mailbox 0 Cancellation callback.", "capacity": "Add a message to the first free Tx mailbox ... Transmission Mailbox 0 complete callback. ... Transmission Mailbox 1 complete callback. ... Transmission Mailbox 2 complete callback."}
+  "whole": ["HAL_CAN_TxMailbox0CompleteCallback", "HAL_CAN_TxMailbox1CompleteCallback", "HAL_CAN_TxMailbox2CompleteCallback"],
+  "cut": ["HAL_CAN_TxMailbox0AbortCallback", "HAL_CAN_TxMailbox1AbortCallback", "HAL_CAN_TxMailbox2AbortCallback"],
+  "taken": null,
+  "flushed": null,
+  "capacity": 3,
+  "quotes": {
+    "whole": "Transmission Mailbox 0 complete callback. ... Transmission Mailbox 1 complete callback. ... Transmission Mailbox 2 complete callback.",
+    "cut": "Transmission Mailbox 0 Cancellation callback. ... Transmission Mailbox 1 Cancellation callback. ... Transmission Mailbox 2 Cancellation callback.",
+    "capacity": "Add a message to the first free Tx mailbox ... Transmission Mailbox 0 complete callback. ... Transmission Mailbox 1 complete callback. ... Transmission Mailbox 2 complete callback."
+  }
 }

@@ -46,7 +46,7 @@ __weak void Tape_Done(Handle *h)
 
 ANSWER = {
     "calls": [{"name": "Tape_Write", "type": "start", "ok": 0, "full": None, "quotes": {"ok": "@retval 0 Accepted."}}],
-    "whole": "C", "cut": "", "capacity": None, "quotes": {"whole": "Sends a block"},
+    "whole": ["Tape_Done"], "cut": None, "capacity": None, "quotes": {"whole": "Sends a block"},
 }
 
 
@@ -55,10 +55,8 @@ def tape(tmp_path, monkeypatch):
     """An invented driver with one call and its documentation."""
     (tmp_path / "tape.c").write_text(SOURCE)
     monkeypatch.setenv("WS", str(tmp_path))
-    monkeypatch.setitem(DRIVERS, "tape", {"documentation": ["tape.c"]})
+    monkeypatch.setitem(DRIVERS, "tape", {"calls": ["Tape_Write"], "documentation": ["tape.c"]})
     monkeypatch.setitem(BENCH, "tape", {"speeds": [1000], "most": 4, "clocks": [1, 2]})
-    monkeypatch.setattr(contracts, "adapter", lambda driver: "const adapter_call adapter_calls[] = { tx };\n"
-                                                             "HAL_NOTE('C', Tape_Done, Handle)\n")
     return str(tmp_path / "tape.c")
 
 
@@ -70,10 +68,10 @@ def test_the_documentation_holds_no_code(tape):
         assert hidden not in text
 
 
-def test_the_prompt_holds_the_task_the_adapter_and_the_documentation(tape):
+def test_the_prompt_holds_the_task_the_calls_and_the_documentation(tape):
     text = contracts.prompt("tape")
-    assert text.startswith("# Task") and "HAL_NOTE('C', Tape_Done, Handle)" in text
-    assert "# Documentation: tape.c" in text and "@retval 0 Accepted." in text
+    assert text.startswith("# Task") and "\n# Calls\n\n1. `Tape_Write`\n\n# Documentation: tape.c\n" in text
+    assert "@retval 0 Accepted." in text and "HAL_NOTE" not in text and "adapter" not in text
 
 
 def test_a_quotation_is_found_whatever_the_white_space(tape):
@@ -92,14 +90,17 @@ def test_a_repeated_passage_is_taken_from_the_function(tape):
 def test_an_answer_becomes_a_contract(tape):
     contract = contract_of(ANSWER, BENCH["tape"])
     assert (contract.calls[0].ok, contract.calls[0].full, contract.calls[0].most) == (0, None, 4)
-    assert (contract.whole, contract.capacity, contract.duration(3), contract.speeds) == ("C", None, 7, (1000,))
+    assert (contract.whole, contract.capacity, contract.duration(3), contract.speeds) == (("Tape_Done",), None, 7, (1000,))
 
 
 @pytest.mark.parametrize("change, text", [
     (lambda a: None, None),
-    (lambda a: a["calls"].append(a["calls"][0]), "2 calls, the adapter has 1"),
-    (lambda a: a.update(cut="Z", quotes={**a["quotes"], "cut": "Sends a"}), "letter Z"),
-    (lambda a: a.update(cut="C", quotes={**a["quotes"], "cut": "Sends a"}), "given twice"),
+    (lambda a: a["calls"].append(a["calls"][0]), "the driver has ['Tape_Write']"),
+    (lambda a: a["calls"][0].update(name="Tape_Read"), "calls ['Tape_Read']"),
+    (lambda a: a.update(cut="Tape_Done", quotes={**a["quotes"], "cut": "Sends a"}), "no list of names"),
+    (lambda a: a.update(cut=["Tape_Lost"], quotes={**a["quotes"], "cut": "Sends a"}), "Tape_Lost is not in the documentation"),
+    (lambda a: a.update(cut=["Tape_Done < 0", "Tape done"], quotes={**a["quotes"], "cut": "Sends a"}), "Tape done: no name"),
+    (lambda a: a.update(cut=["Tape_Done"], quotes={**a["quotes"], "cut": "Sends a"}), "given twice"),
     (lambda a: a["calls"][0].update(full=2), "full is 2, its quotation is None"),
     (lambda a: a.update(capacity=None, quotes={**a["quotes"], "capacity": "Sends a"}), "capacity is None"),
     (lambda a: a["quotes"].update(whole="Sends the block"), "not in the documentation: Sends the block"),

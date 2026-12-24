@@ -80,9 +80,9 @@ class Contract:
 
     calls: tuple[Start | Stop | Query, ...]
     """In the order of the adapter's list."""
-    whole: str
+    whole: tuple[str, ...]
     """Notifications that say: all data was transferred."""
-    cut: str
+    cut: tuple[str, ...]
     """Notifications that say: ended early."""
     capacity: int | None
     """Requests open at the same time. None: not documented."""
@@ -90,10 +90,10 @@ class Contract:
     """Shortest request in clocks of the speed: fixed part, part per data unit."""
     speeds: tuple[int, ...]
     """Clock rates to test, in Hz."""
-    taken: str = ""
+    taken: tuple[str, ...] = ()
     """Notifications that say: the driver has taken all data of a request. The
     caller may go on; the data may still be on its way out of the device."""
-    flushed: str = ""
+    flushed: tuple[str, ...] = ()
     """Notifications that say: the device has transferred everything it was
     given. They end no request."""
 

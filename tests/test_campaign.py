@@ -8,16 +8,16 @@ import pytest
 
 from host import audit, campaign, report, sweep
 from host.campaign import COMPARED, EVIDENCE, METHODS, PAUSE
-from host.contracts import CONTRACTS
 from host.method import CALLBACK, IN_CALLBACK, MAIN, MASKED, SEEDS
 from host.protocol import Board, seal
 from host.rounds import CPU, Seen, lost, parse, signal_of, verdict
 from host.serialport import Port
 
 from fakes import fake_board
+from samples import UART
 from sim import LENGTH, SPACE, Bench
 
-UART, SIGNAL = CONTRACTS["zephyr-uart-tx"], signal_of("zephyr-uart-tx")
+SIGNAL = signal_of("zephyr-uart-tx")
 KEPT = {"state", "full"}
 """The methods that save cases by state coverage."""
 

@@ -8,7 +8,7 @@ Current state of the reference bench. Each entry holds the latest result of its 
 | Drivers and sources | 2 | 26 drivers of eight frameworks (Zephyr, STM32Cube HAL, ChibiOS, CMSIS-Driver, RT-Thread, NuttX, RIOT, Mbed OS), each with an adapter and a decoder for its output. The sources are the heads of the repositories on 2026-12-24; the bench firmware is not yet built on them |
 | Observer firmware | 2.4 | Built with Arm's GNU toolchain 15.2.Rel1 and flashed on 2026-12-24, written and verified. Not yet checked with a capture |
 | Check of the bench | 2.5 | Not done on the present sources |
-| Contracts | 3 | 26 contracts, written by a language model from earlier sources. To be written again from the present ones: the quotations of the five Zephyr contracts are no longer found |
+| Contracts | 3 | 26 contracts, written by a language model from the present sources on 2026-12-24, from the calls of each driver and its documentation alone; all pass the check. They name each notification as the documentation does. The adapters are older and still pass letters: they are to be written again before the oracle can use these contracts on a round |
 | Comparison | 4 | Not run on the present sources |
 | Audit | 5 | Not done |
 | Minimal programs | 5.4 | All ten built and run on the present sources on 2026-12-24 |
@@ -42,7 +42,10 @@ Current state of the reference bench. Each entry holds the latest result of its 
 
 | Item | State |
 |---|---|
-| Model | Claude Opus 5.5 (`claude-opus-5-5`), 2026-12-20, one new conversation for each of the 26 drivers, `riot-can-tx` again on 2026-12-22 from the prompt of its present adapter |
+| Model | Claude Opus 5.6 (`claude-opus-5-6`), reasoning effort `max`, 2026-12-24 |
+| Program | Claude Code 2.1.357, one call for each driver by `contracts/generate.sh` (README Section 3.4): no tools, no settings, no MCP servers, no skills, empty folder |
+| Runs | One for each of the 26 drivers; none repeated. In all 690501 tokens read and 254128 written, of which 242524 in reasoning; the longest call took 224 s |
+| Kept | Inputs and replies in `runs/contracts/`, which is not tracked |
 
 ## Values taken from measurements
 

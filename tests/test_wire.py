@@ -8,11 +8,11 @@ import pytest
 from host.protocol import seal
 from host.method import Round, Sent
 from host.rounds import Seen, parse, put, signal_of, value_of
-from host.contracts import CONTRACTS
 from host.wire import (DRIFT, MARK, MARKER, TICKS, Clock, Observer, Unit, Unusable, can, during, edges, lines_of,
                        halves, irda, numbers, spi, uart)
 
 from fakes import fake_board
+from samples import UART as CONTRACT
 from sim import CPU, HZ, Bench, text_of
 
 UART = {"code": "uart", "frame": 10}
@@ -255,7 +255,7 @@ def test_units_of_a_round_go_to_their_requests():
     bench = Bench()
     steps = [(0, 3, 0, 0), (1, 0, 300000, 0), (0, 2, 40000, 0), (0, 64, 900000, 0), (0, 2, 900000, 0)]
     reply, capture = bench.run(115200, 1000, steps)
-    seen = Seen(CONTRACTS["zephyr-uart-tx"], signal_of("zephyr-uart-tx"), {"speed": 115200, "steps": steps,
+    seen = Seen(CONTRACT, signal_of("zephyr-uart-tx"), {"speed": 115200, "steps": steps,
                                                                            "reply": reply, "wire": capture})
     assert seen.trouble is None and len(seen.units) == 3 + 2 + 64 + 2
     assert shown(seen.line) == " ".join(["0.0 0.1 0.2 2.0 2.1", *(f"3.{n}" for n in range(64)), "4.0 4.1"])
@@ -271,7 +271,7 @@ def test_units_before_their_call_or_of_no_call_have_no_request():
     first, second, other = value_of(0, 0), value_of(1, 0), value_of(0, 2)
     units = [Unit(500, 600, first), Unit(1200, 1300, first), Unit(1400, 1500, other), Unit(1600, 1700, 0x81),
              Unit(1800, 1900, None), Unit(4990, 5090, second), Unit(6000, 6100, second)]
-    facts = Round(CONTRACTS["zephyr-uart-tx"], calls, [])
+    facts = Round(CONTRACT, calls, [])
     line = put(units, facts)
     assert shown(line) == "- 0.0 - - - - 1.0" and line[1] == Sent(1200, 1300, 0.0, 0, 0)
     late = [Unit(4980, 5080, second, 15.0), Unit(4990, 5090, second, 15.0)]    # before the call, and not within the margin
@@ -291,7 +291,7 @@ def test_every_value_tells_its_place_and_two_tell_their_call():
 def test_a_unit_goes_to_the_request_that_waits_for_it():
     """Call 1 stops call 0, of 200 units, after one unit. Then comes call 2."""
     steps = [(0, 200, 0, 0), (1, 0, 0, 0), (0, 3, 0, 0)]
-    facts = Round(CONTRACTS["zephyr-uart-tx"], *parse(steps, "R 1 3 1000 1100 0 0 2000 2500 0 0 9000 9100 0 0 0 1 X 0 1 2200"))
+    facts = Round(CONTRACT, *parse(steps, "R 1 3 1000 1100 0 0 2000 2500 0 0 9000 9100 0 0 0 1 X 0 1 2200"))
 
     def line(*units):
         return shown(put([Unit(begin, begin + 500, value_of(*value)) for begin, value in units], facts))
@@ -313,7 +313,7 @@ def test_a_unit_goes_to_the_request_that_waits_for_it():
 
 def test_units_without_data_go_to_the_requests_in_the_order_of_their_calls():
     calls = parse([(0, 2, 0, 0), (0, 2, 0, 0), (0, 3, 0, 0)], "R 1 3 1000 1100 0 0 2000 2100 -16 0 5000 5100 0 0 0 0")[0]
-    facts = Round(CONTRACTS["zephyr-uart-tx"], calls, [])
+    facts = Round(CONTRACT, calls, [])
     units = [Unit(900, 950, 0), Unit(1200, 1300, 0), Unit(2500, 2600, 0), Unit(4995, 5090, 0, 15.0), Unit(6000, 6100, 0)]
     assert shown(put(units, facts, "counted")) == "- 0.0 0.1 2.0 2.1"
     # The last unit of the first request moves after the second request was accepted: it is the first one's.
@@ -322,14 +322,14 @@ def test_units_without_data_go_to_the_requests_in_the_order_of_their_calls():
     assert shown(put(late, facts, "counted")) == "0.0 0.1 2.0 2.1 2.2 -"    # one unit more than the requests asked for
     # A stop ends the first request after one unit: what moves later is not its.
     calls = parse([(0, 2, 0, 0), (1, 0, 0, 0), (0, 3, 0, 0)], "R 1 3 1000 1100 0 0 2000 2100 0 0 5000 5100 0 0 0 0")[0]
-    facts = Round(CONTRACTS["zephyr-uart-tx"], calls, [])
+    facts = Round(CONTRACT, calls, [])
     assert shown(put(late, facts, "counted")) == "0.0 2.0 2.1 2.2 - -"
 
 
 def test_a_unit_that_is_all_of_a_request_stands_for_the_data_units_it_has_room_for():
     """Requests of 3 data units of 10 clocks; a clock is 10 cycles, so the shortest request takes 300 cycles."""
     calls = parse([(0, 3, 0, 0), (0, 3, 0, 0), (0, 3, 0, 0)], "R 1 3 1000 1100 0 0 2000 2100 -16 0 5000 5100 0 0 0 0")[0]
-    facts = Round(CONTRACTS["zephyr-uart-tx"], calls, [])
+    facts = Round(CONTRACT, calls, [])
     units = [Unit(900, 950, 0), Unit(1040, 1310, 0, 12.0), Unit(5030, 5150, 0)]
     line = put(units, facts, "whole", 10.0)                 # done 310 cycles after the entry, and after 150: one unit
     assert shown(line) == "- 0.0 0.1 0.2 2.0" and line[1:4] == [Sent(1040, 1310, 12.0, 0, n) for n in range(3)]
@@ -344,7 +344,7 @@ def test_of_the_highs_of_a_counter_that_goes_round_the_second_is_the_time_of_the
     out = [Unit(830, 1690, 0), Unit(1770, 17770, 0), Unit(17850, 19730, 0)]
     stopped = [Unit(87220, 88090, 0), Unit(88170, 99800, 0)]
     calls = parse([(0, 3, 0, 0), (0, 3, 0, 0)], "R 1 2 700 800 0 0 87100 87200 0 0 0 0")[0]
-    facts = Round(CONTRACTS["zephyr-uart-tx"], calls, [])
+    facts = Round(CONTRACT, calls, [])
     line = put(out + stopped, facts, "second", 80.0)
     assert [(s.begin, s.end, s.owner) for s in line if s.place == 0] == [(1770, 17770, 0), (88170, 99800, 1)]
     assert {(s.begin, s.end) for s in line} == {(1770, 17770), (88170, 99800)}
@@ -362,7 +362,7 @@ def test_of_the_highs_of_a_counter_that_goes_round_the_second_is_the_time_of_the
 def test_a_round_without_a_usable_capture_gives_no_evidence(spoil, reason):
     steps = [(0, 3, 0, 0), (0, 2, 900000, 0)]
     reply, capture = Bench().run(115200, 1000, steps)
-    contract = CONTRACTS["zephyr-uart-tx"]
+    contract = CONTRACT
     seen = Seen(contract, signal_of("zephyr-uart-tx"), {"speed": 115200, "steps": steps, "reply": reply,
                                                         "wire": spoil(capture)})
     assert reason in seen.trouble and seen.judge("reports") == [] and seen.judge("model") == []

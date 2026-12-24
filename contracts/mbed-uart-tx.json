@@ -1,10 +1,10 @@
 {
   "calls": [
     {"name": "SerialBase::write", "type": "start", "ok": 0, "full": -1,
-     "quotes": {"ok": "@return Zero if new transaction was started", "full": "-1 if transaction is already on-going"}},
-    {"name": "SerialBase::abort_write", "type": "stop", "ok": 0, "idle": 0, "reports": "return",
-     "quotes": {"ok": "void abort_write();", "idle": "It is safe to call abort_write() when there is no on-going transaction. ... void abort_write();", "reports": "Operation has to be ended explicitly by calling abort_write() when ... no events are enabled."}}
+     "quotes": {"ok": "Zero if new transaction was started", "full": "-1 if transaction is already on-going"}},
+    {"name": "SerialBase::abort_write", "type": "stop", "ok": 0, "idle": 0, "reports": null,
+     "quotes": {"ok": "void abort_write();", "idle": "It is safe to call abort_write() when there is no on-going transaction."}}
   ],
-  "whole": "C", "cut": null, "taken": null, "flushed": null, "capacity": 1,
-  "quotes": {"whole": "::serial_tx_asynch writes `tx_length` bytes from the `tx` to the bus. ... The callback given to ::serial_tx_asynch is invoked when the transfer completes.", "capacity": "-1 if transaction is already on-going"}
+  "whole": ["SERIAL_EVENT_TX_COMPLETE"], "cut": null, "taken": null, "flushed": null, "capacity": 1,
+  "quotes": {"whole": "int event = SERIAL_EVENT_TX_COMPLETE ... The callback given to ::serial_tx_asynch is invoked when the transfer completes.", "capacity": "-1 if transaction is already on-going"}
 }

@@ -3,6 +3,6 @@
     {"name": "rt_device_write", "type": "start", "ok": 0, "full": null,
      "quotes": {"ok": "@return the actually written size on successful"}}
   ],
-  "whole": "C", "cut": null, "taken": null, "flushed": null, "capacity": null,
-  "quotes": {"whole": "This callback function is called after the underlying hardware data has been sent"}
+  "whole": ["tx_done"], "cut": null, "taken": null, "flushed": null, "capacity": null,
+  "quotes": {"whole": "This callback function is called after the underlying hardware data has been sent ... rt_err_t (*tx_done)(rt_device_t dev,void *buffer)"}
 }

@@ -190,7 +190,7 @@ The three questions cover the life of a request and nothing beyond it: not the d
 | Reports `flushed` | All data of all requests so far is on the line |
 | Reports an amount | So many data units of the request are on the line |
 
-The adapter passes on only callbacks that end a request. A callback whose letter the contract names in none of its fields therefore counts as one that says "cut short".
+The adapter passes on only callbacks that end a request. A callback that the contract names in none of its fields therefore counts as one that says "cut short".
 
 A return value speaks of some moment of its call, and a callback of the moment at which it comes. A statement is false if it holds at no such moment. If the data of a request ends during a call, its margin included, then both answers hold at some moment, and there is no verdict.
 

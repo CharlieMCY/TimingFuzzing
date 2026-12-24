@@ -3,10 +3,17 @@
     {"name": "HAL_SMARTCARD_Transmit_DMA", "type": "start", "ok": 0, "full": null,
      "quotes": {"ok": "@retval HAL status ... HAL_OK       = 0x00"}},
     {"name": "HAL_SMARTCARD_AbortTransmit_IT", "type": "stop", "ok": 0, "idle": null, "reports": "stop",
-     "quotes": {"ok": "@retval HAL status ... HAL_OK       = 0x00", "reports": "At abort completion, call user abort complete callback ... meaning that abort procedure could be ... considered as completed only when user abort complete callback is executed (not when exiting function)."}},
+     "quotes": {"ok": "@retval HAL status ... HAL_OK       = 0x00", "reports": "At abort completion, call user abort complete callback"}},
     {"name": "HAL_SMARTCARD_GetState", "type": "query", "busy": 33, "idle": 32,
-     "quotes": {"busy": "HAL_SMARTCARD_STATE_BUSY_TX          0x00000021U                     /*!< Data Transmission process is ongoing", "idle": "0  : Ready (no Tx operation ongoing) ... HAL_SMARTCARD_STATE_READY            0x00000020U"}}
+     "quotes": {"busy": "HAL_SMARTCARD_STATE_BUSY_TX          0x00000021U ... Data Transmission process is ongoing", "idle": "Ready (no Tx operation ongoing) ... HAL_SMARTCARD_STATE_READY            0x00000020U"}}
   ],
-  "whole": "C", "cut": "AE", "taken": null, "flushed": null, "capacity": 1,
-  "quotes": {"whole": "At transmission end of transfer HAL_SMARTCARD_TxCpltCallback() is executed ... Tx Transfer completed callback.", "cut": "AbortTransmitCpltCallback : Abort Transmit Complete Callback. ... Transfer could not be completed properly and is aborted. ... all errors in DMA mode. ... and HAL_SMARTCARD_ErrorCallback() user callback is executed.", "capacity": "0  : Ready (no Tx operation ongoing) ... 1  : Busy (Tx operation ongoing)"}
+  "whole": ["HAL_SMARTCARD_TxCpltCallback"],
+  "cut": ["HAL_SMARTCARD_AbortTransmitCpltCallback", "HAL_SMARTCARD_ErrorCallback"],
+  "taken": null,
+  "flushed": null,
+  "capacity": null,
+  "quotes": {
+    "whole": "At transmission end of transfer HAL_SMARTCARD_TxCpltCallback() is executed",
+    "cut": "AbortTransmitCpltCallback : Abort Transmit Complete Callback. ... Transfer could not be completed properly and is aborted. ... HAL_SMARTCARD_ErrorCallback() user callback is executed."
+  }
 }

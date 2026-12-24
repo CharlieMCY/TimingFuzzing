@@ -3,6 +3,6 @@
     {"name": "RawCAN::write", "type": "start", "ok": 1, "full": 0,
      "quotes": {"ok": "1 if write was successful", "full": "0 if write failed"}}
   ],
-  "whole": "C", "cut": null, "taken": null, "flushed": null, "capacity": null,
-  "quotes": {"whole": "CAN::TxIrq for transmitted or aborted"}
+  "whole": null, "cut": null, "taken": null, "flushed": null, "capacity": null,
+  "quotes": {}
 }

@@ -4,9 +4,10 @@
       "name": "dma_start",
       "type": "start",
       "ok": 0,
-      "full": null,
+      "full": 0,
       "quotes": {
-        "ok": "@retval 0 if successful."
+        "ok": "@return 0 on success",
+        "full": "Start is allowed on channels that have already been started and must report success."
       }
     },
     {
@@ -14,15 +15,14 @@
       "type": "stop",
       "ok": 0,
       "idle": 0,
-      "reports": "return",
+      "reports": null,
       "quotes": {
-        "ok": "@retval 0 if successful.",
-        "idle": "Stop is allowed on channels that have already been stopped and must report ... success.",
-        "reports": "Stops the DMA transfer and disables the channel. ... @retval 0 if successful."
+        "ok": "@return 0 on success",
+        "idle": "Stop is allowed on channels that have already been stopped and must report success."
       }
     },
     {
-      "name": "dma_get_status",
+      "name": "dma_get_status: busy",
       "type": "query",
       "busy": 1,
       "idle": 0,
@@ -32,14 +32,13 @@
       }
     }
   ],
-  "whole": "C",
-  "cut": "E",
+  "whole": ["dma_callback_t == 0"],
+  "cut": ["dma_callback_t < 0"],
   "taken": null,
   "flushed": null,
-  "capacity": 1,
+  "capacity": null,
   "quotes": {
-    "whole": "The DMA callback event has occurred at the completion of a transfer list ... DMA_STATUS_COMPLETE buffer fully consumed",
-    "cut": "or when an error happens. ... A negative errno otherwise",
-    "capacity": "Is the current DMA transfer busy or idle"
+    "whole": "The DMA callback event has occurred at the completion of a transfer list ... #define DMA_STATUS_COMPLETE\t\t\t0",
+    "cut": "or when an error happens. ... A negative errno otherwise"
   }
 }

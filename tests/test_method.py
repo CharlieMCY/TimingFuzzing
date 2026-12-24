@@ -10,13 +10,14 @@ from host.method import (CALLBACK, CALLS_MAX, CALLS_MIN, IN_CALLBACK, INF, MAIN,
                          Start, Stop, Transfer, aim, by_model, by_reports, by_wire, cell, change, combinations, expected,
                          first_cases, judge, marks, new_case, orders, retime, sequence, timed)
 
+from samples import HAL, UART
+
 CLOCK = 100
 """Cycles per clock: a byte takes 1000 on the UART and 800 on the SPI bus."""
-UART, HAL = CONTRACTS["zephyr-uart-tx"], CONTRACTS["hal-uart-tx"]
-QUIET = Contract(calls=(Start(), Stop(reports="return")), whole="C", cut="", capacity=1,
+QUIET = Contract(calls=(Start(), Stop(reports="return")), whole=("C",), cut=(), capacity=1,
                  clocks=(0, 10), speeds=(1,))
-THREE = Contract(calls=(Start(full=1), Stop()), whole="C", cut="A", capacity=3, clocks=(44, 8), speeds=(1,))
-OPEN = Contract(calls=(Start(), Stop(idle=0, reports=None)), whole="C", cut="A", capacity=1, clocks=(0, 10), speeds=(1,))
+THREE = Contract(calls=(Start(full=1), Stop()), whole=("C",), cut=("A",), capacity=3, clocks=(44, 8), speeds=(1,))
+OPEN = Contract(calls=(Start(), Stop(idle=0, reports=None)), whole=("C",), cut=("A",), capacity=1, clocks=(0, 10), speeds=(1,))
 """The documentation does not say how a stop reports, and lets it succeed with nothing open."""
 
 TX8 = (0, 8, 0, 50, 0)  # call, size, in, out, return value
@@ -319,7 +320,7 @@ def test_a_call_that_the_adapter_has_not_made_says_nothing():
 
 def test_what_a_query_answers_has_to_be_true_for_the_device():
     """Query 2 answers 1 for busy and 0 for idle. The data of the request is on the line from 40 to 8040, its end is told at 8150."""
-    asks = Contract(calls=(*UART.calls, Query(busy=1, idle=0)), whole="D", cut="X", capacity=1, clocks=(0, 10), speeds=(1,))
+    asks = Contract(calls=(*UART.calls, Query(busy=1, idle=0)), whole=("D",), cut=("X",), capacity=1, clocks=(0, 10), speeds=(1,))
     sent = line((0, 8, 40))
 
     def verdict(*queries, notes=((d(8150)),), calls=(TX8,)):
@@ -396,7 +397,7 @@ def test_combinations_tell_where_a_call_met_an_earlier_request():
 
 # ---- test cases and their mutation ------------------------------------------
 
-SMALL = Contract(calls=(Start(most=8), Stop()), whole="C", cut="A", capacity=None, clocks=(0, 8), speeds=(1, 2))
+SMALL = Contract(calls=(Start(most=8), Stop()), whole=("C",), cut=("A",), capacity=None, clocks=(0, 8), speeds=(1, 2))
 HZ = 1000
 
 
@@ -434,7 +435,7 @@ def test_the_masked_cycles_lie_inside_the_gap():
 
 
 def test_the_first_cases_have_the_three_shapes_and_then_random_ones():
-    many = Contract(calls=(Start(most=8), Stop(), Start(most=3), Stop()), whole="C", cut="A", capacity=None,
+    many = Contract(calls=(Start(most=8), Stop(), Start(most=3), Stop()), whole=("C",), cut=("A",), capacity=None,
                     clocks=(0, 8), speeds=(1,))
     shapes = set()
     for seed in range(50):
@@ -447,7 +448,7 @@ def test_the_first_cases_have_the_three_shapes_and_then_random_ones():
         assert all(step[3] == 0 for case in cases[:3] for step in case.steps)      # the shapes in the main program
         shapes |= {tuple(step[0] for step in case.steps) for case in cases[:3]}
     assert {(0, 0), (0, 2), (2, 0), (2, 2), (0, 1), (2, 3)} <= shapes     # any call of the sort
-    only = Contract(calls=(Start(most=8),), whole="C", cut="", capacity=None, clocks=(0, 8), speeds=(1,))
+    only = Contract(calls=(Start(most=8),), whole=("C",), cut=(), capacity=None, clocks=(0, 8), speeds=(1,))
     cases = first_cases(random.Random(1), only, HZ)                        # no stop: one shape, the others random
     assert len(cases) == SEEDS and len(cases[0].steps) == 2 and len({len(case.steps) for case in cases}) > 3
 
@@ -589,8 +590,8 @@ def test_a_call_is_placed_by_the_round_of_the_saved_case():
 
 # ---- drivers that tell an end in two steps -----------------------------------
 
-TWO = Contract(calls=(Start(full=-16), Stop(idle=-1, reports="return")), whole="", cut="", capacity=1,
-               clocks=(0, 10), speeds=(1,), taken="B", flushed="C")
+TWO = Contract(calls=(Start(full=-16), Stop(idle=-1, reports="return")), whole=(), cut=(), capacity=1,
+               clocks=(0, 10), speeds=(1,), taken=("B",), flushed=("C",))
 """B: the driver has taken all data of a request. C: the device has transferred everything."""
 
 

@@ -1,10 +1,33 @@
 {
   "calls": [
-    {"name": "counter_set_channel_alarm", "type": "start", "ok": 0, "full": -16,
-     "quotes": {"ok": "@retval 0 If successful.", "full": "@retval -EBUSY  if alarm is already active."}},
-    {"name": "counter_cancel_channel_alarm", "type": "stop", "ok": 0, "idle": null, "reports": "return",
-     "quotes": {"ok": "@retval 0 If successful.", "reports": "Cancel an alarm on a channel. ... @retval 0 If successful."}}
+    {
+      "name": "counter_set_channel_alarm",
+      "type": "start",
+      "ok": 0,
+      "full": -16,
+      "quotes": {
+        "ok": "@retval 0 on success.",
+        "full": "@retval -EBUSY  Alarm is already active."
+      }
+    },
+    {
+      "name": "counter_cancel_channel_alarm",
+      "type": "stop",
+      "ok": 0,
+      "idle": null,
+      "reports": null,
+      "quotes": {
+        "ok": "@retval 0 on success."
+      }
+    }
   ],
-  "whole": "C", "cut": null, "taken": null, "flushed": null, "capacity": 1,
-  "quotes": {"whole": "Callback called on alarm (cannot be NULL). ... Number of ticks that triggers the alarm.", "capacity": "@retval -EBUSY  if alarm is already active."}
+  "whole": ["counter_alarm_callback_t"],
+  "cut": null,
+  "taken": null,
+  "flushed": null,
+  "capacity": 1,
+  "quotes": {
+    "whole": "Callback called on alarm (cannot be NULL). ... counter_alarm_callback_t callback;",
+    "capacity": "Set a single shot alarm on a channel. ... @retval -EBUSY  Alarm is already active."
+  }
 }

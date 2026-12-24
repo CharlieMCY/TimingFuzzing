@@ -1,10 +1,18 @@
 {
   "calls": [
-    {"name": "send", "type": "start", "ok": 0, "full": null,
+    {"name": "candev_driver_t.send", "type": "start", "ok": 0, "full": null,
      "quotes": {"ok": "@return mailbox id >= 0 if OK"}},
-    {"name": "abort", "type": "stop", "ok": 0, "idle": null, "reports": null,
+    {"name": "candev_driver_t.abort", "type": "stop", "ok": 0, "idle": null, "reports": null,
      "quotes": {"ok": "@return 0 on OK"}}
   ],
-  "whole": "C", "cut": "TE", "taken": null, "flushed": null, "capacity": 3,
-  "quotes": {"whole": "a packet has been sent", "cut": "tx conf timeout received ... there was an error when transmitting", "capacity": "mailbox id >= 0 if OK ... CAN_STM32_TX_MAILBOXES 3"}
+  "whole": ["CANDEV_EVENT_TX_CONFIRMATION"],
+  "cut": ["CANDEV_EVENT_TX_ERROR"],
+  "taken": null,
+  "flushed": null,
+  "capacity": 3,
+  "quotes": {
+    "whole": "CANDEV_EVENT_TX_CONFIRMATION,  /**< a packet has been sent */",
+    "cut": "CANDEV_EVENT_TX_ERROR,         /**< there was an error when transmitting */",
+    "capacity": "The number of transmit mailboxes ... #define CAN_STM32_TX_MAILBOXES 3"
+  }
 }
