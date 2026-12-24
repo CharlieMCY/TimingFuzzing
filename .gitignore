@@ -7,3 +7,4 @@ __pycache__/
 *.pyc
 configs/local.env
 .pytest_cache/
+issues/
