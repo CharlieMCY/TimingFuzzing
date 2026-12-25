@@ -15,5 +15,16 @@ static int32_t pass(uint8_t *data, uint32_t size)
 	return 0;
 }
 
+int adapter_init(void)
+{
+	return 0;
+}
+
+int adapter_speed(uint32_t hz)
+{
+	(void)hz;
+	return 0;
+}
+
 const adapter_call adapter_calls[] = { pass };
 const unsigned adapter_call_count = sizeof(adapter_calls) / sizeof(adapter_calls[0]);

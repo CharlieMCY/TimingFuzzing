@@ -21,7 +21,7 @@ import sys
 
 from host import openocd
 from host.openocd import Probe
-from host.protocol import Board
+from host.record import Target, readings
 from host.serialport import Port
 from host.wire import MARKER, Observer, edges
 
@@ -43,21 +43,19 @@ def measure(path: str, rounds: int, build: str) -> None:
         raise SystemExit(result.output)
     observer = Observer(os.environ["OBS"])
     port = Port(os.environ["TGT"])
-    target = Board(port, 10.0)
     try:
-        port.cancel_line()
-        hz = int(target.request("PING", rf"T 1 {build} (\d+)", retries=20, timeout=0.5)[1])
+        target = Target(port, build)
         with open(path, "a", encoding="ascii") as log:
             for n in range(1, rounds + 1):
                 rng = random.Random(n)
-                steps = ",".join(f"0:{draw(rng, 1, SIZE_OCTAVES)}:{draw(rng, GAP, GAP_OCTAVES)}" for _ in range(CALLS))
+                case = {"speed": 1, "calls": [{"call": "pass", "size": draw(rng, 1, SIZE_OCTAVES), "data": None, "place": "main",
+                                               "gap": draw(rng, GAP, GAP_OCTAVES), "masked": 0} for _ in range(CALLS)]}
                 observer.arm(n, {MARKER: 0})
-                reply = target.request(f"RUN {n} {steps}", rf"R {n} {CALLS}((?: -?\d+)+)")
-                numbers = [int(word) for word in reply[1].split()]
-                assert len(numbers) == 5 * CALLS and not any(numbers[4::5]), reply[0]
-                first = [numbers[k] for call in range(CALLS) for k in (5 * call, 5 * call + 2)]
-                between = [numbers[k] for call in range(CALLS) for k in (5 * call + 1, 5 * call + 3)]
-                log.write(json.dumps({"hz": hz, "first": first, "between": between,
+                reply = target.run(n, case, ["pass"], 0)
+                assert reply is not None and not any(call["value"] for call in reply.calls), reply
+                pairs = readings(reply)
+                log.write(json.dumps({"hz": target.hz, "first": [first for first, _ in pairs],
+                                      "between": [second - first for first, second in pairs],
                                       "capture": observer.read(n, [MARKER])}) + "\n")
                 if n % 200 == 0:
                     print(f"{n} rounds", flush=True)

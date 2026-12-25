@@ -2,7 +2,7 @@
 flashing, and single exchanges on an open port.
 
 Environment, with defaults: OBS_IMAGE (build/$CHIP/observer.bin), TGT_BUILD
-(zephyr-uart-tx-head) and TGT_IMAGE (the image of that build).
+(none-head) and TGT_IMAGE (the image of that build).
 """
 
 import os
@@ -18,7 +18,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.environ.get("OUT", os.path.join(REPO, "build"))
 CHIP = os.environ.get("CHIP", "f767")
 OBSERVER_IMAGE = os.environ.get("OBS_IMAGE", os.path.join(OUT, CHIP, "observer.bin"))
-TARGET_BUILD = os.environ.get("TGT_BUILD", "zephyr-uart-tx-head")
+TARGET_BUILD = os.environ.get("TGT_BUILD", "none-head")
 TARGET_IMAGE = os.environ.get("TGT_IMAGE", os.path.join(OUT, TARGET_BUILD, "image.hex"))
 OBSERVER_PING = seal(f"O 2 {CHIP} 16000000 4")
 TARGET_PING = seal(f"T 2 {TARGET_BUILD} 80000000")

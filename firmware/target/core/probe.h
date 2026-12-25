@@ -27,6 +27,20 @@ static inline uint32_t probe_cycle(void)
 	return DWT->CYCCNT;
 }
 
+/* Masks the interrupts. Returns what probe_unmask() takes to put them back as they were. */
+static inline uint32_t probe_mask(void)
+{
+	uint32_t mask = __get_PRIMASK();
+
+	__disable_irq();
+	return mask;
+}
+
+static inline void probe_unmask(uint32_t mask)
+{
+	__set_PRIMASK(mask);
+}
+
 /* One edge of the marker between two readings of the cycle counter: three
  * instructions in a row, with interrupts masked. The edge lies between
  * `first` and `second`.
