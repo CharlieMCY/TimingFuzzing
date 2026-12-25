@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the minimal program of one driver (README Section 3.3):
+# Builds the minimal program of one driver:
 #   firmware/minimal/build.sh <driver> <version label> [<patch>...]
 # The image is $OUT/minimal-<driver>-<version label>/image.hex. Patches have paths
 # below $WS and change a copy of the sources.

@@ -1,4 +1,4 @@
-/* Bench protocol of docs/protocol.md, shared by the observer and target
+/* Bench protocol, shared by the observer and target
  * firmware: request lines, numbers and replies with a checksum. The code uses
  * no C library, so it also builds without one.
  */

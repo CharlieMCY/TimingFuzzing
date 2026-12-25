@@ -1,7 +1,7 @@
 """Checks of reset, flashing and serial input with the Zephyr GPIO shell on the target.
 
 Run with BENCH_HW=1 after `source ./env.sh`. The tests flash the GPIO shell
-(docs/observer.md), build/shell/zephyr/zephyr.elf, and leave it running. It
+(README Section 5), build/shell/zephyr/zephyr.elf, and leave it running. It
 prints its prompt once at every start and then idles in WFI.
 """
 

@@ -1,4 +1,4 @@
-/* Observer firmware: the bench protocol of docs/protocol.md on USART1. */
+/* Observer firmware: the bench protocol on USART1. */
 #include "board.h"
 #include "capture.h"
 #include "proto.h"

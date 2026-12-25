@@ -2,8 +2,7 @@
 
 Run with BENCH_HW=1 after `source ./env.sh`. The tests flash the observer image
 (tests/hwboards.py) through the ROM bootloader and leave it running. The line
-handling is in test_hw_lines.py, the levels that PINS reports in
-test_hw_target_firmware.py.
+handling is in test_hw_lines.py.
 """
 
 import os

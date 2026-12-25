@@ -1,5 +1,5 @@
 """The physical side of a round: what the observer board captured, and the data
-units it shows (docs/observer.md, docs/method.md).
+units it shows.
 
 The observer captures every edge of up to four lines with its own timer.
 Channel 2 is the marker, whose level the target changes at the entry and at the
@@ -23,7 +23,7 @@ from host.protocol import Board
 from host.serialport import Port, PortError, PortStuck
 
 MARKER = 2
-"""Channel of the marker. Channels count from 1, as in docs/protocol.md."""
+"""Channel of the marker. Channels count from 1."""
 INF = float("inf")
 TICKS = 2
 """A time taken from the observer rests on two edges that its timer has counted:
@@ -36,7 +36,7 @@ the rising and 4 at the falling edge."""
 DRIFT = 1e-3
 """The boards run from separate oscillators, and the ratio of the two wanders.
 Between two marker edges a time is therefore off by up to this part of its
-distance to the nearer one. The measured values are in docs/bench.md."""
+distance to the nearer one."""
 DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 FLAGS = ("more edges than the observer stores", "an edge was lost", "DMA error", "the capture ran too long")
 
@@ -80,7 +80,7 @@ class Observer:
 
     Its serial converter loses bytes of a long reply when the host is busy, for
     example with a build; replies of 64 edges, about 150 bytes, then still arrive
-    whole (docs/bench.md). Every request can be sent again: after a damaged reply
+    whole. Every request can be sent again: after a damaged reply
     the host asks for half as many edges, but for fewer than 64 only if the same
     request fails again and again, and for twice as many after AGAIN good ones."""
 
@@ -381,7 +381,7 @@ observer holds a captured line at this level while nothing drives it. A data
 line of `spi` has no level of its own then; it is taken to rest high."""
 HIGH = (3, 4)
 """Channels whose inputs the observer board itself pulls up: a line on them
-has to rest high (docs/observer.md)."""
+has to rest high."""
 FORMS = {"during": "whole", "laps": "second", "halves": "counted"}
 """Codes whose units carry no data, and what a unit of them shows. `counted`:
 one data unit of a request. `whole`: all the time in which the device works on

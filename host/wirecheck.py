@@ -1,4 +1,4 @@
-"""Check the signal wires between the target and the observer (docs/observer.md).
+"""Check the signal wires between the target and the observer (README Section 5).
 
 The target runs the Zephyr GPIO shell, the observer runs its firmware. The
 check drives all wired target pins low, then each of them high alone, then all

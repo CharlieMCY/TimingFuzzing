@@ -1,4 +1,4 @@
-/* Bench protocol of docs/protocol.md: see proto.h. */
+/* Bench protocol: see proto.h. */
 #include "proto.h"
 
 #define CTRL_C 0x03u

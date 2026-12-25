@@ -1,4 +1,4 @@
-"""The bench control protocol of docs/protocol.md, on top of host.serialport.
+"""The bench control protocol, on top of host.serialport.
 
 Every reply ends with " *" and the CRC-16 of the text before it. A USB serial
 bridge can drop bytes of a reply (seen with a CH340 in a virtual machine), so

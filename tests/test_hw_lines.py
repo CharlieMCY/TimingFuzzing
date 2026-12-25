@@ -1,4 +1,4 @@
-"""Line handling of docs/protocol.md on each connected board.
+"""Line handling of the bench protocol on each connected board.
 
 Run with BENCH_HW=1 after `source ./env.sh`. The tests flash the observer and
 target firmware (tests/hwboards.py) and leave them running.

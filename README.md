@@ -1,6 +1,6 @@
 # STM32 Timing Fuzzing Bench
 
-A bench for timing tests of asynchronous STM32 peripheral drivers on the real chip: a target board runs the driver, and an observer board captures what the driver puts on its pins. This document covers the hardware, the software environment, the drivers and their build, the observer firmware and the check of the wiring.
+A bench for timing tests of asynchronous STM32 peripheral drivers on the real chip: a target board runs the driver, and an observer board captures what the driver puts on its pins. This document covers the hardware, the software environment, the drivers, the observer firmware and the check of the wiring.
 
 ## 1. Hardware
 
@@ -176,8 +176,8 @@ Every source is the head of its repository as it was read on 2026-12-24 at 05:14
 | STM32Cube HAL for the STM32L4 as Zephyr ships it | the commit that Zephyr names | [zephyrproject-rtos/hal_stm32 at 33c37c1c](https://github.com/zephyrproject-rtos/hal_stm32/tree/33c37c1c6e7c69ab953c1ad9de764b84c27846a2/stm32cube/stm32l4xx) |
 | picolibc, the C library that Zephyr builds from source | the commit that Zephyr names | [zephyrproject-rtos/picolibc at 01254932](https://github.com/zephyrproject-rtos/picolibc/tree/01254932e8e81085817ed61fd858648584ffe37c) |
 | CMSIS core headers, two modules of Zephyr | the commits that Zephyr names | [zephyrproject-rtos/cmsis at 512cc7e8](https://github.com/zephyrproject-rtos/cmsis/tree/512cc7e895e8491696b61f7ba8066b4a182569b8), [zephyrproject-rtos/CMSIS_6 at 1c1840af](https://github.com/zephyrproject-rtos/CMSIS_6/tree/1c1840af7a7e757d6e2fec3ddb0e5ce0dfcc93c8) |
-| STM32Cube HAL for the STM32L4, ST's own repository, for the CMSIS-Driver and for the programs of Section 3.3 | master | [STMicroelectronics/stm32l4xx-hal-driver at a369bff0](https://github.com/STMicroelectronics/stm32l4xx-hal-driver/tree/a369bff07f72ffa7cc06e7ae53f5a1c6519d11de) |
-| CMSIS device files for the STM32L4, for the CMSIS-Driver and for the programs of Section 3.3 | master | [STMicroelectronics/cmsis-device-l4 at ca0bfa2b](https://github.com/STMicroelectronics/cmsis-device-l4/tree/ca0bfa2b8b68dc2994b27fba0a10dfd28d086ee1) |
+| STM32Cube HAL for the STM32L4, ST's own repository, for the CMSIS-Driver | master | [STMicroelectronics/stm32l4xx-hal-driver at a369bff0](https://github.com/STMicroelectronics/stm32l4xx-hal-driver/tree/a369bff07f72ffa7cc06e7ae53f5a1c6519d11de) |
+| CMSIS device files for the STM32L4, for the CMSIS-Driver | master | [STMicroelectronics/cmsis-device-l4 at ca0bfa2b](https://github.com/STMicroelectronics/cmsis-device-l4/tree/ca0bfa2b8b68dc2994b27fba0a10dfd28d086ee1) |
 | ChibiOS | master | [ChibiOS/ChibiOS at fd2e59c3](https://github.com/ChibiOS/ChibiOS/tree/fd2e59c34878b1ef93ef5358f11fb5cc830027ff) |
 | CMSIS-Driver for STM32. It lies on ST's HAL above | main | [Open-CMSIS-Pack/CMSIS-Driver_STM32 at bf856305](https://github.com/Open-CMSIS-Pack/CMSIS-Driver_STM32/tree/bf8563054bb169d9c028ad5d8b9259c0056003d4) |
 | CMSIS 6: the interface and its documentation for the CMSIS-Driver | main | [ARM-software/CMSIS_6 at 840f74e1](https://github.com/ARM-software/CMSIS_6/tree/840f74e17d601d0e3836faf2f054accddcd9c855) |
@@ -235,18 +235,6 @@ A driver has the same name everywhere.
 | `mbed-can-tx` | `RawCAN::write` | [CAN.cpp](https://github.com/mbed-ce/mbed-os/blob/c0a189871ca60d257c8a5c5c1ecbfd519df0fd3b/drivers/source/CAN.cpp), [can_api.c](https://github.com/mbed-ce/mbed-os/blob/c0a189871ca60d257c8a5c5c1ecbfd519df0fd3b/targets/TARGET_STM/can_api.c) | CAN1 in loopback, TX on PB9 |
 
 The `zephyr-` and `hal-` drivers are built inside Zephyr. A driver of another framework is built with that framework's own start-up code and build, from `firmware/target/stacks/<framework>`: ChibiOS as its HAL without a kernel; the CMSIS-Driver on ST's HAL and ST's start-up code, as a program that STM32CubeMX generates; RT-Thread with its kernel, its serial framework and its STM32 driver on the HAL that RT-Thread ships, built by its own `scons` (the first build installs it into `.work/tools/rtthread`); NuttX as a flat build with a board directory of its own (its build needs `kconfig-frontends`, Section 2.1); RIOT by its own `make`, in a linked copy of its tree, because its build writes into the tree; Mbed OS by its own CMake files and its configuration tool (the first build installs the Python packages of that tool into `.work/tools/mbed`). Of NuttX only the timer devices are tested: its serial, SPI and CAN interfaces give the caller no notification of the end of a transfer.
-
-### 3.3 Build
-
-Ten of the drivers have a program of their own in `firmware/minimal/<driver>`, an application of the driver's framework:
-
-```bash
-ls -d firmware/minimal/*/                        # the programs
-firmware/minimal/build.sh <driver> <version label>
-firmware/minimal/build.sh <driver> <version label>.p1 <patch>...
-```
-
-The version label is a name of your choice for the build, of lower-case letters, digits and dots, such as `head`. A patch has paths below `$WS` and changes a copy of the sources. The image is `$OUT/minimal-<driver>-<version label>/image.hex`.
 
 ## 4. Observer firmware
 

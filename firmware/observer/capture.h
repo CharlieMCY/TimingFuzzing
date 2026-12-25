@@ -10,7 +10,7 @@
 
 #define CAPTURE_HZ 16000000u /* counter rate */
 #define CAPTURE_CHANNELS 4u
-#define CAPTURE_MARKER 2u    /* channel of the marker (docs/protocol.md) */
+#define CAPTURE_MARKER 2u    /* channel of the marker */
 #define CAPTURE_EDGES 16384u /* stored per channel */
 #define CAPTURE_NOTES 4096u  /* half periods of the counter: 8 s */
 
