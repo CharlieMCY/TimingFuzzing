@@ -1,8 +1,8 @@
 #!/bin/bash
-# Builds the minimal program of one driver (README Section 5.4):
+# Builds the minimal program of one driver (README Section 3.3):
 #   firmware/minimal/build.sh <driver> <version label> [<patch>...]
-# The image is $OUT/minimal-<driver>-<version label>/image.hex. Patches are those of
-# firmware/target/build.sh, with paths below $WS, and change a copy of the sources.
+# The image is $OUT/minimal-<driver>-<version label>/image.hex. Patches have paths
+# below $WS and change a copy of the sources.
 set -euo pipefail
 driver=$1 version=$2
 shift 2
@@ -36,7 +36,7 @@ hal-*)
   rm -rf "$build/Src" "$build/Inc"
   ;;
 zephyr-*)
-  # An application of Zephyr for the board of this repository, as firmware/target/build.sh builds one.
+  # An application of Zephyr for the board of this repository.
   zephyr="${ZEPHYR_BASE:-$WS/zephyr}" modules="$WS/modules"
   rm -rf "$build" "$build.src"
   mkdir -p "$build"

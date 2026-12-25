@@ -1,8 +1,0 @@
-&timers2 {
-	st,prescaler = <79>;
-	status = "okay";
-
-	dut: counter {
-		status = "okay";
-	};
-};

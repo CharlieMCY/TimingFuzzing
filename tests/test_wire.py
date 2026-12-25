@@ -6,16 +6,28 @@ import random
 import pytest
 
 from host.protocol import seal
-from host.method import Round, Sent
-from host.rounds import Seen, parse, put, signal_of, value_of
-from host.wire import (DRIFT, MARK, MARKER, TICKS, Clock, Observer, Unit, Unusable, can, during, edges, lines_of,
+from host.wire import (DIGITS, DRIFT, MARK, MARKER, TICKS, Clock, Observer, Unit, Unusable, can, during, edges, lines_of,
                        halves, irda, numbers, spi, uart)
 
 from fakes import fake_board
-from samples import UART as CONTRACT
-from sim import CPU, HZ, Bench, text_of
 
+CPU, HZ = 80_000_000, 16_000_000
+"""Cycles of the target and ticks of the observer in one second."""
 UART = {"code": "uart", "frame": 10}
+
+
+def text_of(ticks):
+    """The edge times as the observer sends them."""
+    text, last = "", 0
+    for tick in ticks:
+        assert tick >= last, "the edges are in the order of time"
+        value, last = tick - last, tick
+        while True:
+            part, value = value & 31, value >> 5
+            text += DIGITS[part | (32 if value else 0)]
+            if not value:
+                break
+    return text
 
 
 def test_numbers_and_edges():
@@ -242,134 +254,6 @@ def test_lines_that_show_only_that_the_device_works():
     assert [(unit.begin, unit.end) for unit in halves([(0, stopped)], bit, unit=5)[0]] == [
         (2000, 2400), (2400, 2800), (6000, 6400), (6400, 6800)]
     assert halves([(1, [300, 500, 700])], bit, unit=5)[0] == [Unit(100, 500, 0), Unit(500, 900, 0)]     # high at first
-
-
-# ---- from a capture to the requests -----------------------------------------
-
-def shown(line):
-    """The requests and places of the data units, such as 0.2 for the third one of call 0."""
-    return " ".join("-" if unit.owner is None else f"{unit.owner}.{'-' if unit.place is None else unit.place}" for unit in line)
-
-
-def test_units_of_a_round_go_to_their_requests():
-    bench = Bench()
-    steps = [(0, 3, 0, 0), (1, 0, 300000, 0), (0, 2, 40000, 0), (0, 64, 900000, 0), (0, 2, 900000, 0)]
-    reply, capture = bench.run(115200, 1000, steps)
-    seen = Seen(CONTRACT, signal_of("zephyr-uart-tx"), {"speed": 115200, "steps": steps,
-                                                                           "reply": reply, "wire": capture})
-    assert seen.trouble is None and len(seen.units) == 3 + 2 + 64 + 2
-    assert shown(seen.line) == " ".join(["0.0 0.1 0.2 2.0 2.1", *(f"3.{n}" for n in range(64)), "4.0 4.1"])
-    bit, calls = CPU / 115200, parse(steps, reply)[0]
-    for unit in seen.line:                                  # every time is right within its margin
-        begin = calls[unit.owner].t_in + 40 + 10 * unit.place * bit
-        assert (unit.begin, unit.end) == pytest.approx((begin, begin + 10 * bit), abs=unit.margin)
-    assert seen.line[0].margin < 21 < 200 < seen.line[5 + 32].margin < 300  # next to a call, and far from every call
-
-
-def test_units_before_their_call_or_of_no_call_have_no_request():
-    calls = parse([(0, 2, 0, 0), (0, 2, 0, 0)], "R 1 2 1000 1100 0 0 5000 5100 0 0 0 0")[0]
-    first, second, other = value_of(0, 0), value_of(1, 0), value_of(0, 2)
-    units = [Unit(500, 600, first), Unit(1200, 1300, first), Unit(1400, 1500, other), Unit(1600, 1700, 0x81),
-             Unit(1800, 1900, None), Unit(4990, 5090, second), Unit(6000, 6100, second)]
-    facts = Round(CONTRACT, calls, [])
-    line = put(units, facts)
-    assert shown(line) == "- 0.0 - - - - 1.0" and line[1] == Sent(1200, 1300, 0.0, 0, 0)
-    late = [Unit(4980, 5080, second, 15.0), Unit(4990, 5090, second, 15.0)]    # before the call, and not within the margin
-    assert shown(put(late, facts)) == "- 1.0"
-
-
-def test_every_value_tells_its_place_and_two_tell_their_call():
-    """Nine buffers of 256 places, as in firmware/target/core/bench.c."""
-    steps = {(value_of(call, 1) - value_of(call, 0)) % 256 for call in range(9)}
-    assert len(steps) == 9
-    for call in range(9):
-        values = [value_of(call, place) for place in range(256)]
-        assert len(set(values)) == 256
-        assert all(values.index(value_of(other, 0)) >= 133 for other in range(9) if other != call)
-
-
-def test_a_unit_goes_to_the_request_that_waits_for_it():
-    """Call 1 stops call 0, of 200 units, after one unit. Then comes call 2."""
-    steps = [(0, 200, 0, 0), (1, 0, 0, 0), (0, 3, 0, 0)]
-    facts = Round(CONTRACT, *parse(steps, "R 1 3 1000 1100 0 0 2000 2500 0 0 9000 9100 0 0 0 1 X 0 1 2200"))
-
-    def line(*units):
-        return shown(put([Unit(begin, begin + 500, value_of(*value)) for begin, value in units], facts))
-
-    assert line((1100, (0, 0)), (9100, (2, 0)), (9600, (2, 1)), (10100, (2, 2))) == "0.0 2.0 2.1 2.2"
-    assert line((1100, (0, 0)), (9100, (0, 1)), (9600, (2, 0)), (10100, (2, 1))) == "0.0 0.1 2.0 2.1"
-    # The unit that is on the line while the stop is at work can be cut and then show any value.
-    assert line((1100, (0, 0)), (1600, (0, 3)), (9100, (2, 0))) == "0.0 - 2.0"
-    assert line((1100, (0, 0)), (1600, (0, 1)), (9100, (2, 0))) == "0.0 0.1 2.0"
-    # Nobody waits for a unit: two in a row tell whose they are, a single one does not.
-    assert line((1100, (0, 0)), (2600, (0, 7)), (3100, (0, 8)), (9100, (2, 0))) == "0.0 0.7 0.8 2.0"
-    assert line((1100, (0, 0)), (2600, (0, 7)), (9100, (2, 0))) == "0.0 - 2.0"
-    assert line((1100, (0, 0)), (9100, (2, 0)), (9600, (2, 0)), (10100, (2, 1))) == "0.0 2.0 2.0 2.1"      # repeated
-    # The first value of call 2 is also that of place 133 or later of call 0, which waits for it: the next unit decides.
-    place = next(p for p in range(256) if value_of(0, p) == value_of(2, 0))
-    before = [Unit(1100 + n, 1101 + n, value_of(0, n)) for n in range(place)]
-    assert shown(put([*before, Unit(9100, 9600, value_of(2, 0)), Unit(9600, 10100, value_of(2, 1))], facts)).endswith("2.0 2.1")
-
-
-def test_units_without_data_go_to_the_requests_in_the_order_of_their_calls():
-    calls = parse([(0, 2, 0, 0), (0, 2, 0, 0), (0, 3, 0, 0)], "R 1 3 1000 1100 0 0 2000 2100 -16 0 5000 5100 0 0 0 0")[0]
-    facts = Round(CONTRACT, calls, [])
-    units = [Unit(900, 950, 0), Unit(1200, 1300, 0), Unit(2500, 2600, 0), Unit(4995, 5090, 0, 15.0), Unit(6000, 6100, 0)]
-    assert shown(put(units, facts, "counted")) == "- 0.0 0.1 2.0 2.1"
-    # The last unit of the first request moves after the second request was accepted: it is the first one's.
-    late = [Unit(1200, 1300, 0), Unit(5050, 5150, 0), Unit(5200, 5300, 0), Unit(5400, 5500, 0), Unit(5600, 5700, 0),
-            Unit(5800, 5900, 0)]
-    assert shown(put(late, facts, "counted")) == "0.0 0.1 2.0 2.1 2.2 -"    # one unit more than the requests asked for
-    # A stop ends the first request after one unit: what moves later is not its.
-    calls = parse([(0, 2, 0, 0), (1, 0, 0, 0), (0, 3, 0, 0)], "R 1 3 1000 1100 0 0 2000 2100 0 0 5000 5100 0 0 0 0")[0]
-    facts = Round(CONTRACT, calls, [])
-    assert shown(put(late, facts, "counted")) == "0.0 2.0 2.1 2.2 - -"
-
-
-def test_a_unit_that_is_all_of_a_request_stands_for_the_data_units_it_has_room_for():
-    """Requests of 3 data units of 10 clocks; a clock is 10 cycles, so the shortest request takes 300 cycles."""
-    calls = parse([(0, 3, 0, 0), (0, 3, 0, 0), (0, 3, 0, 0)], "R 1 3 1000 1100 0 0 2000 2100 -16 0 5000 5100 0 0 0 0")[0]
-    facts = Round(CONTRACT, calls, [])
-    units = [Unit(900, 950, 0), Unit(1040, 1310, 0, 12.0), Unit(5030, 5150, 0)]
-    line = put(units, facts, "whole", 10.0)                 # done 310 cycles after the entry, and after 150: one unit
-    assert shown(line) == "- 0.0 0.1 0.2 2.0" and line[1:4] == [Sent(1040, 1310, 12.0, 0, n) for n in range(3)]
-    assert shown(put([Unit(1040, 1280, 0, 12.0)], facts, "whole", 10.0)) == "0.0 0.1"
-    assert shown(put([Unit(5030, 5080, 0)], facts, "whole", 10.0)) == "2.-"                     # done before one unit
-    assert shown(put([Unit(1040, float("inf"), 0, 12.0)], facts, "whole", 10.0)) == "0.0 0.1 0.2"   # never done: all of it
-
-
-def test_of_the_highs_of_a_counter_that_goes_round_the_second_is_the_time_of_the_request():
-    """As captured from the timer of NuttX on 2026-12-24, in CPU cycles: the counter is set back 11 us after its
-    start, counts 200 us and then 24 us on; the second time was stopped after 146 us. A clock is 80 cycles."""
-    out = [Unit(830, 1690, 0), Unit(1770, 17770, 0), Unit(17850, 19730, 0)]
-    stopped = [Unit(87220, 88090, 0), Unit(88170, 99800, 0)]
-    calls = parse([(0, 3, 0, 0), (0, 3, 0, 0)], "R 1 2 700 800 0 0 87100 87200 0 0 0 0")[0]
-    facts = Round(CONTRACT, calls, [])
-    line = put(out + stopped, facts, "second", 80.0)
-    assert [(s.begin, s.end, s.owner) for s in line if s.place == 0] == [(1770, 17770, 0), (88170, 99800, 1)]
-    assert {(s.begin, s.end) for s in line} == {(1770, 17770), (88170, 99800)}
-    alone = put([Unit(400, 500, 0), Unit(900, 5000, 0)], facts, "second", 80.0)     # one before every request, one high
-    assert [(s.begin, s.owner) for s in alone if s.place in (None, 0)] == [(400, None), (900, 0)]
-
-
-@pytest.mark.parametrize("spoil, reason", [
-    (lambda capture: None, "no capture"),
-    (lambda capture: {**capture, "channels": [[2, 1, 1, capture["channels"][0][3]], capture["channels"][1]]}, "an edge was lost"),
-    (lambda capture: {**capture, "channels": [capture["channels"][0], [0, 0, 1, text_of(edges(capture["channels"][1])[1][:-1])]]},
-     "3 marker edges for 2 calls"),
-    (lambda capture: {**capture, "channels": [None, capture["channels"][1], None, None]}, "was not read"),
-])
-def test_a_round_without_a_usable_capture_gives_no_evidence(spoil, reason):
-    steps = [(0, 3, 0, 0), (0, 2, 900000, 0)]
-    reply, capture = Bench().run(115200, 1000, steps)
-    contract = CONTRACT
-    seen = Seen(contract, signal_of("zephyr-uart-tx"), {"speed": 115200, "steps": steps, "reply": reply,
-                                                        "wire": spoil(capture)})
-    assert reason in seen.trouble and seen.judge("reports") == [] and seen.judge("model") == []
-    with pytest.raises(Unusable, match=reason):
-        seen.judge("wire")
-    assert Seen(contract, None, {"speed": 115200, "steps": steps, "reply": reply, "wire": capture}).trouble == \
-        "no decoder for the output of this driver"
 
 
 # ---- the observer board -----------------------------------------------------

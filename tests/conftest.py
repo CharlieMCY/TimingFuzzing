@@ -5,10 +5,6 @@ import tty
 
 import pytest
 
-from host.contracts import CONTRACTS
-
-from samples import HAL, UART
-
 
 @pytest.fixture
 def board():
@@ -21,13 +17,3 @@ def board():
     yield board_fd, os.ttyname(port_fd)
     os.close(board_fd)
     os.close(port_fd)
-
-
-@pytest.fixture(autouse=True, scope="session")
-def fixed_contracts():
-    """The two drivers of the tests have the contracts of tests/samples.py."""
-    written = dict(CONTRACTS)
-    CONTRACTS.update({"zephyr-uart-tx": UART, "hal-uart-tx": HAL})
-    yield
-    CONTRACTS.clear()
-    CONTRACTS.update(written)

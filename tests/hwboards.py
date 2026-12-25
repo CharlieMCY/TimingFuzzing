@@ -11,7 +11,6 @@ import subprocess
 import pytest
 
 from host import openocd
-from host.campaign import image_of
 from host.openocd import Probe
 from host.protocol import seal
 
@@ -20,7 +19,7 @@ OUT = os.environ.get("OUT", os.path.join(REPO, "build"))
 CHIP = os.environ.get("CHIP", "f767")
 OBSERVER_IMAGE = os.environ.get("OBS_IMAGE", os.path.join(OUT, CHIP, "observer.bin"))
 TARGET_BUILD = os.environ.get("TGT_BUILD", "zephyr-uart-tx-head")
-TARGET_IMAGE = os.environ.get("TGT_IMAGE", image_of(TARGET_BUILD))
+TARGET_IMAGE = os.environ.get("TGT_IMAGE", os.path.join(OUT, TARGET_BUILD, "image.hex"))
 OBSERVER_PING = seal(f"O 2 {CHIP} 16000000 4")
 TARGET_PING = seal(f"T 2 {TARGET_BUILD} 80000000")
 

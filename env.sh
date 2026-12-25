@@ -1,4 +1,4 @@
-# Environment for every new terminal (README Section 1.4).
+# Environment for every new terminal (README Section 2.2).
 # Usage, from the repository root:  source ./env.sh
 
 LAB="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -17,7 +17,7 @@ unset ZEPHYR_BASE Zephyr_DIR ZEPHYR_SDK_INSTALL_DIR
 if [ -f "$LAB/.venv/bin/activate" ]; then
   source "$LAB/.venv/bin/activate"
 else
-  echo "env.sh: $LAB/.venv is missing; create it first (README Section 1.4)" >&2
+  echo "env.sh: $LAB/.venv is missing; create it first (README Section 2.2)" >&2
 fi
 
 if [ -f "$LAB/configs/local.env" ]; then

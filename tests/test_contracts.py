@@ -6,7 +6,7 @@ import os
 import pytest
 
 from host import contracts
-from host.contracts import BENCH, CONTRACTS, DRIVERS, answer_of, contract_of, documentation, faults, lines_of, places
+from host.contracts import DRIVERS, answer_of, documentation, faults, lines_of, places
 
 SOURCE = """\
 #define BLOCK(x) do { x; } while (0)
@@ -56,7 +56,6 @@ def tape(tmp_path, monkeypatch):
     (tmp_path / "tape.c").write_text(SOURCE)
     monkeypatch.setenv("WS", str(tmp_path))
     monkeypatch.setitem(DRIVERS, "tape", {"calls": ["Tape_Write"], "documentation": ["tape.c"]})
-    monkeypatch.setitem(BENCH, "tape", {"speeds": [1000], "most": 4, "clocks": [1, 2]})
     return str(tmp_path / "tape.c")
 
 
@@ -87,12 +86,6 @@ def test_a_repeated_passage_is_taken_from_the_function(tape):
     assert places("tape", "@brief", "Tape_Write") == ["tape.c:8"]
 
 
-def test_an_answer_becomes_a_contract(tape):
-    contract = contract_of(ANSWER, BENCH["tape"])
-    assert (contract.calls[0].ok, contract.calls[0].full, contract.calls[0].most) == (0, None, 4)
-    assert (contract.whole, contract.capacity, contract.duration(3), contract.speeds) == (("Tape_Done",), None, 7, (1000,))
-
-
 @pytest.mark.parametrize("change, text", [
     (lambda a: None, None),
     (lambda a: a["calls"].append(a["calls"][0]), "the driver has ['Tape_Write']"),
@@ -114,15 +107,10 @@ def test_the_check_finds_what_is_wrong(tape, change, text):
     assert len(bad) == (text is not None) and (text is None or text in bad[0])
 
 
-def test_every_driver_has_an_adapter_and_a_contract():
-    adapters = os.path.join(contracts.REPO, "firmware", "target", "adapters")
-    assert {name for name in os.listdir(adapters) if os.path.isdir(os.path.join(adapters, name))} == set(DRIVERS) == set(CONTRACTS)
-
-
 @pytest.mark.parametrize("driver", DRIVERS)
 def test_every_quotation_is_in_the_documentation(driver):
     if not all(os.path.exists(path) for path in contracts.sources(driver)):
-        pytest.skip("the sources of the driver are not there (README Section 2.1)")
+        pytest.skip("the sources of the driver are not there (README Section 3.1)")
     assert faults(driver, answer_of(driver)) == []
 
 

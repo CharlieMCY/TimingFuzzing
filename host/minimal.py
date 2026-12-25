@@ -1,4 +1,4 @@
-"""Run a minimal program on the target and print what it writes (README Section 5.4).
+"""Run a minimal program on the target and print what it writes (README Section 3.3).
 
     python -m host.minimal <build>...          for example hal-uart-tx-head hal-uart-tx-head.p1
 

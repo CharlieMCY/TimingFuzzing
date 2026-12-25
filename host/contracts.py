@@ -1,14 +1,10 @@
-"""Adapters and contracts of the drivers under test (README Section 3).
+"""Contracts of the drivers under test.
 
-    python -m host.contracts adapter <driver>        the input for a language model that writes the adapter
     python -m host.contracts prompt <driver>         the input for a language model that writes the contract
     python -m host.contracts check [<driver>...]     the contracts: form and quotations
 
-contracts/drivers.json names the calls and the documentation of each driver. configs/bench.json
-holds what to test of each driver, clock rates, largest size and shortest duration of
-a request, and how to read its output in the capture.
-contracts/<driver>.json is the answer of the language model. A driver has the name
-of its adapter in firmware/target/adapters.
+contracts/drivers.json names the calls and the documentation of each driver.
+contracts/<driver>.json is the answer of the language model.
 """
 
 from __future__ import annotations
@@ -19,8 +15,6 @@ import json
 import os
 import re
 import sys
-
-from host.method import Contract, Query, Start, Stop
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FOLDER = os.path.join(REPO, "contracts")
@@ -33,22 +27,6 @@ def read(path: str) -> str:
 
 DRIVERS = json.loads(read(os.path.join(FOLDER, "drivers.json")))
 """Where the documentation of each driver is."""
-BENCH = json.loads(read(os.path.join(REPO, "configs", "bench.json")))
-"""What to test of each driver, and how to read its output."""
-
-
-def adapter_file(driver: str) -> str:
-    """The source file of an adapter, from the repository root: C, or C++ if the framework is."""
-    folder = os.path.join("firmware", "target", "adapters", driver)
-    names = [name for name in ("adapter.c", "adapter.cpp") if os.path.exists(os.path.join(REPO, folder, name))]
-    return os.path.join(folder, names[0] if names else "adapter.c")
-
-
-def adapter(driver: str) -> str:
-    """The source of an adapter."""
-    return read(os.path.join(REPO, adapter_file(driver)))
-
-
 def sources(driver: str) -> list[str]:
     """Paths of the documentation of a driver."""
     return [os.path.join(os.environ["WS"], path) for path in DRIVERS[driver]["documentation"]]
@@ -56,27 +34,14 @@ def sources(driver: str) -> list[str]:
 
 # ---- the answer of the language model ---------------------------------------
 
-def answer_of(driver: str) -> dict:
-    """The JSON object in contracts/<driver>.json. Text around it is ignored."""
-    text = read(os.path.join(FOLDER, driver + ".json"))
-    return json.loads(text[text.index("{"):text.rindex("}") + 1])
-
-
 MEANINGS = ("whole", "cut", "taken", "flushed")
 """The fields of a contract that hold notifications, each by its meaning."""
 
 
-def contract_of(answer: dict, test: dict) -> Contract:
-    """The contract for an answer and an entry of configs/bench.json."""
-    calls = tuple(Start(call["ok"], call["full"], test["most"]) if call["type"] == "start" else
-                  Stop(call["ok"], call["idle"], call["reports"]) if call["type"] == "stop" else
-                  Query(call["busy"], call["idle"]) for call in answer["calls"])
-    whole, cut, taken, flushed = (tuple(answer.get(meaning) or ()) for meaning in MEANINGS)
-    return Contract(calls, whole, cut, answer["capacity"], tuple(test["clocks"]), tuple(test["speeds"]), taken, flushed)
-
-
-CONTRACTS = {driver: contract_of(answer_of(driver), BENCH[driver]) for driver in DRIVERS
-             if os.path.exists(os.path.join(FOLDER, driver + ".json"))}
+def answer_of(driver: str) -> dict:
+    """The JSON object in contracts/<driver>.json. Text around it is ignored."""
+    text = read(os.path.join(FOLDER, driver + ".json"))
+    return json.loads(text[text.index("{"):text.rindex("}") + 1])
 
 
 # ---- the documentation without the code -------------------------------------
@@ -117,25 +82,6 @@ def documentation(path: str) -> str:
                 kept += part
             part, code = [], ""
     return re.sub(r"\n{3,}", "\n\n", "".join(kept + part))
-
-
-SHARED = {"hal": "adapters/hal.h", "chibios": "stacks/chibios/chibios.h", "cmsis": "stacks/cmsis/cmsis.h",
-          "nuttx": "stacks/nuttx/nuttx.h", "rtthread": "stacks/rtthread/rtthread.h", "mbed": "stacks/mbed/mbed_adapter.h"}
-"""Framework -> the header that its adapters share, below firmware/target."""
-
-
-def adapter_prompt(driver: str) -> str:
-    """The whole input for the language model that writes the adapter: the task, the
-    set-up of the driver, the interface of the bench and the documentation."""
-    target = os.path.join(REPO, "firmware", "target")
-    shared = SHARED.get(driver.split("-")[0])
-    parts = [("Interface of the bench: adapter.h", read(os.path.join(target, "core", "adapter.h")))]
-    if shared:
-        parts.append((f"Shared header, included as ../{shared.removeprefix('adapters/') if shared.startswith('adapters/') else '../' + shared}",
-                      read(os.path.join(target, shared))))
-    parts += [(f"Documentation: {os.path.basename(path)}", documentation(path)) for path in sources(driver)]
-    return (read(os.path.join(target, "adapters", "prompt.md")) + "\n" +
-            read(os.path.join(target, "adapters", driver, "setup.md")) + "".join(block(title, text) for title, text in parts))
 
 
 def prompt(driver: str) -> str:
@@ -234,13 +180,13 @@ def faults(driver: str, answer: dict) -> list[str]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("action", choices=["adapter", "prompt", "check"])
-    parser.add_argument("driver", nargs="*", help="name of an adapter, by default all")
+    parser.add_argument("action", choices=["prompt", "check"])
+    parser.add_argument("driver", nargs="*", help="name of a driver, by default all")
     args = parser.parse_args()
     failed = False
     for driver in args.driver or DRIVERS:
-        if args.action != "check":
-            print(prompt(driver) if args.action == "prompt" else adapter_prompt(driver), end="")
+        if args.action == "prompt":
+            print(prompt(driver), end="")
             continue
         try:
             bad = faults(driver, answer_of(driver))
