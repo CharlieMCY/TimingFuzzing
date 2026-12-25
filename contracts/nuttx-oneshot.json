@@ -1,10 +1,37 @@
+```json
 {
   "calls": [
-    {"name": "ioctl(OSIOC_START)", "type": "start", "ok": 0, "full": null,
-     "quotes": {"ok": "Zero (OK) is returned on success"}},
-    {"name": "ioctl(OSIOC_CANCEL)", "type": "stop", "ok": 0, "idle": 0, "reports": "return",
-     "quotes": {"ok": "Zero (OK) is returned on success.", "idle": "A call to up_timer_cancel() when ... the timer is not active should also return success", "reports": "Cancel the oneshot timer and return the time remaining on the timer."}}
+    {
+      "call": "ioctl(OSIOC_START)",
+      "type": "start",
+      "return": {"ok": 0, "full": null},
+      "quotes": {"ok": "Zero (OK) is returned on success", "full": ""}
+    },
+    {
+      "call": "ioctl(OSIOC_CANCEL)",
+      "type": "stop",
+      "return": {"ok": 0, "idle": 0},
+      "reports": "return",
+      "quotes": {
+        "ok": "Zero (OK) is returned on success",
+        "idle": "the timer is not active should also return success",
+        "reports": "Cancel the oneshot timer and return the time remaining on the timer."
+      }
+    }
   ],
-  "whole": null, "cut": null, "taken": null, "flushed": null, "capacity": null,
-  "quotes": {}
+  "notifications": {
+    "whole": ["signal"],
+    "cut": null,
+    "taken": null,
+    "flushed": null
+  },
+  "capacity": null,
+  "quotes": {
+    "whole": "PID of task to be signalled ... Delay until time expiration",
+    "cut": "",
+    "taken": "",
+    "flushed": "",
+    "capacity": ""
+  }
 }
+```

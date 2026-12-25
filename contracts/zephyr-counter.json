@@ -1,33 +1,33 @@
+```json
 {
   "calls": [
     {
-      "name": "counter_set_channel_alarm",
+      "call": "counter_set_channel_alarm",
       "type": "start",
-      "ok": 0,
-      "full": -16,
-      "quotes": {
-        "ok": "@retval 0 on success.",
-        "full": "@retval -EBUSY  Alarm is already active."
-      }
+      "return": {"ok": 0, "full": -16},
+      "quotes": {"ok": "0 on success.", "full": "-EBUSY  Alarm is already active."}
     },
     {
-      "name": "counter_cancel_channel_alarm",
+      "call": "counter_cancel_channel_alarm",
       "type": "stop",
-      "ok": 0,
-      "idle": null,
-      "reports": null,
-      "quotes": {
-        "ok": "@retval 0 on success."
-      }
+      "return": {"ok": 0, "idle": null},
+      "reports": "return",
+      "quotes": {"ok": "0 on success.", "idle": "", "reports": "Cancel an alarm on a channel."}
     }
   ],
-  "whole": ["counter_alarm_callback_t"],
-  "cut": null,
-  "taken": null,
-  "flushed": null,
+  "notifications": {
+    "whole": ["counter_alarm_callback_t"],
+    "cut": null,
+    "taken": null,
+    "flushed": null
+  },
   "capacity": 1,
   "quotes": {
-    "whole": "Callback called on alarm (cannot be NULL). ... counter_alarm_callback_t callback;",
-    "capacity": "Set a single shot alarm on a channel. ... @retval -EBUSY  Alarm is already active."
+    "whole": "Callback called on alarm ... counter_alarm_callback_t callback;",
+    "cut": "",
+    "taken": "",
+    "flushed": "",
+    "capacity": "-EBUSY  Alarm is already active."
   }
 }
+```

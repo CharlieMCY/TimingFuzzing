@@ -1,8 +1,26 @@
+```json
 {
   "calls": [
-    {"name": "RawCAN::write", "type": "start", "ok": 1, "full": 0,
-     "quotes": {"ok": "1 if write was successful", "full": "0 if write failed"}}
+    {
+      "call": "RawCAN::write",
+      "type": "start",
+      "return": {"ok": 1, "full": null},
+      "quotes": {"ok": "1 if write was successful", "full": ""}
+    }
   ],
-  "whole": null, "cut": null, "taken": null, "flushed": null, "capacity": null,
-  "quotes": {}
+  "notifications": {
+    "whole": ["CAN::TxIrq"],
+    "cut": null,
+    "taken": null,
+    "flushed": null
+  },
+  "capacity": null,
+  "quotes": {
+    "whole": "CAN::TxIrq for transmitted or aborted",
+    "cut": "",
+    "taken": "",
+    "flushed": "",
+    "capacity": ""
+  }
 }
+```

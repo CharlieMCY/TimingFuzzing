@@ -1,0 +1,33 @@
+```json
+{
+  "calls": [
+    {
+      "call": "rt_device_write",
+      "type": "start",
+      "return": {"ok": 0, "full": null},
+      "quotes": {"ok": "the actually written size on successful", "full": ""}
+    },
+    {
+      "call": "rt_device_control(CLOCK_TIMER_CTRL_STOP)",
+      "type": "stop",
+      "return": {"ok": 0, "idle": null},
+      "reports": "return",
+      "quotes": {"ok": "RT_EOK ... function executed successfully", "idle": "", "reports": "Stops the current timer cycle."}
+    }
+  ],
+  "notifications": {
+    "whole": ["rx_ind"],
+    "cut": null,
+    "taken": null,
+    "flushed": null
+  },
+  "capacity": null,
+  "quotes": {
+    "whole": "function that will be called when the timer reaches its set count value ... rx_ind",
+    "cut": "",
+    "taken": "",
+    "flushed": "",
+    "capacity": ""
+  }
+}
+```

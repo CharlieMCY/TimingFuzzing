@@ -1,19 +1,39 @@
+```json
 {
   "calls": [
-    {"name": "HAL_DMA_Start_IT", "type": "start", "ok": 0, "full": null,
-     "quotes": {"ok": "HAL_OK       = 0x00"}},
-    {"name": "HAL_DMA_Abort_IT", "type": "stop", "ok": 0, "idle": null, "reports": null,
-     "quotes": {"ok": "HAL_OK       = 0x00"}},
-    {"name": "HAL_DMA_GetState", "type": "query", "busy": 2, "idle": 1,
-     "quotes": {"busy": "HAL_DMA_STATE_BUSY              = 0x02U,  /*!< DMA process is ongoing", "idle": "HAL_DMA_STATE_READY             = 0x01U,  /*!< DMA initialized and ready for use"}}
+    {
+      "call": "HAL_DMA_Start_IT",
+      "type": "start",
+      "return": {"ok": 0, "full": null},
+      "quotes": {"ok": "HAL_OK       = 0x00", "full": ""}
+    },
+    {
+      "call": "HAL_DMA_Abort_IT",
+      "type": "stop",
+      "return": {"ok": 0, "idle": null},
+      "reports": "request",
+      "quotes": {"ok": "HAL_OK       = 0x00", "idle": "", "reports": "Aborts the DMA Transfer in Interrupt mode ... DMA transfer abort callback"}
+    },
+    {
+      "call": "HAL_DMA_GetState",
+      "type": "query",
+      "return": {"busy": 2, "idle": 1},
+      "quotes": {"busy": "HAL_DMA_STATE_BUSY              = 0x02U,  /*!< DMA process is ongoing", "idle": "HAL_DMA_STATE_READY             = 0x01U,  /*!< DMA initialized and ready for use"}
+    }
   ],
-  "whole": ["XferCpltCallback"],
-  "cut": ["XferErrorCallback", "XferAbortCallback"],
-  "taken": null,
-  "flushed": null,
-  "capacity": null,
+  "notifications": {
+    "whole": ["XferCpltCallback"],
+    "cut": ["XferErrorCallback", "XferAbortCallback"],
+    "taken": null,
+    "flushed": null
+  },
+  "capacity": 1,
   "quotes": {
-    "whole": "XferCpltCallback)(struct __DMA_HandleTypeDef *hdma);        /*!< DMA transfer complete callback",
-    "cut": "XferErrorCallback)(struct __DMA_HandleTypeDef *hdma);       /*!< DMA transfer error callback ... XferAbortCallback)(struct __DMA_HandleTypeDef *hdma);       /*!< DMA transfer abort callback"
+    "whole": "XferCpltCallback ... DMA transfer complete callback",
+    "cut": "XferErrorCallback ... DMA transfer error callback ... XferAbortCallback ... DMA transfer abort callback",
+    "taken": "",
+    "flushed": "",
+    "capacity": "abort the current transfer"
   }
 }
+```

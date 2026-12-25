@@ -1,10 +1,33 @@
+```json
 {
   "calls": [
-    {"name": "spiStartSend", "type": "start", "ok": 0, "full": null,
-     "quotes": {"ok": "The operation status."}},
-    {"name": "spiStopTransfer", "type": "stop", "ok": 0, "idle": 0, "reports": "return",
-     "quotes": {"ok": "The operation status.", "idle": "Stops the ongoing SPI operation, if any.", "reports": "Stops the ongoing SPI operation, if any. ... pointer to the counter of frames not yet ... transferred or @p NULL"}}
+    {
+      "call": "spiStartSend",
+      "type": "start",
+      "return": {"ok": 0, "full": null},
+      "quotes": {"ok": "The operation status.", "full": ""}
+    },
+    {
+      "call": "spiStopTransfer",
+      "type": "stop",
+      "return": {"ok": 0, "idle": null},
+      "reports": "return",
+      "quotes": {"ok": "The operation status.", "idle": "", "reports": "Stops the ongoing SPI operation, if any."}
+    }
   ],
-  "whole": ["data_cb"], "cut": ["error_cb"], "taken": null, "flushed": null, "capacity": 1,
-  "quotes": {"whole": "At the end of the operation the configured callback is invoked. ... Operation data callback or @p NULL.", "cut": "Operation error callback or @p NULL.", "capacity": "any transition not explicitly ... shown in the following diagram has to be considered an error ... ready -> active [label=\"\\nspiStartXXX() (async)"}
+  "notifications": {
+    "whole": ["data_cb"],
+    "cut": ["error_cb"],
+    "taken": null,
+    "flushed": null
+  },
+  "capacity": 1,
+  "quotes": {
+    "whole": "At the end of the operation the configured callback is invoked. ... Operation data callback or @p NULL.",
+    "cut": "Operation error callback or @p NULL.",
+    "taken": "",
+    "flushed": "",
+    "capacity": "any transition not explicitly shown in the following diagram has to be considered an error ... ready -> active [label=\"\\nspiStartXXX() (async)\\nspiXXX() (sync)\"];"
+  }
 }
+```

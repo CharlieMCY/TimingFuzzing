@@ -1,10 +1,33 @@
+```json
 {
   "calls": [
-    {"name": "timer_set", "type": "start", "ok": 0, "full": null,
-     "quotes": {"ok": "0 on success"}},
-    {"name": "timer_clear", "type": "stop", "ok": 0, "idle": null, "reports": null,
-     "quotes": {"ok": "0 on success"}}
+    {
+      "call": "timer_set",
+      "type": "start",
+      "return": {"ok": 0, "full": null},
+      "quotes": {"ok": "0 on success", "full": ""}
+    },
+    {
+      "call": "timer_clear",
+      "type": "stop",
+      "return": {"ok": 0, "idle": null},
+      "reports": "return",
+      "quotes": {"ok": "0 on success", "idle": "", "reports": "Clear the given channel of the given timer device"}
+    }
   ],
-  "whole": ["timer_cb_t"], "cut": null, "taken": null, "flushed": null, "capacity": null,
-  "quotes": {"whole": "The callback given during initialization is called when timeout ticks have ... passed after calling this function"}
+  "notifications": {
+    "whole": ["timer_cb_t"],
+    "cut": null,
+    "taken": null,
+    "flushed": null
+  },
+  "capacity": null,
+  "quotes": {
+    "whole": "timer_cb_t cb ... The callback given during initialization is called when timeout ticks have ... passed after calling this function",
+    "cut": "",
+    "taken": "",
+    "flushed": "",
+    "capacity": ""
+  }
 }
+```

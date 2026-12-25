@@ -1,34 +1,40 @@
+```json
 {
   "calls": [
     {
-      "name": "canTransmitTimeout",
+      "call": "canTransmitTimeout",
       "type": "start",
-      "ok": 0,
-      "full": -2,
+      "return": {"ok": 0, "full": -2},
       "quotes": {
-        "ok": "@retval MSG_OK       the frame has been queued for transmission. ... #define MSG_OK                              (msg_t)0",
-        "full": "queue is full then the invoking thread is queued. ... @retval MSG_TIMEOUT  The operation has timed out. ... #define MSG_TIMEOUT                         (msg_t)-2"
+        "ok": "MSG_OK       the frame has been queued for transmission ... MSG_OK                              (msg_t)0",
+        "full": "queue is full then the invoking thread is queued ... MSG_TIMEOUT  The operation has timed out ... MSG_TIMEOUT                         (msg_t)-2"
       }
     },
     {
-      "name": "canTryAbortX",
+      "call": "canTryAbortX",
       "type": "stop",
-      "ok": 0,
-      "idle": 0,
+      "return": {"ok": 0, "idle": null},
       "reports": null,
       "quotes": {
         "ok": "void canTryAbortX(CANDriver *canp,",
-        "idle": "void canTryAbortX(CANDriver *canp,"
+        "idle": "",
+        "reports": ""
       }
     }
   ],
-  "whole": null,
-  "cut": ["txempty_event & 0xFFFF0000"],
-  "taken": null,
-  "flushed": null,
+  "notifications": {
+    "whole": ["txempty_event", "txempty_cb"],
+    "cut": null,
+    "taken": null,
+    "flushed": null
+  },
   "capacity": 3,
   "quotes": {
-    "cut": "One or more transmission mailbox become available. ... The upper 16 bits are transmission error flags associated",
+    "whole": "One or more transmission mailbox become available. ... txempty_event; ... txempty_cb;",
+    "cut": "",
+    "taken": "",
+    "flushed": "",
     "capacity": "This implementation supports three transmit mailboxes."
   }
 }
+```

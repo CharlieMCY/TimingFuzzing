@@ -1,6 +1,6 @@
 # STM32 Timing Fuzzing Bench
 
-A bench for timing tests of asynchronous STM32 peripheral drivers on the real chip: a target board runs the driver, and an observer board captures what the driver puts on its pins. This document covers the hardware, the software environment, the drivers, the observer firmware and the check of the wiring.
+A bench for timing tests of asynchronous STM32 peripheral drivers on the real chip: a target board runs the driver, and an observer board captures what the driver puts on its pins. This document covers the hardware, the software environment, the drivers, the observer firmware, the check of the wiring and the contracts of the drivers.
 
 ## 1. Hardware
 
@@ -29,7 +29,7 @@ A bench for timing tests of asynchronous STM32 peripheral drivers on the real ch
 | Output of the driver under test: USART3 TX, SPI2 clock, the output of TIM2, or the pin that a DMA transfer writes | J3-2, PB10 | PC6 |
 | Marker, changes at each entry and return of a call | J3-3, PB12 | PC7 |
 | SPI2 data | J3-17, PB15 | PC8 |
-| CAN1 transmit | J3-12, PB9 | PC9 |
+| CAN1 transmit, or the output of TIM4 | J3-12, PB9 | PC9 |
 | Ground | J3-10, GND | GND |
 
    - **Pandora J3** runs along the top edge and has two rows of ten pins. In its inner row, pin 1 is the square pad at the right end. Counting to the left: PC4, PB10, PB12, PB14, PC2, PD13, PD15, PC7, PB8, GND. The outer row faces it pin by pin: PA4, PB11, PB13, PB15, PD12, PD14, PC6, PA8, PB9, 3V3. PB15 is the outer pin opposite PB14, and PB9 the outer pin opposite PB8. Leave the 3V3 pin next to PB9 unconnected.
@@ -226,6 +226,7 @@ A driver has the same name everywhere.
 | `cmsis-spi` | `ARM_SPI_Send`, `ARM_SPI_Control` with `ARM_SPI_ABORT_TRANSFER`, `ARM_SPI_GetStatus` | [SPI_STM32.c](https://github.com/Open-CMSIS-Pack/CMSIS-Driver_STM32/blob/bf8563054bb169d9c028ad5d8b9259c0056003d4/Drivers/SPI_STM32.c) | SPI2 on PB10, PB15 |
 | `cmsis-usart-tx` | `ARM_USART_Send`, `ARM_USART_Control` with `ARM_USART_ABORT_SEND`, `ARM_USART_GetStatus` | [USART_STM32.c](https://github.com/Open-CMSIS-Pack/CMSIS-Driver_STM32/blob/bf8563054bb169d9c028ad5d8b9259c0056003d4/Drivers/USART_STM32.c) | USART3 TX on PB10 |
 | `rtthread-uart-tx` | `rt_device_write` on a serial device opened for DMA transmission | [dev_serial.c](https://github.com/RT-Thread/rt-thread/blob/2b9d73da3cd85b2ba1cd50e116bfd4a8c5542595/components/drivers/serial/dev_serial.c), [drv_usart.c](https://github.com/RT-Thread/rt-thread/blob/2b9d73da3cd85b2ba1cd50e116bfd4a8c5542595/bsp/stm32/libraries/HAL_Drivers/drivers/drv_usart.c) | USART3 TX on PB10 |
+| `rtthread-timer` | `rt_device_write`, `rt_device_control` with `CLOCK_TIMER_CTRL_STOP` on a timer device | [clock_timer.c](https://github.com/RT-Thread/rt-thread/blob/2b9d73da3cd85b2ba1cd50e116bfd4a8c5542595/components/drivers/clock_time/clock_timer.c), [drv_tim.c](https://github.com/RT-Thread/rt-thread/blob/2b9d73da3cd85b2ba1cd50e116bfd4a8c5542595/bsp/stm32/libraries/HAL_Drivers/drivers/drv_tim.c) | TIM2, shown by TIM4 on PB9 |
 | `nuttx-timer` | `ioctl` with `TCIOC_SETTIMEOUT` and `TCIOC_START`, `TCIOC_STOP`, `TCIOC_GETSTATUS` on `/dev/timer0` | [timer.c](https://github.com/apache/nuttx/blob/cd551311738d66e12082efa8053dac5788c3d63e/drivers/timers/timer.c), [stm32_tim_lowerhalf.c](https://github.com/apache/nuttx/blob/cd551311738d66e12082efa8053dac5788c3d63e/arch/arm/src/common/stm32/stm32_tim_lowerhalf.c) | TIM2, output on PB10 |
 | `nuttx-oneshot` | `ioctl` with `OSIOC_START`, `OSIOC_CANCEL` on `/dev/oneshot0` | [oneshot.c](https://github.com/apache/nuttx/blob/cd551311738d66e12082efa8053dac5788c3d63e/drivers/timers/oneshot.c), [stm32_oneshot.c](https://github.com/apache/nuttx/blob/cd551311738d66e12082efa8053dac5788c3d63e/arch/arm/src/common/stm32/stm32_oneshot.c) | TIM2, output on PB10 |
 | `riot-can-tx` | `send`, `abort` of a CAN device | [classiccan.c](https://github.com/RIOT-OS/RIOT/blob/f295aa797db6c3155b0b90da12eeeb8dcfb1dc4b/cpu/stm32/periph/classiccan.c) | CAN1 in loopback, TX on PB9 |
@@ -272,3 +273,31 @@ wiring OK
 ```
 
 A failed check prints a hint: a wire in another hole, wires that touch, or a channel that never changes.
+
+## 6. Contracts
+
+The contract of a driver is `contracts/<driver>.json` ([docs/contract.md](docs/contract.md)). A language model writes it from the prompt [contracts/prompt.md](contracts/prompt.md), the calls of the driver and its documentation, both named in [contracts/drivers.json](contracts/drivers.json).
+
+```bash
+CLAUDE=<the program of Claude Code> contracts/generate.sh [<driver>...]    # all drivers, if none is named
+python -m host.contracts check [<driver>...]                               # <driver>: ok
+```
+
+[contracts/generate.sh](contracts/generate.sh) makes one call of Claude Code for each driver, from an empty folder:
+
+```bash
+python -m host.contracts prompt <driver> > input.txt
+claude -p --model claude-opus-5-5 --effort max --tools "" --system-prompt "" --setting-sources "" \
+    --strict-mcp-config --disable-slash-commands --no-session-persistence --output-format json < input.txt
+```
+
+The input and the whole reply of each call are kept in `runs/contracts/`.
+
+The contracts of this repository were written so:
+
+| | |
+|---|---|
+| Model | Claude Opus 5.5 (`claude-opus-5-5`), reasoning effort `max` |
+| Program | Claude Code 2.1.357 |
+| Date | 2026-12-25 |
+

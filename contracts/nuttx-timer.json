@@ -1,12 +1,37 @@
 {
   "calls": [
-    {"name": "ioctl(TCIOC_START)", "type": "start", "ok": 0, "full": null,
-     "quotes": {"ok": ":return: A Linux System Error Code for failing or 0 for success."}},
-    {"name": "ioctl(TCIOC_STOP)", "type": "stop", "ok": 0, "idle": null, "reports": "return",
-     "quotes": {"ok": ":return: A Linux System Error Code for failing or 0 for success.", "reports": "The stop operation stops the timer and disables the interrupt."}},
-    {"name": "ioctl(TCIOC_GETSTATUS): TCFLAGS_ACTIVE", "type": "query", "busy": 1, "idle": 0,
-     "quotes": {"busy": "1 indicates that the timer is running", "idle": "1 indicates that the timer is running, zero it is stopped"}}
+    {
+      "call": "ioctl(TCIOC_START)",
+      "type": "start",
+      "return": {"ok": 0, "full": null},
+      "quotes": {"ok": "0 for success", "full": ""}
+    },
+    {
+      "call": "ioctl(TCIOC_STOP)",
+      "type": "stop",
+      "return": {"ok": 0, "idle": null},
+      "reports": "return",
+      "quotes": {"ok": "0 for success", "idle": "", "reports": "stops the timer and disables the interrupt"}
+    },
+    {
+      "call": "ioctl(TCIOC_GETSTATUS): TCFLAGS_ACTIVE",
+      "type": "query",
+      "return": {"busy": 1, "idle": 0},
+      "quotes": {"busy": "1=The timer is running", "idle": "zero it is stopped"}
+    }
   ],
-  "whole": null, "cut": null, "taken": null, "flushed": null, "capacity": null,
-  "quotes": {}
+  "notifications": {
+    "whole": ["signal"],
+    "cut": null,
+    "taken": null,
+    "flushed": null
+  },
+  "capacity": null,
+  "quotes": {
+    "whole": "application via a signal when the timer expires",
+    "cut": "",
+    "taken": "",
+    "flushed": "",
+    "capacity": ""
+  }
 }

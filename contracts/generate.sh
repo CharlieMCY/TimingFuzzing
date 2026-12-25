@@ -11,7 +11,7 @@
 # in runs/contracts/.
 set -euo pipefail
 
-MODEL=claude-opus-5-6
+MODEL=claude-opus-5-5
 EFFORT=max
 
 claude=${CLAUDE:-claude}

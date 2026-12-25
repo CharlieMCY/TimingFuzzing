@@ -1,36 +1,40 @@
+```json
 {
   "calls": [
     {
-      "name": "uart_tx",
+      "call": "uart_tx",
       "type": "start",
-      "ok": 0,
-      "full": -16,
+      "return": {"ok": 0, "full": -16},
       "quotes": {
-        "ok": "@return 0 on success, negative errno value on failure.",
-        "full": "@retval -EBUSY There is already an ongoing transfer."
+        "ok": "0 on success",
+        "full": "-EBUSY There is already an ongoing transfer."
       }
     },
     {
-      "name": "uart_tx_abort",
+      "call": "uart_tx_abort",
       "type": "stop",
-      "ok": 0,
-      "idle": -14,
+      "return": {"ok": 0, "idle": -14},
       "reports": "request",
       "quotes": {
-        "ok": "@return 0 on success, negative errno value on failure.",
-        "idle": "@retval -EFAULT There is no active transmission.",
+        "ok": "0 on success",
+        "idle": "-EFAULT There is no active transmission.",
         "reports": "#UART_TX_ABORTED event will be generated with amount of data sent."
       }
     }
   ],
-  "whole": ["UART_TX_DONE"],
-  "cut": ["UART_TX_ABORTED"],
-  "taken": null,
-  "flushed": null,
+  "notifications": {
+    "whole": ["UART_TX_DONE"],
+    "cut": ["UART_TX_ABORTED"],
+    "taken": null,
+    "flushed": null
+  },
   "capacity": 1,
   "quotes": {
-    "whole": "If whole buffer was transmitted #UART_TX_DONE is generated.",
-    "cut": "Transmitting aborted due to timeout or uart_tx_abort call ... UART_TX_ABORTED",
-    "capacity": "@retval -EBUSY There is already an ongoing transfer."
+    "whole": "Whole TX buffer was transmitted.",
+    "cut": "Transmitting aborted due to timeout or uart_tx_abort call",
+    "taken": "",
+    "flushed": "",
+    "capacity": "-EBUSY There is already an ongoing transfer."
   }
 }
+```

@@ -1,12 +1,39 @@
+```json
 {
   "calls": [
-    {"name": "ARM_SPI_Send", "type": "start", "ok": 0, "full": null,
-     "quotes": {"ok": "The value 0 or positive values indicate that the function execution is completed without any errors."}},
-    {"name": "ARM_SPI_Control(ARM_SPI_ABORT_TRANSFER)", "type": "stop", "ok": 0, "idle": null, "reports": null,
-     "quotes": {"ok": "The value 0 or positive values indicate that the function execution is completed without any errors."}},
-    {"name": "ARM_SPI_GetStatus: busy", "type": "query", "busy": 1, "idle": 0,
-     "quotes": {"busy": "checking the \\em busy data field, ... which indicates if transmission is still in progress or pending.", "idle": "checking the \\em busy data field, ... which indicates if transmission is still in progress or pending."}}
+    {
+      "call": "ARM_SPI_Send",
+      "type": "start",
+      "return": {"ok": 0, "full": null},
+      "quotes": {"ok": "ARM_DRIVER_OK                 0 ///< Operation succeeded", "full": ""}
+    },
+    {
+      "call": "ARM_SPI_Control(ARM_SPI_ABORT_TRANSFER)",
+      "type": "stop",
+      "return": {"ok": 0, "idle": null},
+      "reports": "return",
+      "quotes": {"ok": "ARM_DRIVER_OK                 0 ///< Operation succeeded", "idle": "", "reports": "Abort the current data transfer"}
+    },
+    {
+      "call": "ARM_SPI_GetStatus: busy",
+      "type": "query",
+      "return": {"busy": 1, "idle": 0},
+      "quotes": {"busy": "busy data field ... which indicates if transmission is still in progress or pending", "idle": "busy data field ... which indicates if transmission is still in progress or pending"}
+    }
   ],
-  "whole": ["ARM_SPI_EVENT_TRANSFER_COMPLETE"], "cut": ["ARM_SPI_EVENT_MODE_FAULT"], "taken": null, "flushed": null, "capacity": 1,
-  "quotes": {"whole": "When send operation is completed (requested number of items sent), the \\ref ARM_SPI_EVENT_TRANSFER_COMPLETE event is generated.", "cut": "the slave select gets deactivated during transfer, ... the \\ref ARM_SPI_EVENT_MODE_FAULT event is generated (instead of \\ref ARM_SPI_EVENT_TRANSFER_COMPLETE)", "capacity": "During the operation it is not allowed to call this function or any other data transfer function again."}
+  "notifications": {
+    "whole": ["ARM_SPI_EVENT_TRANSFER_COMPLETE"],
+    "cut": ["ARM_SPI_EVENT_MODE_FAULT"],
+    "taken": null,
+    "flushed": null
+  },
+  "capacity": 1,
+  "quotes": {
+    "whole": "When send operation is completed (requested number of items sent), the \\ref ARM_SPI_EVENT_TRANSFER_COMPLETE event is generated",
+    "cut": "the slave select gets deactivated during transfer ... the \\ref ARM_SPI_EVENT_MODE_FAULT event is generated (instead of \\ref ARM_SPI_EVENT_TRANSFER_COMPLETE)",
+    "taken": "",
+    "flushed": "",
+    "capacity": "During the operation it is not allowed to call this function or any other data transfer function again"
+  }
 }
+```

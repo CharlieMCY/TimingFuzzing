@@ -1,19 +1,46 @@
+```json
 {
   "calls": [
-    {"name": "HAL_IRDA_Transmit_DMA", "type": "start", "ok": 0, "full": null,
-     "quotes": {"ok": "@retval HAL status ... HAL_OK       = 0x00"}},
-    {"name": "HAL_IRDA_AbortTransmit_IT", "type": "stop", "ok": 0, "idle": null, "reports": "stop",
-     "quotes": {"ok": "@retval HAL status ... HAL_OK       = 0x00", "reports": "At abort completion, call user abort complete callback"}},
-    {"name": "HAL_IRDA_GetState", "type": "query", "busy": 33, "idle": 32,
-     "quotes": {"busy": "HAL_IRDA_STATE_BUSY_TX              0x00000021U   /*!< Data Transmission process is ongoing", "idle": "HAL_IRDA_STATE_READY                0x00000020U   /*!< Peripheral Initialized and ready for use"}}
+    {
+      "call": "HAL_IRDA_Transmit_DMA",
+      "type": "start",
+      "return": {"ok": 0, "full": null},
+      "quotes": {"ok": "HAL_OK       = 0x00", "full": ""}
+    },
+    {
+      "call": "HAL_IRDA_AbortTransmit_IT",
+      "type": "stop",
+      "return": {"ok": 0, "idle": null},
+      "reports": "stop",
+      "quotes": {
+        "ok": "HAL_OK       = 0x00",
+        "idle": "",
+        "reports": "At abort completion, call user abort complete callback ... considered as completed only when user abort complete callback is executed (not when exiting function)."
+      }
+    },
+    {
+      "call": "HAL_IRDA_GetState",
+      "type": "query",
+      "return": {"busy": 33, "idle": 32},
+      "quotes": {
+        "busy": "HAL_IRDA_STATE_BUSY_TX              0x00000021U   /*!< Data Transmission process is ongoing",
+        "idle": "HAL_IRDA_STATE_READY                0x00000020U   /*!< Peripheral Initialized and ready for use"
+      }
+    }
   ],
-  "whole": ["HAL_IRDA_TxCpltCallback"],
-  "cut": ["HAL_IRDA_ErrorCallback", "HAL_IRDA_AbortTransmitCpltCallback"],
-  "taken": null,
-  "flushed": null,
+  "notifications": {
+    "whole": ["HAL_IRDA_TxCpltCallback"],
+    "cut": ["HAL_IRDA_ErrorCallback", "HAL_IRDA_AbortTransmitCpltCallback"],
+    "taken": null,
+    "flushed": null
+  },
   "capacity": null,
   "quotes": {
     "whole": "At transmission end of transfer HAL_IRDA_TxCpltCallback() is executed",
-    "cut": "Transfer could not be completed properly and is aborted. ... all errors in DMA mode. ... HAL_IRDA_ErrorCallback() user callback is executed. ... AbortTransmitCpltCallback : Abort Transmit Complete Callback."
+    "cut": "HAL_IRDA_AbortTransmitCpltCallback() ... Transfer could not be completed properly and is aborted. ... all errors in DMA mode. ... HAL_IRDA_ErrorCallback() user callback is executed. ... Abort ongoing Transmit transfer (Interrupt mode). ... At abort completion, call user abort complete callback",
+    "taken": "",
+    "flushed": "",
+    "capacity": ""
   }
 }
+```

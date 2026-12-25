@@ -1,23 +1,26 @@
+```json
 {
   "calls": [
     {
-      "name": "spi_transceive_cb",
+      "call": "spi_transceive_cb",
       "type": "start",
-      "ok": 0,
-      "full": null,
-      "quotes": {
-        "ok": "0 on success in ... controller mode"
-      }
+      "return": {"ok": 0, "full": null},
+      "quotes": {"ok": "0 on success", "full": ""}
     }
   ],
-  "whole": ["spi_callback_t == 0"],
-  "cut": ["spi_callback_t < 0"],
-  "taken": null,
-  "flushed": null,
+  "notifications": {
+    "whole": ["spi_callback_t == 0"],
+    "cut": ["spi_callback_t < 0"],
+    "taken": null,
+    "flushed": null
+  },
   "capacity": 1,
   "quotes": {
-    "whole": "Result code of the transfer request. 0 is success",
-    "cut": "Result code of the transfer request. 0 is success, -errno for failure.",
-    "capacity": "asynchronous API calls can still be blocking if the bus is already busy. ... The functions will block until the bus is available to start the requested transfer."
+    "whole": "0 is success",
+    "cut": "-errno for failure",
+    "taken": "",
+    "flushed": "",
+    "capacity": "The functions will block until the bus is available to start the requested transfer."
   }
 }
+```

@@ -1,10 +1,40 @@
+```json
 {
   "calls": [
-    {"name": "uartStartSend", "type": "start", "ok": 0, "full": null,
-     "quotes": {"ok": "void uartStartSend(UARTDriver *uartp, size_t n, const void *txbuf)"}},
-    {"name": "uartStopSend", "type": "stop", "ok": 0, "idle": -1, "reports": "return",
-     "quotes": {"ok": "The number of data frames not transmitted by the ... stopped transmit operation.", "idle": "@retval UART_ERR_NOT_ACTIVE if there was no transmit operation in progress. ... #define UART_ERR_NOT_ACTIVE     (size_t)-1", "reports": "Stopping a transmission also suppresses the transmission callbacks."}}
+    {
+      "call": "uartStartSend",
+      "type": "start",
+      "return": {"ok": 0, "full": null},
+      "quotes": {
+        "ok": "void uartStartSend(UARTDriver *uartp, size_t n, const void *txbuf)",
+        "full": ""
+      }
+    },
+    {
+      "call": "uartStopSend",
+      "type": "stop",
+      "return": {"ok": 0, "idle": -1},
+      "reports": "return",
+      "quotes": {
+        "ok": "The number of data frames not transmitted by the",
+        "idle": "UART_ERR_NOT_ACTIVE if there was no transmit operation in progress ... #define UART_ERR_NOT_ACTIVE     (size_t)-1",
+        "reports": "Stopping a transmission also suppresses the transmission callbacks."
+      }
+    }
   ],
-  "whole": null, "cut": null, "taken": ["txend1_cb"], "flushed": ["txend2_cb"], "capacity": 1,
-  "quotes": {"taken": "End of transmission buffer callback. ... txend1_cb;", "flushed": "Physical end of transmission callback. ... txend2_cb;", "capacity": "any transition not explicitly ... shown in the following diagram has to be considered an error ... tx_idle -> tx_active ... uartStartSend()"}
+  "notifications": {
+    "whole": null,
+    "cut": null,
+    "taken": ["txend1_cb"],
+    "flushed": ["txend2_cb"]
+  },
+  "capacity": 1,
+  "quotes": {
+    "whole": "",
+    "cut": "",
+    "taken": "End of transmission buffer callback. ... txend1_cb",
+    "flushed": "Physical end of transmission callback. ... txend2_cb",
+    "capacity": "any transition not explicitly ... shown in the following diagram has to be considered an error ... tx_idle -> tx_active ... uartStartSend()"
+  }
 }
+```

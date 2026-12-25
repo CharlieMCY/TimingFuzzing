@@ -1,18 +1,33 @@
+```json
 {
   "calls": [
-    {"name": "candev_driver_t.send", "type": "start", "ok": 0, "full": null,
-     "quotes": {"ok": "@return mailbox id >= 0 if OK"}},
-    {"name": "candev_driver_t.abort", "type": "stop", "ok": 0, "idle": null, "reports": null,
-     "quotes": {"ok": "@return 0 on OK"}}
+    {
+      "call": "candev_driver_t.send",
+      "type": "start",
+      "return": {"ok": 0, "full": null},
+      "quotes": {"ok": "mailbox id >= 0 if OK", "full": ""}
+    },
+    {
+      "call": "candev_driver_t.abort",
+      "type": "stop",
+      "return": {"ok": 0, "idle": null},
+      "reports": null,
+      "quotes": {"ok": "0 on OK", "idle": "", "reports": ""}
+    }
   ],
-  "whole": ["CANDEV_EVENT_TX_CONFIRMATION"],
-  "cut": ["CANDEV_EVENT_TX_ERROR"],
-  "taken": null,
-  "flushed": null,
+  "notifications": {
+    "whole": ["CANDEV_EVENT_TX_CONFIRMATION"],
+    "cut": ["CANDEV_EVENT_TX_ERROR"],
+    "taken": null,
+    "flushed": null
+  },
   "capacity": 3,
   "quotes": {
-    "whole": "CANDEV_EVENT_TX_CONFIRMATION,  /**< a packet has been sent */",
-    "cut": "CANDEV_EVENT_TX_ERROR,         /**< there was an error when transmitting */",
-    "capacity": "The number of transmit mailboxes ... #define CAN_STM32_TX_MAILBOXES 3"
+    "whole": "CANDEV_EVENT_TX_CONFIRMATION ... a packet has been sent",
+    "cut": "CANDEV_EVENT_TX_ERROR ... there was an error when transmitting",
+    "taken": "",
+    "flushed": "",
+    "capacity": "The number of transmit mailboxes ... CAN_STM32_TX_MAILBOXES 3"
   }
 }
+```

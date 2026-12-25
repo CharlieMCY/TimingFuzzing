@@ -1,17 +1,40 @@
+```json
 {
   "calls": [
-    {"name": "can_send", "type": "start", "ok": 0, "full": -11,
-     "quotes": {"ok": "@retval 0 on success.", "full": "Timeout waiting for a empty TX mailbox ... @retval -EAGAIN on timeout."}},
-    {"name": "can_stop", "type": "stop", "ok": 0, "idle": null, "reports": null,
-     "quotes": {"ok": "@retval 0 on success."}}
+    {
+      "call": "can_send",
+      "type": "start",
+      "return": {"ok": 0, "full": -11},
+      "quotes": {
+        "ok": "0 on success.",
+        "full": "Timeout waiting for a empty TX mailbox ... -EAGAIN on timeout."
+      }
+    },
+    {
+      "call": "can_stop",
+      "type": "stop",
+      "return": {"ok": 0, "idle": null},
+      "reports": "return",
+      "quotes": {
+        "ok": "0 on success.",
+        "idle": "",
+        "reports": "abort any pending CAN frame transmissions"
+      }
+    }
   ],
-  "whole": ["can_tx_callback_t == 0"],
-  "cut": ["can_tx_callback_t != 0"],
-  "taken": null,
-  "flushed": null,
+  "notifications": {
+    "whole": ["can_tx_callback_t == 0"],
+    "cut": ["can_tx_callback_t < 0"],
+    "taken": null,
+    "flushed": null
+  },
   "capacity": null,
   "quotes": {
-    "whole": "Status of the performed send operation. ... Optional callback for when the frame was sent ... @retval 0 on success.",
-    "cut": "Status of the performed send operation. ... transmission error occurred. ... @retval -EIO General transmit error occurred"
+    "whole": "Optional callback for when the frame was sent ... Status of the performed send operation ... 0 on success.",
+    "cut": "transmission error occurred ... Status of the performed send operation ... -EIO General transmit error occurred",
+    "taken": "",
+    "flushed": "",
+    "capacity": ""
   }
 }
+```

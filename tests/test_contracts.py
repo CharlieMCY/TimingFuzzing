@@ -45,8 +45,9 @@ __weak void Tape_Done(Handle *h)
 """
 
 ANSWER = {
-    "calls": [{"name": "Tape_Write", "type": "start", "ok": 0, "full": None, "quotes": {"ok": "@retval 0 Accepted."}}],
-    "whole": ["Tape_Done"], "cut": None, "capacity": None, "quotes": {"whole": "Sends a block"},
+    "calls": [{"call": "Tape_Write", "type": "start", "return": {"ok": 0, "full": None}, "quotes": {"ok": "@retval 0 Accepted."}}],
+    "notifications": {"whole": ["Tape_Done"], "cut": None, "taken": None, "flushed": None},
+    "capacity": None, "quotes": {"whole": "Sends a block"},
 }
 
 
@@ -69,8 +70,8 @@ def test_the_documentation_holds_no_code(tape):
 
 def test_the_prompt_holds_the_task_the_calls_and_the_documentation(tape):
     text = contracts.prompt("tape")
-    assert text.startswith("# Task") and "\n# Calls\n\n1. `Tape_Write`\n\n# Documentation: tape.c\n" in text
-    assert "@retval 0 Accepted." in text and "HAL_NOTE" not in text and "adapter" not in text
+    assert text.startswith("# Task") and "\n# Calls of this driver\n\n1. `Tape_Write`\n\n# Documentation: tape.c\n" in text
+    assert "@retval 0 Accepted." in text and "record" not in text[:text.index("# Calls of this driver")]
 
 
 def test_a_quotation_is_found_whatever_the_white_space(tape):
@@ -88,17 +89,20 @@ def test_a_repeated_passage_is_taken_from_the_function(tape):
 
 @pytest.mark.parametrize("change, text", [
     (lambda a: None, None),
+    (lambda a: (a["calls"][0]["quotes"].update(full=""), a["quotes"].update(cut="", capacity="")), None),
     (lambda a: a["calls"].append(a["calls"][0]), "the driver has ['Tape_Write']"),
-    (lambda a: a["calls"][0].update(name="Tape_Read"), "calls ['Tape_Read']"),
-    (lambda a: a.update(cut="Tape_Done", quotes={**a["quotes"], "cut": "Sends a"}), "no list of names"),
-    (lambda a: a.update(cut=["Tape_Lost"], quotes={**a["quotes"], "cut": "Sends a"}), "Tape_Lost is not in the documentation"),
-    (lambda a: a.update(cut=["Tape_Done < 0", "Tape done"], quotes={**a["quotes"], "cut": "Sends a"}), "Tape done: no name"),
-    (lambda a: a.update(cut=["Tape_Done"], quotes={**a["quotes"], "cut": "Sends a"}), "given twice"),
-    (lambda a: a["calls"][0].update(full=2), "full is 2, its quotation is None"),
-    (lambda a: a.update(capacity=None, quotes={**a["quotes"], "capacity": "Sends a"}), "capacity is None"),
+    (lambda a: a["calls"][0].update(call="Tape_Read"), "calls ['Tape_Read']"),
+    (lambda a: a["calls"][0]["return"].pop("full"), "return has ['ok']"),
+    (lambda a: a["notifications"].pop("flushed"), "notifications has"),
+    (lambda a: (a["notifications"].update(cut="Tape_Done"), a["quotes"].update(cut="Sends a")), "no list of names"),
+    (lambda a: (a["notifications"].update(cut=["Tape_Lost"]), a["quotes"].update(cut="Sends a")), "Tape_Lost is not in the documentation"),
+    (lambda a: (a["notifications"].update(cut=["Tape done"]), a["quotes"].update(cut="Sends a")), "Tape done: no name"),
+    (lambda a: (a["notifications"].update(cut=["Tape_Done"]), a["quotes"].update(cut="Sends a")), "given twice"),
+    (lambda a: a["calls"][0]["return"].update(full=2), "full is 2, its quotation is None"),
+    (lambda a: a["quotes"].update(capacity="Sends a"), "capacity is None"),
     (lambda a: a["quotes"].update(whole="Sends the block"), "not in the documentation: Sends the block"),
     (lambda a: a["quotes"].update(whole="the secret"), "not in the documentation: the secret"),
-    (lambda a: a["calls"][0].update(ok=None, quotes={}), "ok is needed"),
+    (lambda a: (a["calls"][0]["return"].update(ok=None), a["calls"][0].update(quotes={})), "ok is needed"),
 ])
 def test_the_check_finds_what_is_wrong(tape, change, text):
     answer = copy.deepcopy(ANSWER)

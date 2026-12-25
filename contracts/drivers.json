@@ -37,6 +37,8 @@
     "documentation": ["cmsis/cmsis-6/CMSIS/Documentation/Doxygen/Driver/src/Driver_USART.c", "cmsis/cmsis-6/CMSIS/Documentation/Doxygen/Driver/src/Driver_Common.c", "cmsis/cmsis-6/CMSIS/Driver/Include/Driver_USART.h", "cmsis/cmsis-6/CMSIS/Driver/Include/Driver_Common.h"]},
   "rtthread-uart-tx": {"calls": ["rt_device_write"],
     "documentation": ["rtthread/documentation/6.components/device-driver/uart/uart.md", "rtthread/components/drivers/core/device.c", "rtthread/components/drivers/include/drivers/dev_serial.h"]},
+  "rtthread-timer": {"calls": ["rt_device_write", "rt_device_control(CLOCK_TIMER_CTRL_STOP)"],
+    "documentation": ["rtthread/documentation/6.components/device-driver/clock_time/clock_timer.md", "rtthread/components/drivers/core/device.c", "rtthread/components/drivers/include/drivers/clock_time.h", "rtthread/include/rtdef.h"]},
   "nuttx-oneshot": {"calls": ["ioctl(OSIOC_START)", "ioctl(OSIOC_CANCEL)"],
     "documentation": ["nuttx/Documentation/os/drivers/character/timers/oneshot.rst", "nuttx/include/nuttx/timers/oneshot.h"]},
   "nuttx-timer": {"calls": ["ioctl(TCIOC_START)", "ioctl(TCIOC_STOP)", "ioctl(TCIOC_GETSTATUS): TCFLAGS_ACTIVE"],

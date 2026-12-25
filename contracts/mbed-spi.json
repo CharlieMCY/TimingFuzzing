@@ -1,36 +1,40 @@
+```json
 {
   "calls": [
     {
-      "name": "SPI::transfer",
+      "call": "SPI::transfer",
       "type": "start",
-      "ok": 0,
-      "full": -1,
+      "return": {"ok": 0, "full": -1},
       "quotes": {
         "ok": "@retval 0 If the transfer has started.",
         "full": "@retval -1 if the transfer could not be enqueued (increase drivers.spi_transaction_queue_len option)"
       }
     },
     {
-      "name": "SPI::abort_all_transfers",
+      "call": "SPI::abort_all_transfers",
       "type": "stop",
-      "ok": 0,
-      "idle": 0,
+      "return": {"ok": 0, "idle": null},
       "reports": "return",
       "quotes": {
         "ok": "void abort_all_transfers();",
-        "idle": "void abort_all_transfers();",
+        "idle": "",
         "reports": "If a transfer is aborted, its callback will not be called at all. ... Clear the queue of transfers and abort any on-going transfer."
       }
     }
   ],
-  "whole": ["SPI_EVENT_COMPLETE"],
-  "cut": ["SPI_EVENT_ERROR", "SPI_EVENT_RX_OVERFLOW"],
-  "taken": null,
-  "flushed": null,
-  "capacity": 3,
+  "notifications": {
+    "whole": ["SPI_EVENT_COMPLETE"],
+    "cut": ["SPI_EVENT_ERROR", "SPI_EVENT_RX_OVERFLOW"],
+    "taken": null,
+    "flushed": null
+  },
+  "capacity": 2,
   "quotes": {
-    "whole": "Indicates that the transfer completed successfully. ... #define SPI_EVENT_COMPLETE",
-    "cut": "Indicates that some kind of error occurred when starting the transfer. ... #define SPI_EVENT_ERROR ... Indicates an Rx overflow ... #define SPI_EVENT_RX_OVERFLOW ... checks for transfer termination conditions, such as buffer overflows or transfer complete",
-    "capacity": "The transaction queue size defaults to 2 on most devices ... Abort the on-going SPI transfer, if any, and continue with transfers in the queue, if any."
+    "whole": "Indicates that the transfer completed successfully. ... SPI_EVENT_COMPLETE",
+    "cut": "Indicates that some kind of error occurred when starting the transfer. ... SPI_EVENT_ERROR ... Indicates an Rx overflow ... data was lost. ... SPI_EVENT_RX_OVERFLOW ... transfer termination conditions, such as buffer overflows",
+    "taken": "",
+    "flushed": "",
+    "capacity": "The transaction queue size defaults to 2 on most devices"
   }
 }
+```

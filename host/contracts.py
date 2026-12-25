@@ -85,11 +85,11 @@ def documentation(path: str) -> str:
 
 
 def prompt(driver: str) -> str:
-    """The whole input for the language model that writes the contract: the task,
-    the calls of the driver that it is about, and the documentation."""
+    """The whole input for the language model that writes the contract: the task
+    with the structure of a contract, the calls of the driver, and its documentation."""
     calls = "".join(f"{n}. `{call}`\n" for n, call in enumerate(DRIVERS[driver]["calls"], 1))
     parts = [(f"Documentation: {os.path.basename(path)}", documentation(path)) for path in sources(driver)]
-    return (read(os.path.join(FOLDER, "prompt.md")) + "\n# Calls\n\n" + calls +
+    return (read(os.path.join(FOLDER, "prompt.md")) + "\n# Calls of this driver\n\n" + calls +
             "".join(block(title, text) for title, text in parts))
 
 
@@ -134,23 +134,26 @@ def places(driver: str, quotation: str, name: str = "") -> list[str | None]:
     return result
 
 
-FIELDS = {"start": ("ok", "full"), "stop": ("ok", "idle", "reports"), "query": ("busy", "idle")}
-
+RETURNS = {"start": ("ok", "full"), "stop": ("ok", "idle"), "query": ("busy", "idle")}
+"""The fields of `return` in a call of each type."""
 
 NAME = re.compile(r"([A-Za-z_][\w:.]*)(?: (?:==|!=|<|>|&) -?(?:0[xX][0-9A-Fa-f]+|\d+))?")
-"""A notification in a contract: its identifier in the documentation, and, if one
-callback tells different things, the condition on the number that it passes."""
+"""A notification in a contract: its identifier or its word in the documentation,
+and, if one callback tells different things, the condition on the number that it
+passes."""
 
 
 def faults(driver: str, answer: dict) -> list[str]:
-    """What is wrong with the form or with the quotations of an answer."""
+    """What is wrong with the form or with the quotations of an answer (docs/contract.md)."""
     bad, wanted = [], DRIVERS[driver]["calls"]
-    if [call["name"] for call in answer["calls"]] != wanted:
-        bad.append(f"calls {[call['name'] for call in answer['calls']]}, the driver has {wanted}")
+    if [call["call"] for call in answer["calls"]] != wanted:
+        bad.append(f"calls {[call['call'] for call in answer['calls']]}, the driver has {wanted}")
     text = "\n".join(documentation(path) for path in sources(driver))
-    told = []
+    notifications, told = answer["notifications"], []
+    if sorted(notifications) != sorted(MEANINGS):
+        bad.append(f"notifications has {sorted(notifications)}")
     for meaning in MEANINGS:
-        names = answer.get(meaning)
+        names = notifications.get(meaning)
         if names is not None and not (isinstance(names, list) and names and all(isinstance(name, str) for name in names)):
             bad.append(f"{meaning} is {names!r}, no list of names")
         else:
@@ -163,10 +166,20 @@ def faults(driver: str, answer: dict) -> list[str]:
             bad.append(f"notification {name}: {match[1]} is not in the documentation")
         elif told.count(name) > 1:
             bad.append(f"notification {name}: given twice")
-    parts = [(call["name"], call, FIELDS[call["type"]]) for call in answer["calls"]]
-    for name, part, fields in [*parts, ("contract", answer, (*MEANINGS, "capacity"))]:
-        for field in fields:
-            value, quotation = part.get(field), part["quotes"].get(field)
+    parts = []
+    for call in answer["calls"]:
+        fields = RETURNS[call["type"]]
+        if sorted(call["return"]) != sorted(fields):
+            bad.append(f"{call['call']}: return has {sorted(call['return'])}")
+        values = {field: call["return"].get(field) for field in fields}
+        if call["type"] == "stop":
+            values["reports"] = call.get("reports")
+        parts.append((call["call"], values, call["quotes"]))
+    parts.append(("contract", {**{meaning: notifications.get(meaning) for meaning in MEANINGS},
+                               "capacity": answer.get("capacity")}, answer["quotes"]))
+    for name, values, quotes in parts:
+        for field, value in values.items():
+            quotation = quotes.get(field) or None                # an empty quotation is none
             if field == "ok" and value is None:
                 bad.append(f"{name}: ok is needed")
             if field == "reports" and value not in (None, "request", "stop", "return"):
