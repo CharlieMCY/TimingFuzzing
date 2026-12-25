@@ -73,5 +73,5 @@ For the first end e of each request r, and for each notification n whose `name` 
 | Case | Check | Result |
 |---|---|---|
 | The target board has not answered | `calls` is `null` | `no reply`, and none of the three questions is asked |
-| A notification is lost | `lost != 0` | No verdict |
+| The round has more notifications than the record holds | `lost != 0` | `notifications lost`, and none of the three questions is asked |
 | The record has no data of the line | `wire` is `null` | 1 is not asked; in A and B, `e.time` stands for `w.end` |

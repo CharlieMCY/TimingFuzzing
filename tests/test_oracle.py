@@ -141,7 +141,7 @@ def test_a_round_without_a_reply_or_with_lost_notifications():
     silent = record([TX8])
     silent.update(calls=None, notifications=None, lost=None)
     assert judge(silent, UART) == ["no reply"]
-    assert judge(record([TX8], [("DONE", 8200, 0, 8)], sent(0, 8, 100), lost=2), UART) is None
+    assert judge(record([TX8], [("DONE", 8200, 0, 8)], sent(0, 8, 100), lost=2), UART) == ["notifications lost"]
 
 
 def test_a_call_that_was_not_made_says_nothing():

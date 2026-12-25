@@ -308,9 +308,10 @@ def orders(calls: list[Call]):
         yield sorted(order, key=lambda c: c.begin)
 
 
-def judge(record: dict, contract: dict) -> list[str] | None:
-    """The broken promises of a round; an empty list: it conforms. None: the
-    record does not hold all notifications of the round, and there is no verdict.
+def judge(record: dict, contract: dict) -> list[str]:
+    """The broken promises of a round; an empty list: it conforms. A round
+    without a reply, or with more notifications than the record holds, has that
+    as its one result.
 
     There can be more than one course of events to try: for each way in which a
     stop can tell the end, where the contract leaves that open, and for each
@@ -320,7 +321,7 @@ def judge(record: dict, contract: dict) -> list[str] | None:
     if record["calls"] is None:
         return ["no reply"]
     if record["lost"]:
-        return None
+        return ["notifications lost"]
     best = None
     for reading in readings(contract):
         for order in orders(calls_of(record, reading)):
@@ -336,7 +337,7 @@ def judge(record: dict, contract: dict) -> list[str] | None:
 def main() -> None:
     record, contract = (json.load(open(path, encoding="utf-8")) for path in sys.argv[1:3])
     bad = judge(record, contract)
-    print("no verdict: the record does not hold all notifications" if bad is None else "\n".join(bad) or "conforms")
+    print("\n".join(bad) or "conforms")
     sys.exit(bool(bad))
 
 
