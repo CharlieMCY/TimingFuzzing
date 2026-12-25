@@ -32,7 +32,7 @@ The record of one run of a test case on the two boards. It has one form for all 
     ...
   ],
   "lost": null | integer,
-  "units": null | [
+  "line": null | [
     {
       "begin":  number,
       "end":    null | number,
@@ -78,11 +78,11 @@ The record of one run of a test case on the two boards. It has one form for all 
 | `amount` | Number of data units that the notification reports. `null`: it reports none |
 | `lost` | Number of notifications of the round that are not in `notifications`. `null`: the target board did not answer |
 
-## Data units
+## The line
 
 | Field | Content |
 |---|---|
-| `units` | One entry for each data unit that the observer board sees on the output of the driver. `null`: the round has no capture that can be read |
+| `line` | What the observer board sees on the output of the driver: one entry for each data unit on the line. `null`: the round has no capture that can be read |
 | `begin`, `end` | When the unit was on the line. `end` is `null` for a unit that never ended |
 | `margin` | By how much the two times can be off |
-| `data` | The data that the unit shows, as in `data` of a call. `null`: the output carries no data, or the unit is damaged |
+| `data` | The data that is on the line in this unit, written as in `data` of a call. `null`: the output carries no data, or the unit is damaged |
