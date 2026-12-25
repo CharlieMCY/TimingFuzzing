@@ -112,6 +112,11 @@ int adapter_speed(uint32_t hz)
 	return speed_result;
 }
 
+void adapter_round(void)
+{
+	note("round %u\n", calls, 0, 0, 0);
+}
+
 unsigned board_rx(uint8_t *byte)
 {
 	if (*input == '\0') {

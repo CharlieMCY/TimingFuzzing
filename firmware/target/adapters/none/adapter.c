@@ -26,5 +26,9 @@ int adapter_speed(uint32_t hz)
 	return 0;
 }
 
+void adapter_round(void)
+{
+}
+
 const adapter_call adapter_calls[] = { pass };
 const unsigned adapter_call_count = sizeof(adapter_calls) / sizeof(adapter_calls[0]);

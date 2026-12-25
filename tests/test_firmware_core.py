@@ -81,7 +81,7 @@ def test_calls_of_the_main_program_come_at_their_gaps_with_their_data(lib):
     calls, notes, lost = core.round("0:8:17:100:0:0,1:0:0:300:0:0,0:256:255:40:0:0")
     assert (notes, lost) == ([], 0) and [call[4:] for call in calls] == [[0, 0]] * 3
     assert core.log("call") == [[8, 17, 17, 0], [0, 0, 0, 0], [256, 255, 255, 0]]
-    assert core.log("speed") == [[1000]]
+    assert core.log("speed") == [[1000]] and core.log("round") == [[0]]             # before the first call
     edges = core.log("edge")
     assert [level for level, _ in edges] == [1, 0] * 3                  # the marker changes at each entry and return
     start = edges[0][1] - calls[0][0]

@@ -229,6 +229,7 @@ void core_note(const char *name, const void *buffer, int32_t amount)
 
 static void run(uint32_t wait)
 {
+	adapter_round();
 	notes = lost = 0;
 	waiting = NOBODY;
 	for (unsigned i = 0; i < steps; i++) {

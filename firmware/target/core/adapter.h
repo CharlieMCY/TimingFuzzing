@@ -28,6 +28,11 @@ extern const unsigned adapter_call_count;
 int adapter_init(void);
 int adapter_speed(uint32_t hz);
 
+/* The core calls it before every round: the adapter clears what it keeps of
+ * the round before.
+ */
+void adapter_round(void);
+
 /* The adapter passes on each notification of the driver that the contract
  * names. `name`: its name in the contract, a string that stays where it is;
  * `data`: the buffer of the request that the notification names, or 0;
