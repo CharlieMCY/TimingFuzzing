@@ -67,13 +67,7 @@ The resting level of each line of a signal is in `REST` of [host/wire.py](../hos
 | `laps` | One | The same reading, for a timer whose counter goes round and whose line is high while the counter is not 0: the line falls for one clock when the driver sets the counter back after it has started it, and again when the time has run out; then the counter counts on until the driver switches it off. A request so has up to three highs |
 | `halves` | One | A pulse and the pause after it, `unit` clocks in all: the line is set at the begin of each data unit and cleared in its middle. The falling edge counts the unit, so a unit shows also when the line was left high before it |
 
-The units of the first four carry the data of the request and so name it. The units of `during`, `laps` and `halves` carry none, so their time tells whose they are (`put` in [host/rounds.py](../host/rounds.py)):
-
-| `code` | A unit is | It belongs to |
-|---|---|---|
-| `halves` | One data unit | The oldest accepted request that still lacks a unit, and that no stop has ended before |
-| `during` | All the time in which the device works on a request | The last request accepted before it. It stands for as many data units as this time has room for, by the shortest duration of the contract, counted from the entry of the call |
-| `laps` | One of up to three highs of a request | The last request accepted before it. Of the highs of one request the second is all the time in which the device works on it, or the only one; it is read as a unit of `during`, and the others are left out |
+The units of the first four show the data that is on the line. The units of `during`, `laps` and `halves` show only their time. To which request a unit belongs is part of the course of a round ([method.md](method.md#the-course-of-a-round)).
 
 Another kind of output is one more decoder in `DECODERS`, with the resting levels of its lines in `REST`, its form in `FORMS` if its units carry no data, and a `signal` entry that names it.
 

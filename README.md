@@ -5,14 +5,15 @@ This tool finds timing problems in asynchronous STM32 peripheral drivers: a call
 | Part | Place |
 |---|---|
 | Method: state coverage, boundary mutation and oracle. The same for every driver | [host/method.py](host/method.py), described in [docs/method.md](docs/method.md) |
-| Hardware record: the capture of the observer board and its decoders | [firmware/observer](firmware/observer), [host/wire.py](host/wire.py), described in [docs/observer.md](docs/observer.md) |
+| Test case and record of a round. The same form for every driver | [docs/records.md](docs/records.md) |
+| Observer board: the capture, and the decoders that read the data units of the record from it | [firmware/observer](firmware/observer), [host/wire.py](host/wire.py), described in [docs/observer.md](docs/observer.md) |
 | Firmware core of the target. The same for every driver | [firmware/target/core](firmware/target/core) |
 | Adapter: the calls and callbacks of one driver, in C, or in C++ for Mbed OS | [firmware/target/adapters](firmware/target/adapters) |
-| Contract: what the documentation of one driver promises, written by a language model | [contracts](contracts) |
+| Contract: what the values of a record mean for one driver, by its documentation, written by a language model | [contracts](contracts) |
 
 Five methods run on the same bench and differ in what they know about the hardware and in how they use it (Section 4). The state of the reference bench is in [docs/bench.md](docs/bench.md).
 
-State on 2026-12-24: the sources are the heads of the upstream repositories (Section 2.1), and all firmware is built with one compiler (Section 1.4). The minimal programs of Section 5.4 are built and run on these sources. The bench firmware, the adapters and the contracts are not yet brought to them, and no comparison is recorded.
+State on 2026-12-24: the sources are the heads of the upstream repositories (Section 2.1), and all firmware is built with one compiler (Section 1.4). The minimal programs of Section 5.4 are built and run on these sources. The contracts are written from them (Section 3.4). The bench firmware and the adapters are not yet brought to them, and no comparison is recorded.
 
 ## 1. Platform, installation and wiring
 
@@ -276,7 +277,7 @@ If the capture tests fail, check the wires one by one: [docs/observer.md](docs/o
 
 ### 3.1 Structure
 
-The contract of a driver is the file `contracts/<driver>.json`. It holds what the method needs to know about the driver, and nothing about the inside of the driver or about known problems. This is `contracts/zephyr-uart-tx.json`:
+The contract of a driver is the file `contracts/<driver>.json`. It holds what the values of a record mean for this driver ([docs/records.md](docs/records.md)), by its documentation. This is `contracts/zephyr-uart-tx.json`:
 
 ```json
 {
@@ -317,24 +318,24 @@ The contract of a driver is the file `contracts/<driver>.json`. It holds what th
 }
 ```
 
-The oracle asks three questions ([docs/method.md](docs/method.md#oracle)): is every data unit on the line the data of an accepted request, and is it all there (1); is what the driver says true for the device at that time (2); does the driver tell the end of every accepted request exactly once (3). The contract gives every return value and every callback its meaning for them.
+Each field gives the meaning of a value of the record at one stage of the life of a request ([docs/method.md](docs/method.md#the-life-of-a-request)): a call is accepted (1), its data goes onto the line (2), it ends (3), and the driver tells the caller (4).
 
-| Field | Meaning | Needed for |
+| Field | Meaning | Stage |
 |---|---|---|
-| `calls` | The calls of the driver, as `contracts/drivers.json` lists them | Test cases |
-| `type` | `start`: the call opens a request, for example a transfer. `stop`: it ends the open requests early. `query`: it asks whether a request is open | Test cases, questions 1 to 3 |
-| `ok` | Return value that accepts the call | Questions 1 to 3 |
-| `full` | Start: return value when no more request fits | Question 2 |
-| `busy` | Query: return value that says that a request is open | Question 2 |
-| `idle` | Stop: return value when no request is open. Query: return value that says the same | Question 2 |
-| `capacity` | Number of requests that can be open at the same time | Question 2 |
-| `reports` | Stop: what tells the caller that the requests have ended. `request`: one callback for each open request. `stop`: one callback for each stop. `return`: the return of the call | Questions 1 to 3 |
-| `whole`, `cut` | Notifications that mean "all data was transferred" and "ended early", each by its name in the documentation | Questions 2 and 3, state coverage |
-| `taken` | Notifications that mean "the driver has taken all data of the request": the caller may go on, and the data may still be on its way out of the device. `null` if there is none | Questions 1 and 2 |
-| `flushed` | Notifications that mean "the device has transferred everything it was given". They end no request. `null` if there is none | Questions 2 and 3 |
-| `quotes` | The text of the documentation that states each value | Audit (Section 5.3) |
+| `calls` | The calls of the driver, as `contracts/drivers.json` lists them | All |
+| `type` | `start`: the call opens a request, for example a transfer. `stop`: it ends the open requests early. `query`: it asks whether a request is open | 1 and 3 |
+| `ok` | Return value that accepts the call | 1 and 3 |
+| `full` | Start: return value when no more request fits | 1 |
+| `capacity` | Number of requests that can be open at the same time | 1 |
+| `idle` | Stop: return value when no request is open. Query: return value that says the same | 3 |
+| `busy` | Query: return value that says that a request is open | Between 1 and 4 |
+| `reports` | Stop: what tells the caller that the requests have ended. `request`: one notification for each open request. `stop`: one notification for each stop. `return`: the return of the call | 3 and 4 |
+| `whole`, `cut` | Notifications that mean "all data was transferred" and "ended early", each by its name in the documentation | 4 |
+| `taken` | Notifications that mean "the driver has taken all data of the request": the caller may go on, and the data may still be on its way out of the device. `null` if there is none | 4 |
+| `flushed` | Notifications that mean "the device has transferred everything it was given". They end no request. `null` if there is none | 4 |
+| `quotes` | The text of the documentation that states each value | |
 
-`null` means that the documentation leaves the value open. The oracle then judges nothing that needs it: with `full` `null` an accepted start is never wrong, with `idle` `null` an accepted stop; with `capacity` `null` only a start that is refused while no request is in work; with `reports` `null` it tries the three values. The adapter passes on only callbacks that end a request, so a letter that stands in none of `whole`, `taken` and `flushed` counts as an early end, also when `cut` is `null`.
+`null` means that the documentation leaves the value open. The oracle then judges nothing that needs it: with `full` `null` an accepted start is never wrong, with `idle` `null` an accepted stop; with `capacity` `null` only a start that is refused while no request is in work; with `reports` `null` it tries the three values. A notification that stands in none of `whole`, `taken` and `flushed` counts as an early end, also when `cut` is `null`.
 
 [contracts/drivers.json](contracts/drivers.json) records for each driver the calls that are tested (`calls`) and where its documentation is (`documentation`): the files that the language model reads, below `$WS`.
 
@@ -549,15 +550,15 @@ python -m host.report runs/comparison
 
 Finished logs are kept, so the same command continues after a stop. If a campaign stops with `the serial bridge took no data`, unplug the Pandora, plug it in and start the same command again.
 
-### 4.4 Test range
+### 4.4 Parameters of the test cases
 
-[configs/bench.json](configs/bench.json) has one entry for each driver: what the bench tests of it, and how it reads its output.
+[configs/bench.json](configs/bench.json) has one entry for each driver: the parameters of its test cases ([docs/records.md](docs/records.md#test-case)), and how its output is read.
 
 | Field | Meaning |
 |---|---|
 | `speeds` | Clock rates to test, in Hz |
 | `most` | Largest request to test, in data units |
-| `clocks` | Shortest duration of a request in clocks: fixed part, part for each data unit. `why` says where it comes from |
+| `clocks` | Length of a request on the line in clocks: the clocks before its first data unit, and the clocks of each data unit. `why` says where it comes from |
 | `signal` | How to read the output of the driver in the capture of the observer: `code` names the decoder, `lines` the observer channels of its lines (channel 1 if left out), the other values are options of the decoder ([docs/observer.md](docs/observer.md#from-the-capture-to-data-units)) |
 
 ## 5. Results and audit
@@ -581,8 +582,8 @@ Every other line is one round:
 | `by` | How the case was made: `new` (random), `time` (time mutation), `change` (random mutation), `sequence` (sequence mutation), `retest` (one of the three repeats of the first round with each set of broken promises) |
 | `speed` | Clock rate of the peripheral in Hz |
 | `steps` | The calls: index in `calls` of the contract, size in data units, gap after the return of the call before in CPU cycles of 12.5 ns, and the cycles at the end of the gap with interrupts masked, 0 for none. -1 in their place: the call is made in the next callback, and the gap counts from there. The last call is one more request long after the others |
-| `reply` | Software record: the raw `R` line of the target ([docs/protocol.md](docs/protocol.md#r-line)), `null` if the firmware no longer answers |
-| `wire` | Hardware record: the capture of the observer. `hz`: ticks of its timer in one second. `channels`: for the marker and for each channel that the signal uses, the flags, the level at the start, the level at the stop and the edges, as in the `D` line ([docs/protocol.md](docs/protocol.md#d-line)); `null` for a channel that was not captured. `null` in a round without a reply, and in the rounds of `random` and `theoretical`, which do not use the observer |
+| `reply` | The raw `R` line of the target, from which the calls and the notifications of the record are read ([docs/protocol.md](docs/protocol.md#r-line)), `null` if the firmware no longer answers |
+| `wire` | The capture of the observer, from which the data units of the record are read. `hz`: ticks of its timer in one second. `channels`: for the marker and for each channel that the signal uses, the flags, the level at the start, the level at the stop and the edges, as in the `D` line ([docs/protocol.md](docs/protocol.md#d-line)); `null` for a channel that was not captured. `null` in a round without a reply, and in the rounds of `random` and `theoretical`, which do not use the observer |
 
 ### 5.2 Report
 
@@ -595,7 +596,7 @@ Every other line is one round:
 | Column | Meaning |
 |---|---|
 | Rounds | All rounds of the build and method, over all seeds |
-| No evidence | Rounds that the method cannot judge: no usable capture, or a software record without all notifications. They are in Rounds and in no other column; the reasons follow the tables |
+| No evidence | Rounds that the method cannot judge: no usable capture, or a record without all notifications. They are in Rounds and in no other column; the reasons follow the tables |
 | Alarms | Rounds in which the method reports a broken promise, or the firmware no longer answers |
 | States | State combinations that the method reached, each method counting by its own evidence. By the reports alone the data of a request moves until its end is told and has ended after it, so of the nine cells ([docs/method.md](docs/method.md#state-coverage)) only S4, S8 and S9 are reached |
 | First | For each seed the number of the first round with an alarm, `-` without one |
@@ -626,11 +627,11 @@ python -m host.audit runs/first/hal-usart-tx-head.full.1.jsonl
 python -m host.audit runs/first/hal-usart-tx-head.full.1.jsonl 40
 ```
 
-The output is a timeline of both records in CPU cycles, then the verdicts, then the adapter and the contract with the place of each quotation:
+The output is a timeline of the record in CPU cycles, then the verdicts, then the adapter and the contract with the place of each quotation:
 
 | Line | From |
 |---|---|
-| `2  HAL_USART_Transmit_DMA, 46 units`, `2  returns 0`, `notification C` | Software record of the target |
+| `2  HAL_USART_Transmit_DMA, 46 units`, `2  returns 0`, `notification C` | Calls and notifications of the record |
 | `line: data unit 1 of call 2 begins`, `line: data unit 46 of call 2 ends`, `line: data unit of no request begins` | Capture of the observer. Data units that follow each other in a request are one entry |
 | `computed: data of call 2 complete at the earliest` | Clock rate and size |
 | `-> by the reports: ...`, `-> by the model: ...`, `-> by the capture: ...` | The broken promises by each source of evidence |
@@ -694,8 +695,8 @@ A program is its folder: `main.c` or `main.cpp` and the application files of its
    - An adapter of another framework is named `<framework>-<driver>`. The framework has a folder `firmware/target/stacks/<framework>` with its `build.sh`, which takes the arguments of `firmware/target/build.sh` and writes `$OUT/<driver>-<version>/image.hex`, with the settings of the framework for this board and with the code that starts the framework before the bench core. The bench core is compiled as it is. A header that the adapters of the framework share is named in `SHARED` of `host/contracts.py`.
    - Files beside the adapter: NuttX `board.c`, what the board code of NuttX does for the driver, and `defconfig`, the options of NuttX that the driver needs; RIOT `modules.mk`, the modules of RIOT that the driver needs; RT-Thread, if needed, `rtconfig.h` with more options. An adapter of Mbed OS is `adapter.cpp`. A new CMSIS-Driver needs its case in `stacks/cmsis/build.sh` and its settings in `stacks/cmsis/cfg/<driver>`.
 2. **Sources.** A driver from another repository needs a line in `firmware/sources.sh`.
-3. **Calls, documentation, test range and signal.** Add the calls and the documentation files of the driver to `contracts/drivers.json` (Section 3.2) and the driver to `configs/bench.json` (Section 4.4). Its `signal` entry names the decoder of its output and the observer channels of its lines. An output that no decoder reads needs a new decoder in `host/wire.py` ([docs/observer.md](docs/observer.md#from-the-capture-to-data-units)). Put its lines on pins that a wire of Section 1.2 already reaches; a line that rests low cannot go to channel 3 or 4.
-4. **Adapter and build.** Generate the adapter (Section 3.5), then `firmware/target/build.sh <driver> <version>`.
-5. **Contract.** Generate and check it (Section 3.4).
+3. **Calls, documentation, parameters and signal.** Add the calls and the documentation files of the driver to `contracts/drivers.json` (Section 3.2) and the driver to `configs/bench.json` (Section 4.4). Its `signal` entry names the decoder of its output and the observer channels of its lines. An output that no decoder reads needs a new decoder in `host/wire.py` ([docs/observer.md](docs/observer.md#from-the-capture-to-data-units)). Put its lines on pins that a wire of Section 1.2 already reaches; a line that rests low cannot go to channel 3 or 4.
+4. **Contract.** Generate and check it (Section 3.4).
+5. **Adapter and build.** Generate the adapter (Section 3.5), then `firmware/target/build.sh <driver> <version>`.
 6. **Comparison and audit.** Sections 4.1 and 5.
 7. **Records.** Add the driver to Section 2.2, its images to `firmware/images` with a line in `build.sh` there and in `configs/target.sha256`. `python -m pytest -q tests` checks the adapter, the entry in `contracts/drivers.json`, the contract, the row in Section 2.2, the image and its checksum.

@@ -14,7 +14,7 @@ The question is how the running feedback of the real hardware can guide testing 
 | Internal state of the driver | What the driver believes the peripheral does | Not available from outside |
 | External behaviour of the driver | Return values of the API and callback events | The target board records them with their times |
 
-The software record does not show the hardware state. In the three rounds of this example it is the same: the driver takes one request at a time, request A is accepted, and a second start B, made from 710 µs to 715 µs, is accepted too.
+What the driver says does not show the hardware state. In the three rounds of this example it is the same: the driver takes one request at a time, request A is accepted, and a second start B, made from 710 µs to 715 µs, is accepted too.
 
 | A ends on the line at | Hardware state during call B | Verdict |
 |---|---|---|
@@ -31,31 +31,80 @@ Only the measured end of A tells the three apart.
 | Reference manual of the chip, specification of the communication protocol | How to tell the hardware state from physical signals and hardware events | A decoder, chosen by the `signal` entry of the driver |
 | API documentation of the driver | Which behaviour the driver must show in each operating state | The contract of the driver |
 
-## One round and its evidence
+## The life of a request
 
-A test case is a clock rate of the peripheral (for a UART the baud rate) and 2 to 8 calls. A call starts a request, stops the open ones, or asks the driver whether one is open. It has a size if it is a start, a gap to the call before, and a place: the main program, the main program with interrupts masked, or a callback of the driver. One run of a case on the boards is a round. It leaves two records, the second only for the methods that use the observer:
+Every driver is described in the same terms. A request is the work that the driver does after a call has returned:
 
-| Record | Board | Content |
+1. A call is accepted. The request is open.
+2. Its data goes onto the line in order, one data unit after the other.
+3. It ends: all of its data is on the line, or a stop ends it early.
+4. The driver tells the caller.
+
+## Test case, record, contract and oracle
+
+| | Says | Comes from | One for each driver |
+|---|---|---|---|
+| Test case | What the bench asks of the driver | The method | No, one form for all |
+| Record | What the boards observed | The target board and the observer board | No, one form for all |
+| Contract | What the values of the record mean | The documentation of the driver | Yes |
+| Oracle | Whether what happened is allowed | Fixed rules on the three above | No |
+
+A test case and a record hold no meaning, a contract holds nothing of a round, and the oracle holds no word of a driver. The forms of the test case and of the record are in [records.md](records.md), that of the contract in README Section 3.1.
+
+Each stage of the life of a request has its facts in the record and their meaning in the contract:
+
+| Stage | Record | Contract |
 |---|---|---|
-| Software | Target | The time before each call and after its return, each return value, each callback with its time |
-| Hardware | Observer | Every edge of the output of the driver, and every edge of a marker that changes at the entry and at the return of each call |
+| 1. Accepted | The call, its times and its return value | Which call is a start; which return value accepts it and which says that no more request fits; how many requests fit |
+| 2. Data on the line | The data units with their times and their values | Nothing |
+| 3. Ended | The call, its times and its return value | Which call is a stop; which return value accepts it and which says that no request was open; how the caller learns of the end |
+| 4. Told | The notification with its time, its request and its amount | Which notification means complete, cut short, taken or flushed |
+| Asked in between | The call, its times and its return value | Which call is a query; which return value says busy and which idle |
 
-What the device does with each request follows from the hardware record in four steps:
+## One round
+
+A test case is a clock rate of the peripheral (for a UART the baud rate) and 2 to 8 calls. A call starts a request, stops the open ones, or asks the driver whether one is open. It has a size if it is a start, a gap to the call before, and a place: the main program, the main program with interrupts masked, or a callback of the driver. One run of a case on the boards is a round. Its record has two sides, the second only for the methods that use the observer:
+
+| Side | Board | Content |
+|---|---|---|
+| What the driver said | Target | The time before each call and after its return, each return value, each notification with its time |
+| What the device did | Observer | Each data unit on the output of the driver with its begin, its end and the data that it shows |
+
+The data units come from the capture of the observer in three steps:
 
 | Step | How |
 |---|---|
 | One time for both boards | The marker changes its level next to the moment at which the target notes the time of an entry or of a return; no interrupt runs between an edge and its note. These edges tie the timer of the observer to the cycle counter of the target, in every round |
 | Data units | The decoder turns the edges of the output into data units with a begin and an end. For a UART a unit is one frame: start bit, 8 data bits, stop bit |
-| Request of each unit | The target fills the buffer of each request with values that name the place in the buffer, and two in a row the call. A unit on the line therefore names its request. Where the output carries no data, as the pulses of a timer, the time of a unit tells whose it is ([observer.md](observer.md)) |
 | Margin | Every time of the line has a margin: what it can be off by. Next to a marker edge, where a call meets the hardware, it is 20 CPU cycles (0.25 µs) for the end of a UART frame: two ticks of the observer's timer, the cycles between a marker edge and the note of its time, and what the decoder computes from the nominal clock rate. The two boards run from separate oscillators, so the margin grows by 0.1 % of the distance to the nearest marker edge; for an end that the decoder computes, the distance counts from the begin of its data unit |
+
+## The course of a round
+
+The test case, the record and the contract together give the course of the round: what happened to each request. The three parts of the method below all work on it.
+
+| Fact of the course | From |
+|---|---|
+| A start or a stop is accepted | Its return value in the record is the `ok` of the contract |
+| A request has ended | The first notification that names it; one that names no request ends the oldest open one. The return of an accepted stop ends the open requests if its `reports` is `return` |
+| The request and the place of a data unit | Below |
+
+A data unit on a bus shows a value. Each request of the test case has its own values in its buffer, so the value names a place in a request, and two values in a row name the request. The unit belongs to the request that waits for just this place. A unit that was on the line while an accepted stop was at work can be cut and then show any value: it belongs to a request only if that request waits for it.
+
+A data unit on an output without data shows only its time:
+
+| Output | A unit is | It belongs to |
+|---|---|---|
+| A pulse for each data unit (`halves`) | One data unit | The oldest accepted request that still lacks a unit, and that no stop has ended before |
+| A level while the device works (`during`) | All the time in which the device works on a request | The last request accepted before it. It stands for as many data units as its time has room for, by the length of a data unit of the test case, counted from the entry of the call |
+| A level of a counter that goes round (`laps`) | One of up to three highs of a request | The last request accepted before it. Of the highs of one request the second is all the time in which the device works on it, or the only one; the others are left out |
 
 Each request then has three key moments:
 
 | Key moment | From |
 |---|---|
-| Its data begins on the line | Hardware record |
-| Its data ends on the line | Hardware record |
-| The driver tells its end: a callback that says "complete", one that says "cut short", or the return of a stop whose return tells it | Software record |
+| Its data begins on the line | Data units of the record |
+| Its data ends on the line | Data units of the record |
+| The driver tells its end: a callback that says "complete", one that says "cut short", or the return of a stop whose return tells it | Notifications and calls of the record |
 
 ## Three parts
 
@@ -63,7 +112,7 @@ Each request then has three key moments:
 |---|---|
 | State coverage | Where did a call meet an earlier request? |
 | Boundary mutation | When does the next call come? |
-| Oracle | Do the two records of a round tell one course of events that the documentation allows? |
+| Oracle | Do both sides of the record tell one course of events that the documentation allows? |
 
 The parts do not depend on each other. State coverage says where a test has been, not whether the driver was right there: that is the oracle's part alone.
 
@@ -109,9 +158,9 @@ The next case is a mutation of a saved case, chosen at random. Three mutations h
 | Sequence | Adds, removes or replaces a call |
 
 ```text
-8 first cases ──> saved cases ──> choose one ──> mutate ──> round on the boards ──> both records ──> oracle
-                       ^                                                                                │
-                       └───────────── new state combination, or new set of broken promises ─────────────┘
+8 first cases ──> saved cases ──> choose one ──> mutate ──> round on the boards ──> record ──> oracle
+                       ^                                                                          │
+                       └────────── new state combination, or new set of broken promises ──────────┘
 ```
 
 A measured key moment is used only where the moved call cannot have changed it. A stop ends a request early. For the stop itself, and for a call before it, the end of that request is therefore taken as if nothing had stopped it: the measured begin of its data and the computed time of its size.
@@ -136,26 +185,17 @@ A case in which the oracle finds a broken promise is listed apart, whether its s
 
 ## Oracle
 
-A round has two records: what the device did, and what the driver said. The oracle asks whether both tell the same course of events, and whether the documentation allows it. If there is no such course, it reports the round.
-
-For every driver the course of events is the life of a request:
-
-1. A call is accepted. The request is open.
-2. Its data goes onto the line in order, one data unit after the other.
-3. It ends: all of its data is on the line, or a stop ends it early.
-4. The driver tells the caller.
+The record of a round has two sides: what the device did, and what the driver said. The oracle asks whether both tell the same course of events, and whether the documentation allows it. If there is no such course, it reports the round.
 
 ```text
-hardware record ─────────────> what each request did on the line ─┐
-                                                                  ├─> one course of events fits both: conforms
-return values and callbacks ─> what the driver said ──────────────┘   none does: alarm
-                     ^
-contract ────────────┘ the meaning of each return value and callback
+test case ──┐
+record ─────┼──> course of the round ──> three questions ──> conforms, or the broken promises
+contract ───┘
 ```
 
 Three questions follow. The name of a broken promise begins with its question:
 
-| Question | Name | Needs the hardware record |
+| Question | Name | Needs the data units |
 |---|---|---|
 | 1. Is every data unit on the line the data of an accepted request, and is it all there? | `line` | Yes |
 | 2. Is what the driver says true for the device at that time? | `said` | Yes |
@@ -227,7 +267,7 @@ The documentation does not say everything, and then there is no verdict:
 
 | Open | Consequence |
 |---|---|
-| A call that the documentation forbids at that moment, or of which it does not say what it does, such as a start while a timer runs | The adapter does not make it and returns -1000. The driver has said nothing |
+| A call that the documentation forbids at that moment, or of which it does not say what it does, such as a start while a timer runs | The adapter does not make it. The driver has said nothing |
 | What a stop does to the data unit that is on the line at that moment | It may be damaged, and an amount may count it or not |
 | What a stop does to data that the driver has reported as taken | It may be missing |
 | A value that is `null` in the contract | Nothing that needs it is judged. Without the return value of a refusal (`full`, or `idle` of a stop) an accepted call is never wrong. With `capacity` `null` an accepted start is never wrong, and a refused one only if no request is in work. If `reports` is `null`, the oracle tries its three readings, and one that fits is enough |
@@ -251,7 +291,7 @@ The three parts need to know what the device does with each request. Each method
 | State and Full | The placing of calls by key moments |
 | Theoretical and Full | Computed against measured, in placing and in judging; and saved cases |
 
-The computed timing is this: a request begins with its call and takes the shortest time that `clocks` gives for its size, a fixed number of clock periods and a number for each data unit; after an accepted stop the data unit that has begun completes, and no more follow. The device makes a clock from a whole number of CPU cycles, so a computed time can be off by half a cycle for each clock: 0.5 µs for 8 bytes. When during the call the data begins, theory does not say. The Theoretical method draws a random case and places one of its calls next to a computed key moment; for the length of a call it takes that of the last call of the same kind.
+The computed timing is this: a request begins with its call and takes the time that the test case gives for its size, a fixed number of clock periods and a number for each data unit; after an accepted stop the data unit that has begun completes, and no more follow. The device makes a clock from a whole number of CPU cycles, so a computed time can be off by half a cycle for each clock: 0.5 µs for 8 bytes. When during the call the data begins, theory does not say. The Theoretical method draws a random case and places one of its calls next to a computed key moment; for the length of a call it takes that of the last call of the same kind.
 
 No method is judged by the evidence of another one. Whether an alarm is a problem of the driver is decided by the audit below, the same for every method, and the methods are compared by the problems that it confirms:
 
@@ -265,7 +305,7 @@ No method is judged by the evidence of another one. Whether an alarm is a proble
 
 ## Contract
 
-The fields are in README Section 3.1. Each field exists because one of the three questions, or the choice of the test cases, needs it. None describes the inside of a driver or a known problem.
+Each field of a contract gives the meaning of a value of the record at one stage of the life of a request. The fields are in README Section 3.1.
 
 A language model writes the contract. It reads what a caller of the driver can read: the documentation files, and of the source files the comments and declarations without the function bodies. The macros of the headers stay, and so do the bodies inside a C++ class, so some code comes with them (README Section 3.2). It gives a quotation for every value. The contract is used as the model wrote it. Two checks follow:
 
@@ -274,13 +314,11 @@ A language model writes the contract. It reads what a caller of the driver can r
 | `python -m host.contracts check` | A quotation that does not stand in the documentation, a wrong form |
 | Audit of the alarms | A wrong reading of the documentation: its alarms count as false alarms |
 
-The clock rates, the largest size and the shortest duration of a request and the `signal` entry (`configs/bench.json`) come from the format on the line and are no promise of the driver.
-
 ## From an alarm to a problem
 
 | Step | Command or place |
 |---|---|
-| 1. The documentation says what the contract says, and both records of the round show the broken promise | `python -m host.audit` |
+| 1. The documentation says what the contract says, and the record of the round shows the broken promise | `python -m host.audit` |
 | 2. The alarm comes back at the same moments, cycle by cycle | `python -m host.sweep` |
 | 3. A change of the driver alone removes it | One file in `patches` |
 | 4. With all patches of the driver no alarm is left | Campaign on the patched build |
