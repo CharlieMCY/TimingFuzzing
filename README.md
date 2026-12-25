@@ -115,18 +115,18 @@ export TGT_CFG=target/stm32l4x.cfg
 printf 'export TGT=%q\nexport TGT_SN=%q\nexport TGT_CFG=%q\n' "$TGT" "$TGT_SN" "$TGT_CFG" > configs/local.env
 ```
 
-3. Check the connection. `tgt_ocd` runs OpenOCD on the probe:
-
-```bash
-tgt_ocd -c init -c 'reset halt' -c 'flash probe 0' -c 'reset run' -c shutdown    # STM32L49/L4Axx, 512kbytes
-```
-
-4. The tests overwrite the factory firmware. To keep a copy, and to write it back later:
+3. Keep a copy of the factory firmware: every program that is flashed later overwrites it. `tgt_ocd` runs OpenOCD on the probe. The second command writes the copy back:
 
 ```bash
 mkdir -p runs/pandora
 tgt_ocd -c init -c 'reset halt' -c "dump_image {$LAB/runs/pandora/factory-flash.bin} 0x08000000 0x80000" -c 'reset run' -c shutdown
 tgt_ocd -c "program {$LAB/runs/pandora/factory-flash.bin} 0x08000000 verify reset exit"
+```
+
+4. Check the connection:
+
+```bash
+tgt_ocd -c init -c 'reset halt' -c 'flash probe 0' -c 'reset run' -c shutdown    # STM32L49/L4Axx, 512kbytes
 ```
 
 ### 2.4 Connect the observer board
@@ -173,11 +173,11 @@ Every source is the head of its repository as it was read on 2026-12-24 at 05:14
 | Source | Branch | Commit |
 |---|---|---|
 | Zephyr 4.5.99 | main | [zephyrproject-rtos/zephyr at 5a8ad247](https://github.com/zephyrproject-rtos/zephyr/tree/5a8ad247450360f2059e88e2d2542eac74b53c87) |
-| STM32Cube HAL for the STM32L4 as Zephyr ships it | the commit that Zephyr names | [zephyrproject-rtos/hal_stm32 at 33c37c1c](https://github.com/zephyrproject-rtos/hal_stm32/tree/33c37c1c6e7c69ab953c1ad9de764b84c27846a2/stm32cube/stm32l4xx) |
+| STM32Cube HAL as Zephyr ships it, which the drivers of Zephyr are built on | the commit that Zephyr names | [zephyrproject-rtos/hal_stm32 at 33c37c1c](https://github.com/zephyrproject-rtos/hal_stm32/tree/33c37c1c6e7c69ab953c1ad9de764b84c27846a2/stm32cube/stm32l4xx) |
 | picolibc, the C library that Zephyr builds from source | the commit that Zephyr names | [zephyrproject-rtos/picolibc at 01254932](https://github.com/zephyrproject-rtos/picolibc/tree/01254932e8e81085817ed61fd858648584ffe37c) |
 | CMSIS core headers, two modules of Zephyr | the commits that Zephyr names | [zephyrproject-rtos/cmsis at 512cc7e8](https://github.com/zephyrproject-rtos/cmsis/tree/512cc7e895e8491696b61f7ba8066b4a182569b8), [zephyrproject-rtos/CMSIS_6 at 1c1840af](https://github.com/zephyrproject-rtos/CMSIS_6/tree/1c1840af7a7e757d6e2fec3ddb0e5ce0dfcc93c8) |
-| STM32Cube HAL for the STM32L4, ST's own repository, for the CMSIS-Driver | master | [STMicroelectronics/stm32l4xx-hal-driver at a369bff0](https://github.com/STMicroelectronics/stm32l4xx-hal-driver/tree/a369bff07f72ffa7cc06e7ae53f5a1c6519d11de) |
-| CMSIS device files for the STM32L4, for the CMSIS-Driver | master | [STMicroelectronics/cmsis-device-l4 at ca0bfa2b](https://github.com/STMicroelectronics/cmsis-device-l4/tree/ca0bfa2b8b68dc2994b27fba0a10dfd28d086ee1) |
+| STM32Cube HAL for the STM32L4, ST's own repository: the `hal-` drivers, and what the CMSIS-Driver lies on | master | [STMicroelectronics/stm32l4xx-hal-driver at a369bff0](https://github.com/STMicroelectronics/stm32l4xx-hal-driver/tree/a369bff07f72ffa7cc06e7ae53f5a1c6519d11de) |
+| CMSIS device files for the STM32L4, for the `hal-` drivers and the CMSIS-Driver | master | [STMicroelectronics/cmsis-device-l4 at ca0bfa2b](https://github.com/STMicroelectronics/cmsis-device-l4/tree/ca0bfa2b8b68dc2994b27fba0a10dfd28d086ee1) |
 | ChibiOS | master | [ChibiOS/ChibiOS at fd2e59c3](https://github.com/ChibiOS/ChibiOS/tree/fd2e59c34878b1ef93ef5358f11fb5cc830027ff) |
 | CMSIS-Driver for STM32. It lies on ST's HAL above | main | [Open-CMSIS-Pack/CMSIS-Driver_STM32 at bf856305](https://github.com/Open-CMSIS-Pack/CMSIS-Driver_STM32/tree/bf8563054bb169d9c028ad5d8b9259c0056003d4) |
 | CMSIS 6: the interface and its documentation for the CMSIS-Driver | main | [ARM-software/CMSIS_6 at 840f74e1](https://github.com/ARM-software/CMSIS_6/tree/840f74e17d601d0e3836faf2f054accddcd9c855) |
@@ -212,14 +212,14 @@ A driver has the same name everywhere.
 | `zephyr-can-tx` | `can_send`, `can_stop` with `can_start` | [can_stm32_bxcan.c](https://github.com/zephyrproject-rtos/zephyr/blob/5a8ad247450360f2059e88e2d2542eac74b53c87/drivers/can/can_stm32_bxcan.c) | CAN1 in loopback, TX on PB9 |
 | `zephyr-counter` | `counter_set_channel_alarm`, `counter_cancel_channel_alarm` | [counter_stm32_timer.c](https://github.com/zephyrproject-rtos/zephyr/blob/5a8ad247450360f2059e88e2d2542eac74b53c87/drivers/counter/counter_stm32_timer.c) | TIM2, output on PB10 |
 | `zephyr-dma` | `dma_config` with `dma_start`, `dma_stop`, `dma_get_status` | [dma_stm32.c](https://github.com/zephyrproject-rtos/zephyr/blob/5a8ad247450360f2059e88e2d2542eac74b53c87/drivers/dma/dma_stm32.c) | DMA1, memory to the pin PB10 |
-| `hal-uart-tx` | `HAL_UART_Transmit_DMA`, `HAL_UART_AbortTransmit_IT`, `HAL_UART_GetState` | [stm32l4xx_hal_uart.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/33c37c1c6e7c69ab953c1ad9de764b84c27846a2/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_uart.c) | USART3 TX on PB10 |
-| `hal-usart-tx` | `HAL_USART_Transmit_DMA`, `HAL_USART_Abort_IT`, `HAL_USART_GetState` | [stm32l4xx_hal_usart.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/33c37c1c6e7c69ab953c1ad9de764b84c27846a2/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_usart.c) | USART3 TX on PB10 |
-| `hal-irda-tx` | `HAL_IRDA_Transmit_DMA`, `HAL_IRDA_AbortTransmit_IT`, `HAL_IRDA_GetState` | [stm32l4xx_hal_irda.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/33c37c1c6e7c69ab953c1ad9de764b84c27846a2/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_irda.c) | USART3 TX on PB10 |
-| `hal-smartcard-tx` | `HAL_SMARTCARD_Transmit_DMA`, `HAL_SMARTCARD_AbortTransmit_IT`, `HAL_SMARTCARD_GetState` | [stm32l4xx_hal_smartcard.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/33c37c1c6e7c69ab953c1ad9de764b84c27846a2/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_smartcard.c) | USART3 TX on PB10 |
-| `hal-spi-tx` | `HAL_SPI_Transmit_DMA`, `HAL_SPI_Abort_IT`, `HAL_SPI_GetState` | [stm32l4xx_hal_spi.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/33c37c1c6e7c69ab953c1ad9de764b84c27846a2/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_spi.c) | SPI2 on PB10, PB15 |
-| `hal-spi-txrx` | `HAL_SPI_TransmitReceive_DMA`, `HAL_SPI_Abort_IT`, `HAL_SPI_GetState` | [stm32l4xx_hal_spi.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/33c37c1c6e7c69ab953c1ad9de764b84c27846a2/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_spi.c) | SPI2 on PB10, PB15 |
-| `hal-can-tx` | `HAL_CAN_AddTxMessage`, `HAL_CAN_AbortTxRequest`, `HAL_CAN_IsTxMessagePending` | [stm32l4xx_hal_can.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/33c37c1c6e7c69ab953c1ad9de764b84c27846a2/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_can.c) | CAN1 in loopback, TX on PB9 |
-| `hal-dma` | `HAL_DMA_Start_IT`, `HAL_DMA_Abort_IT`, `HAL_DMA_GetState` | [stm32l4xx_hal_dma.c](https://github.com/zephyrproject-rtos/hal_stm32/blob/33c37c1c6e7c69ab953c1ad9de764b84c27846a2/stm32cube/stm32l4xx/drivers/src/stm32l4xx_hal_dma.c) | DMA1, memory to the pin PB10 |
+| `hal-uart-tx` | `HAL_UART_Transmit_DMA`, `HAL_UART_AbortTransmit_IT`, `HAL_UART_GetState` | [stm32l4xx_hal_uart.c](https://github.com/STMicroelectronics/stm32l4xx-hal-driver/blob/a369bff07f72ffa7cc06e7ae53f5a1c6519d11de/Src/stm32l4xx_hal_uart.c) | USART3 TX on PB10 |
+| `hal-usart-tx` | `HAL_USART_Transmit_DMA`, `HAL_USART_Abort_IT`, `HAL_USART_GetState` | [stm32l4xx_hal_usart.c](https://github.com/STMicroelectronics/stm32l4xx-hal-driver/blob/a369bff07f72ffa7cc06e7ae53f5a1c6519d11de/Src/stm32l4xx_hal_usart.c) | USART3 TX on PB10 |
+| `hal-irda-tx` | `HAL_IRDA_Transmit_DMA`, `HAL_IRDA_AbortTransmit_IT`, `HAL_IRDA_GetState` | [stm32l4xx_hal_irda.c](https://github.com/STMicroelectronics/stm32l4xx-hal-driver/blob/a369bff07f72ffa7cc06e7ae53f5a1c6519d11de/Src/stm32l4xx_hal_irda.c) | USART3 TX on PB10 |
+| `hal-smartcard-tx` | `HAL_SMARTCARD_Transmit_DMA`, `HAL_SMARTCARD_AbortTransmit_IT`, `HAL_SMARTCARD_GetState` | [stm32l4xx_hal_smartcard.c](https://github.com/STMicroelectronics/stm32l4xx-hal-driver/blob/a369bff07f72ffa7cc06e7ae53f5a1c6519d11de/Src/stm32l4xx_hal_smartcard.c) | USART3 TX on PB10 |
+| `hal-spi-tx` | `HAL_SPI_Transmit_DMA`, `HAL_SPI_Abort_IT`, `HAL_SPI_GetState` | [stm32l4xx_hal_spi.c](https://github.com/STMicroelectronics/stm32l4xx-hal-driver/blob/a369bff07f72ffa7cc06e7ae53f5a1c6519d11de/Src/stm32l4xx_hal_spi.c) | SPI2 on PB10, PB15 |
+| `hal-spi-txrx` | `HAL_SPI_TransmitReceive_DMA`, `HAL_SPI_Abort_IT`, `HAL_SPI_GetState` | [stm32l4xx_hal_spi.c](https://github.com/STMicroelectronics/stm32l4xx-hal-driver/blob/a369bff07f72ffa7cc06e7ae53f5a1c6519d11de/Src/stm32l4xx_hal_spi.c) | SPI2 on PB10, PB15 |
+| `hal-can-tx` | `HAL_CAN_AddTxMessage`, `HAL_CAN_AbortTxRequest`, `HAL_CAN_IsTxMessagePending` | [stm32l4xx_hal_can.c](https://github.com/STMicroelectronics/stm32l4xx-hal-driver/blob/a369bff07f72ffa7cc06e7ae53f5a1c6519d11de/Src/stm32l4xx_hal_can.c) | CAN1 in loopback, TX on PB9 |
+| `hal-dma` | `HAL_DMA_Start_IT`, `HAL_DMA_Abort_IT`, `HAL_DMA_GetState` | [stm32l4xx_hal_dma.c](https://github.com/STMicroelectronics/stm32l4xx-hal-driver/blob/a369bff07f72ffa7cc06e7ae53f5a1c6519d11de/Src/stm32l4xx_hal_dma.c) | DMA1, memory to the pin PB10 |
 | `chibios-spi` | `spiStartSend`, `spiStopTransfer`; in a callback and with interrupts masked `spiStartSendI`, `spiStopTransferI` | [hal_spi_v2.inc](https://github.com/ChibiOS/ChibiOS/blob/fd2e59c34878b1ef93ef5358f11fb5cc830027ff/os/hal/src/hal_spi_v2.inc), [hal_spi_v2_lld.c](https://github.com/ChibiOS/ChibiOS/blob/fd2e59c34878b1ef93ef5358f11fb5cc830027ff/os/hal/ports/STM32/LLD/SPIv2/hal_spi_v2_lld.c) | SPI2 on PB10, PB15 |
 | `chibios-uart-tx` | `uartStartSend`, `uartStopSend`; in a callback and with interrupts masked `uartStartSendI`, `uartStopSendI` | [hal_uart.c](https://github.com/ChibiOS/ChibiOS/blob/fd2e59c34878b1ef93ef5358f11fb5cc830027ff/os/hal/src/hal_uart.c), [hal_uart_lld.c](https://github.com/ChibiOS/ChibiOS/blob/fd2e59c34878b1ef93ef5358f11fb5cc830027ff/os/hal/ports/STM32/LLD/USARTv2/hal_uart_lld.c) | USART3 TX on PB10 |
 | `chibios-can-tx` | `canTransmitTimeout`, `canTryAbortX`; in a callback and with interrupts masked `canTryTransmitI` | [hal_can.c](https://github.com/ChibiOS/ChibiOS/blob/fd2e59c34878b1ef93ef5358f11fb5cc830027ff/os/hal/src/hal_can.c), [hal_can_lld.c](https://github.com/ChibiOS/ChibiOS/blob/fd2e59c34878b1ef93ef5358f11fb5cc830027ff/os/hal/ports/STM32/LLD/CANv1/hal_can_lld.c) | CAN1 in loopback, TX on PB9 |
@@ -233,8 +233,6 @@ A driver has the same name everywhere.
 | `mbed-uart-tx` | `SerialBase::write`, `SerialBase::abort_write` | [SerialBase.cpp](https://github.com/mbed-ce/mbed-os/blob/c0a189871ca60d257c8a5c5c1ecbfd519df0fd3b/drivers/source/SerialBase.cpp), [serial_device.c](https://github.com/mbed-ce/mbed-os/blob/c0a189871ca60d257c8a5c5c1ecbfd519df0fd3b/targets/TARGET_STM/TARGET_STM32L4/serial_device.c) | USART3 TX on PB10 |
 | `mbed-spi` | `SPI::transfer`, `SPI::abort_all_transfers` | [SPI.cpp](https://github.com/mbed-ce/mbed-os/blob/c0a189871ca60d257c8a5c5c1ecbfd519df0fd3b/drivers/source/SPI.cpp), [stm_spi_api.c](https://github.com/mbed-ce/mbed-os/blob/c0a189871ca60d257c8a5c5c1ecbfd519df0fd3b/targets/TARGET_STM/stm_spi_api.c) | SPI2 on PB10, PB15 |
 | `mbed-can-tx` | `RawCAN::write` | [CAN.cpp](https://github.com/mbed-ce/mbed-os/blob/c0a189871ca60d257c8a5c5c1ecbfd519df0fd3b/drivers/source/CAN.cpp), [can_api.c](https://github.com/mbed-ce/mbed-os/blob/c0a189871ca60d257c8a5c5c1ecbfd519df0fd3b/targets/TARGET_STM/can_api.c) | CAN1 in loopback, TX on PB9 |
-
-The `zephyr-` and `hal-` drivers are built inside Zephyr. A driver of another framework is built with that framework's own start-up code and build, from `firmware/target/stacks/<framework>`: ChibiOS as its HAL without a kernel; the CMSIS-Driver on ST's HAL and ST's start-up code, as a program that STM32CubeMX generates; RT-Thread with its kernel, its serial framework and its STM32 driver on the HAL that RT-Thread ships, built by its own `scons` (the first build installs it into `.work/tools/rtthread`); NuttX as a flat build with a board directory of its own (its build needs `kconfig-frontends`, Section 2.1); RIOT by its own `make`, in a linked copy of its tree, because its build writes into the tree; Mbed OS by its own CMake files and its configuration tool (the first build installs the Python packages of that tool into `.work/tools/mbed`). Of NuttX only the timer devices are tested: its serial, SPI and CAN interfaces give the caller no notification of the end of a transfer.
 
 ## 4. Observer firmware
 
