@@ -16,9 +16,9 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from host import wire
-from host.protocol import Board, unseal
-from host.serialport import Port, PortError
+from host import openocd, wire
+from host.protocol import Board, BoardError, unseal
+from host.serialport import Port, PortError, PortStuck
 
 PLACES = ("main", "masked", "callback")
 NUMBER = r"(-|-?\d+)"
@@ -54,37 +54,76 @@ def value_of(word: str) -> int | None:
 class Target:
     """The target board with the core of the target firmware."""
 
-    def __init__(self, port: Port, build: str):
-        self.port, self.board = port, Board(port)
+    TRIES = 5
+    """How often a round is sent whose request or reply was damaged on its way."""
+
+    def __init__(self, port: Port, build: str, probe: openocd.Probe | None = None):
+        self.port, self.board, self.build, self.probe = port, Board(port), build, probe
         port.cancel_line()
-        self.hz = int(self.board.request("PING", rf"T 2 {re.escape(build)} (\d+)", retries=20, timeout=0.5)[1])
+        self.hz = int(self.ping(retries=20, timeout=0.5)[1])
         """Cycles of the target in a second."""
 
-    def run(self, number: int, case: dict, names: list[str], wait: int) -> Reply | None:
-        """Makes the calls of a round. None: the target did not answer in the
-        time that the round can take."""
+    def ping(self, **options) -> re.Match[str]:
+        return self.board.request("PING", rf"T 2 {re.escape(self.build)} (\d+)", **options)
+
+    def restart(self) -> None:
+        """Starts the firmware again, so that the driver starts afresh."""
+        if self.probe is not None:
+            result = openocd.reset(self.probe)
+            if not result.ok:
+                raise SystemExit(result.output)
+        self.port.cancel_line()
+        self.ping(retries=20, timeout=0.5)
+
+    def run(self, number: int, case: dict, names: list[str], wait: int, arm=lambda: None) -> Reply | None:
+        """Makes the calls of a round. None: the firmware no longer answers.
+        `arm` is called before each time the round is sent.
+
+        A request that arrives damaged is not carried out and is sent again.
+        After a reply that does not arrive, the firmware is started again: if it
+        still answered, the reply was lost on its way and the round is sent again.
+        """
         calls = case["calls"]
         cycles = sum(call["gap"] for call in calls) + wait * (1 + sum(call["place"] == "callback" for call in calls))
         limit = self.board.timeout + cycles / self.hz
-        try:
-            reply = self.board.request(request(number, case, names, wait),
-                                       rf"R {number} {len(calls)} (\d+) (\d+)((?: {NUMBER}){{{6 * len(calls)}}})", timeout=limit)
-        except PortError:
-            return None
-        words = reply[3].split()
-        seen = []
-        for i in range(len(calls)):
-            entry, entry_width, back, back_width, callback = (int(word) for word in words[6 * i:6 * i + 5])
-            seen.append({"entry": (entry, entry + entry_width), "back": (back, back + back_width),
-                         "callback": bool(callback), "value": value_of(words[6 * i + 5])})
-        notes = []
-        for _ in range(int(reply[1])):
-            line = unseal(self.port.read_line(self.board.timeout))
-            note = re.fullmatch(rf"N {number} (\d+) {NUMBER} {NUMBER} (.+)", line)
-            if note is None:
-                raise PortError(f"{self.port.path}: {line!r} is no notification of round {number}")
-            notes.append({"name": note[4], "time": int(note[1]), "request": value_of(note[2]), "amount": value_of(note[3])})
-        return Reply(seen, notes, int(reply[2]))
+        for _ in range(self.TRIES):
+            arm()
+            try:
+                reply = self.board.request(request(number, case, names, wait),
+                                           rf"R {number} {len(calls)} (\d+) (\d+)((?: {NUMBER}){{{6 * len(calls)}}})", timeout=limit)
+                notes = [self.note(number) for _ in range(int(reply[1]))]
+            except PortStuck:
+                raise
+            except BoardError as error:
+                if error.reason != "RX_ERROR":
+                    raise
+                continue
+            except PortError:
+                try:
+                    self.ping(retries=2, timeout=0.3)
+                except PortStuck:
+                    raise
+                except (PortError, BoardError):
+                    self.restart()
+                    return None
+                self.restart()
+                continue
+            words = reply[3].split()
+            seen = []
+            for i in range(len(calls)):
+                entry, entry_width, back, back_width, callback = (int(word) for word in words[6 * i:6 * i + 5])
+                seen.append({"entry": (entry, entry + entry_width), "back": (back, back + back_width),
+                             "callback": bool(callback), "value": value_of(words[6 * i + 5])})
+            return Reply(seen, notes, int(reply[2]))
+        raise PortError(f"{self.port.path}: round {number} did not get through in {self.TRIES} tries")
+
+    def note(self, number: int) -> dict:
+        """The next line of the target: a notification of the round."""
+        line = unseal(self.port.read_line(self.board.timeout))
+        note = re.fullmatch(rf"N {number} (\d+) {NUMBER} {NUMBER} (.+)", line)
+        if note is None:
+            raise PortError(f"{self.port.path}: {line!r} is no notification of round {number}")
+        return {"name": note[4], "time": int(note[1]), "request": value_of(note[2]), "amount": value_of(note[3])}
 
 
 def readings(reply: Reply) -> list[tuple[int, int]]:
@@ -117,8 +156,7 @@ def run(target: Target, observer: wire.Observer, number: int, case: dict, names:
     request takes besides its data units, and that one data unit takes."""
     bit = target.hz / case["speed"]
     lines = wire.lines_of(signal)
-    observer.arm(number, lines)
-    reply = target.run(number, case, names, wait)
+    reply = target.run(number, case, names, wait, lambda: observer.arm(number, lines))
     capture = observer.read(number, sorted(lines))
     units = None
     if reply is not None and signal is not None:

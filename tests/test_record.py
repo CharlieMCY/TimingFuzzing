@@ -15,12 +15,15 @@ NAMES = ["tx", "abort"]
 RUN = "RUN 5 115200 9000 0:8:47:1000:0:0,1:0:0:3000:500:0,0:4:87:200:0:1"
 LINES = ["R 5 3 2 0 1000 4 1090 6 0 0 4100 4 4200 4 0 - 4500 6 4560 4 1 -16",
          "N 5 4296 0 3 UART_TX_ABORTED", "N 5 9100 - - spi_callback_t == 0"]
+QUIET = LINES[0].replace("R 5 3 2 0", "R 5 3 0 0")
+"""The same round without notifications."""
+PING = (seal("T 2 some-head 80000000") + "\n").encode()
 
 
 def target_of(lines):
     def answer(request):
         if request == "PING":
-            return (seal("T 2 some-head 80000000") + "\n").encode()
+            return PING
         return "".join(seal(line) + "\n" for line in lines).encode()
     return answer
 
@@ -48,15 +51,47 @@ def test_the_reply_of_the_target(board):
 
 def test_a_target_that_does_not_answer(board):
     board_fd, path = board
-    with fake_board(board_fd, target_of([])):
+    alive = [True]
+
+    def answer(request):
+        if request != "PING":
+            alive[0] = False                    # this round ends the firmware, until it is started again
+        return PING if alive[0] else b""
+
+    with fake_board(board_fd, answer):
         port = Port(path)
         target = record.Target(port, "some-head")
         target.board.timeout = 0.2
+        target.restart = lambda: alive.__setitem__(0, True)
         case = {"speed": 115200, "calls": CASE["calls"][:1]}
-        assert target.run(5, case, NAMES, 0) is None
+        assert target.run(5, case, NAMES, 0) is None and alive[0]
         port.close()
     assert record.record(case, None, None, 0, 0) == {
         "speed": 115200, "frame": 0, "unit": 0, "calls": None, "notifications": None, "lost": None, "wire": None}
+
+
+def test_a_request_that_arrives_damaged_is_sent_again(board):
+    board_fd, path = board
+    answers = iter(["ERR 0 RX_ERROR", QUIET])
+    armed = []
+    with fake_board(board_fd, lambda request: PING if request == "PING" else (seal(next(answers)) + "\n").encode()) as seen:
+        port = Port(path)
+        reply = record.Target(port, "some-head").run(5, CASE, NAMES, 9000, lambda: armed.append(1))
+        port.close()
+    assert seen.requests == ["PING", RUN, RUN] and len(armed) == 2 and reply.notes == [] and len(reply.calls) == 3
+
+
+def test_a_reply_that_is_lost_on_its_way_is_asked_for_again(board):
+    board_fd, path = board
+    answers = iter([b"", (seal(QUIET) + "\n").encode()])
+    with fake_board(board_fd, lambda request: PING if request == "PING" else next(answers)) as seen:
+        port = Port(path)
+        target = record.Target(port, "some-head")
+        target.board.timeout = 0.2
+        reply = target.run(5, CASE, NAMES, 0)
+        port.close()
+    assert [request for request in seen.requests if request != "PING"] == [record.request(5, CASE, NAMES, 0)] * 2
+    assert len(reply.calls) == 3
 
 
 def test_the_record_of_a_round():

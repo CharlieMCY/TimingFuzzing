@@ -31,7 +31,7 @@
  * times are in cycles and count from the start of the round.
  */
 #include "adapter.h"
-#include "board.h"
+#include "control.h"
 #include "probe.h"
 #include "proto.h"
 
@@ -72,7 +72,7 @@ static int ready;
 
 void proto_tx(uint8_t byte)
 {
-	board_tx(byte);
+	control_tx(byte);
 }
 
 static void number(uint32_t value)
@@ -303,8 +303,8 @@ static void serve(unsigned count, char **text)
 
 	if (count == 1u && proto_is(text[0], "PING")) {
 		proto_begin();
-		proto_text("T 2 " BUILD);
-		number(BOARD_CPU_HZ);
+		proto_text("T 2 " LAB_BUILD);
+		number(CORE_HZ);
 		proto_end();
 	} else if (count == 5u && proto_is(text[0], "RUN")) {
 		if (proto_number(text[1], 1, MOST, &id) != PROTO_NUMBER_OK) {
@@ -340,7 +340,7 @@ void core_run(void)
 	ready = adapter_init() == 0;
 	for (;;) {
 		uint8_t byte = 0;
-		unsigned rx = board_rx(&byte);
+		unsigned rx = control_rx(&byte);
 
 		if (proto_feed(&line, rx, byte)) {
 			serve(line.count, line.field);

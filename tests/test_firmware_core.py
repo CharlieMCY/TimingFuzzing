@@ -22,12 +22,12 @@ NOT_MADE = -2**31
 @pytest.fixture(scope="module")
 def lib(tmp_path_factory):
     folder = tmp_path_factory.mktemp("core")
-    for name in ("core.c", "adapter.h", "board.h"):
+    for name in ("core.c", "adapter.h", "control.h"):
         shutil.copy(os.path.join(CORE, name), folder)
     for name in ("probe.h", "shim.c"):
         shutil.copy(os.path.join(SHIM, name), folder)
     library = folder / "core.so"
-    subprocess.run(["gcc", "-shared", "-fPIC", "-O1", "-Wall", "-Wextra", "-Werror", '-DBUILD="test"', "-I", COMMON,
+    subprocess.run(["gcc", "-shared", "-fPIC", "-O1", "-Wall", "-Wextra", "-Werror", '-DLAB_BUILD="test"', "-I", COMMON,
                     str(folder / "core.c"), str(folder / "shim.c"), os.path.join(COMMON, "proto.c"), "-o", str(library)],
                    check=True)
     loaded = ctypes.CDLL(str(library))

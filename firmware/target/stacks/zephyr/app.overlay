@@ -1,0 +1,11 @@
+/* The core drives the control port USART1 (PA9, PA10) by its registers. */
+/ {
+	chosen {
+		/delete-property/ zephyr,console;
+		/delete-property/ zephyr,shell-uart;
+	};
+};
+
+&usart1 {
+	status = "disabled";
+};

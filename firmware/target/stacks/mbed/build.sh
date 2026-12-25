@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the target firmware for one driver of Mbed OS (README Section 2.3):
+# Builds the target firmware for one driver of Mbed OS, called by firmware/target/build.sh:
 #   firmware/target/stacks/mbed/build.sh <adapter> <version label> [<patch>...]
 # With LAB_PROGRAM, the folder of a program of Mbed OS, it builds that program in place
 # of the bench (firmware/minimal/build.sh).
@@ -36,7 +36,7 @@ fi
 export PYTHONPATH="$mbed/tools/python" PYTHONDONTWRITEBYTECODE=1 PYTHONHASHSEED=0
 {
   cmake -G Ninja -S "${LAB_PROGRAM:-$here}" -B "$build" -DMBED="$mbed" -DLAB_TARGET="$(realpath "$here/../..")" \
-    -DLAB_ADAPTER="$adapter" -DLAB_VERSION="$version" \
+    -DLAB_ADAPTER="${LAB_ADAPTER:-}" -DLAB_BUILD="$adapter-$version" \
     -DCMAKE_C_COMPILER="$arm-gcc" -DCMAKE_CXX_COMPILER="$arm-g++" -DCMAKE_ASM_COMPILER="$arm-gcc" \
     -DCMAKE_OBJCOPY="$arm-objcopy" -DPython3_EXECUTABLE="$tools/bin/python" \
     -DMBED_CREATE_PYTHON_VENV=OFF -DMBED_MANAGE_SUBMODULES=OFF \

@@ -44,14 +44,13 @@ def measure(path: str, rounds: int, build: str) -> None:
     observer = Observer(os.environ["OBS"])
     port = Port(os.environ["TGT"])
     try:
-        target = Target(port, build)
+        target = Target(port, build, Probe.from_env("TGT"))
         with open(path, "a", encoding="ascii") as log:
             for n in range(1, rounds + 1):
                 rng = random.Random(n)
                 case = {"speed": 1, "calls": [{"call": "pass", "size": draw(rng, 1, SIZE_OCTAVES), "data": None, "place": "main",
                                                "gap": draw(rng, GAP, GAP_OCTAVES), "masked": 0} for _ in range(CALLS)]}
-                observer.arm(n, {MARKER: 0})
-                reply = target.run(n, case, ["pass"], 0)
+                reply = target.run(n, case, ["pass"], 0, lambda: observer.arm(n, {MARKER: 0}))
                 assert reply is not None and not any(call["value"] for call in reply.calls), reply
                 pairs = readings(reply)
                 log.write(json.dumps({"hz": target.hz, "first": [first for first, _ in pairs],

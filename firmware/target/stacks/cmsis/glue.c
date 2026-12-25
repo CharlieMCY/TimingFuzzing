@@ -1,12 +1,16 @@
-/* What the bench core expects around it, from ST's HAL below the CMSIS-Driver.
- * As in a program that STM32CubeMX generates, main() starts the HAL, sets the
- * clock and calls the start-up code of the peripheral (cfg/<driver>/mx.c). Then
- * it calls the main() of the bench core, which is compiled as bench_main.
+/* The program around the core, with ST's HAL below the CMSIS-Driver. As in a
+ * program that STM32CubeMX generates, main() starts the HAL, sets the clock and
+ * calls the start-up code of the peripheral (cfg/<driver>/mx.c). Then it runs
+ * the core.
  */
 #include "stm32l4xx_hal.h"
 
-int bench_main(void);
-void mx_init(void);
+#include "control.h"
+
+/* Without a driver there is no start-up code of a peripheral. */
+__attribute__((weak)) void mx_init(void)
+{
+}
 
 /* ST's start-up code calls it; C needs nothing from it. */
 void __libc_init_array(void)
@@ -44,8 +48,7 @@ void HAL_MspInit(void)
 }
 
 /* HSI16 -> PLL (M = 1, N = 20, R = 4) -> 80 MHz for the CPU and both peripheral
- * buses. If a step fails, the clock stays as it is: the bench core reports the
- * frequency that it finds, and the host checks it.
+ * buses.
  */
 static void clock(void)
 {
@@ -70,5 +73,6 @@ int main(void)
 	HAL_Init();
 	clock();
 	mx_init();
-	return bench_main();
+	control_init();
+	core_run();
 }

@@ -1,5 +1,5 @@
 #!/bin/bash
-# The build of NuttX needs kconfig-frontends (README Section 1.3). Where the
+# The build of NuttX needs kconfig-frontends (README Section 2.1). Where the
 # package is not installed, this fetches it and unpacks it below
 # .work/tools/nuttx, without installing it: firmware/target/stacks/nuttx/tools.sh
 set -euo pipefail

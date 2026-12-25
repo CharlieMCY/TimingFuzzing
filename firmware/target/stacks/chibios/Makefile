@@ -1,8 +1,9 @@
 # Target firmware with a driver of ChibiOS: its HAL without a kernel, as in its
-# example demos/STM32/HAL-STM32F407-DISCOVERY, the bench core and one adapter.
-# build.sh calls it with CHIBIOS, HERE, TARGET, ADAPTER, VERSION and BUILD. With PROGRAM,
+# example demos/STM32/HAL-STM32F407-DISCOVERY, the core and one adapter.
+# build.sh calls it with CHIBIOS, HERE, TARGET, ADAPTER, VERSION and BUILD, and
+# with LAB_ADAPTER, the folder of the adapter, in the environment. With PROGRAM,
 # the folder of a program with main() and its own cfg, it builds that program in place
-# of the bench core and an adapter.
+# of the core and an adapter.
 USE_OPT = -O2 -ggdb -fomit-frame-pointer -falign-functions=16
 USE_COPT =
 USE_CPPOPT = -fno-rtti
@@ -39,8 +40,8 @@ CSRC = $(ALLCSRC) $(PROGRAM)/main.c
 INCDIR = $(CONFDIR) $(ALLINC) $(dir $(PROGRAM))
 UDEFS = -DSTM32L496xx
 else
-CSRC = $(ALLCSRC) $(HERE)/glue.c $(TARGET)/core/bench.c $(TARGET)/core/control.c \
-       $(TARGET)/../common/proto.c $(TARGET)/adapters/$(ADAPTER)/adapter.c
+CSRC = $(ALLCSRC) $(HERE)/glue.c $(TARGET)/core/core.c $(TARGET)/core/main.c $(TARGET)/core/control.c \
+       $(TARGET)/../common/proto.c $(LAB_ADAPTER)/adapter.c
 INCDIR = $(CONFDIR) $(ALLINC) $(TARGET)/core $(TARGET)/../common
 UDEFS = -DSTM32L496xx -DLAB_BUILD=\"$(ADAPTER)-$(VERSION)\"
 endif

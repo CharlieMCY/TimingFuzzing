@@ -8,7 +8,7 @@
 #include <string.h>
 
 #include "adapter.h"
-#include "board.h"
+#include "control.h"
 #include "probe.h"
 #include "proto.h"
 
@@ -117,7 +117,7 @@ void adapter_round(void)
 	note("round %u\n", calls, 0, 0, 0);
 }
 
-unsigned board_rx(uint8_t *byte)
+unsigned control_rx(uint8_t *byte)
 {
 	if (*input == '\0') {
 		longjmp(done, 1);
@@ -126,7 +126,7 @@ unsigned board_rx(uint8_t *byte)
 	return PROTO_RX_BYTE;
 }
 
-void board_tx(uint8_t byte)
+void control_tx(uint8_t byte)
 {
 	if (out_length < sizeof(out) - 1u) {
 		out[out_length++] = (char)byte;

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the target firmware for one driver of NuttX (README Section 2.3):
+# Builds the target firmware for one driver of NuttX, called by firmware/target/build.sh:
 #   firmware/target/stacks/nuttx/build.sh <adapter> <version label> [<patch>...]
 # Patches have paths below $WS, like nuttx/arch/arm/src/stm32l4/..., and change a
 # linked copy. NuttX builds inside its source tree, so every build is made in a
@@ -33,19 +33,22 @@ for patch in "$@"; do
 done
 
 # Our board, our application and the configuration: that of the board, then
-# that of the adapter. A program brings its own application and configuration.
+# that of the adapter if it has one. A program brings its own application and
+# configuration. The board code of the driver is board.c of the adapter or of
+# the program; an adapter without one registers no device.
 cp -r "$here/board" "$copy/board"
 if [ -n "${LAB_PROGRAM:-}" ]; then
   cp -r "$LAB_PROGRAM" "$copy/nuttx-apps/external"
   cp "$LAB_PROGRAM/defconfig" "$copy/board/configs/bench/defconfig"
+  export LAB_BOARD="$LAB_PROGRAM"
 else
   cp -r "$here/app" "$copy/nuttx-apps/external"
-  cat "$here/board/configs/bench/defconfig" "$target/adapters/$adapter/defconfig" \
-    > "$copy/board/configs/bench/defconfig"
+  [ ! -e "$LAB_ADAPTER/defconfig" ] || cat "$LAB_ADAPTER/defconfig" >> "$copy/board/configs/bench/defconfig"
+  export LAB_BOARD="$LAB_ADAPTER"
+  [ -e "$LAB_BOARD/board.c" ] || LAB_BOARD="$here/board/none"
 fi
 
-export LAB_TARGET="$target" LAB_WS="$WS" LAB_ADAPTER="$adapter" LAB_VERSION="$version"
-export LAB_BOARD="${LAB_PROGRAM:-$target/adapters/$adapter}" # the folder of board.c
+export LAB_TARGET="$target" LAB_WS="$WS" LAB_BUILD="$adapter-$version"
 run() {
   "$@" >> "$build.log" 2>&1 || { grep -E 'error|Error' -A 5 "$build.log" | head -n 40; exit 1; }
 }

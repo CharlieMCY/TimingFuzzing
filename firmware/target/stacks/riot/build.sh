@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the target firmware for one driver of RIOT (README Section 2.3):
+# Builds the target firmware for one driver of RIOT, called by firmware/target/build.sh:
 #   firmware/target/stacks/riot/build.sh <adapter> <version label> [<patch>...]
 # With LAB_PROGRAM, the folder of an application of RIOT, it builds that application in
 # place of the bench (firmware/minimal/build.sh).
@@ -41,7 +41,7 @@ export GIT_ALLOW_PROTOCOL=none # a package that is not here stops the build
 
 export LC_ALL=C CC_NOCOLOR=1 # RIOT links the object files in the order of sort
 export RIOTBASE="$copy/riot" BINDIRBASE="$build/bin" TARGET_ARCH_CORTEXM=arm-none-eabi
-export LAB_TARGET="$target" LAB_ADAPTER="$adapter" LAB_VERSION="$version"
+export LAB_TARGET="$target" LAB_BUILD="$adapter-$version"
 {
   make -C "${LAB_PROGRAM:-$here/app}" -j 2 all &&
   cp "$build"/bin/*/*.elf "$build/image.elf" &&

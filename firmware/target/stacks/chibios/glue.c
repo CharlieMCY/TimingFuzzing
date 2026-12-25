@@ -1,11 +1,7 @@
-/* What the bench core expects around it, from ChibiOS: the HAL is started
- * before main(). ChibiOS sets the clock and keeps SystemCoreClock itself.
+/* What the core expects around it, from ChibiOS: the HAL, which sets the
+ * clock, is started before main().
  */
 #include "hal.h"
-
-void SystemCoreClockUpdate(void)
-{
-}
 
 /* The start-up code of ChibiOS calls this after the data is in place. */
 void __late_init(void)

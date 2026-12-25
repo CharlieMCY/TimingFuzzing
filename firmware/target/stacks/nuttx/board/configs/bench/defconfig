@@ -1,8 +1,8 @@
 #
 # NuttX for the bench on the Alientek Pandora (STM32L496VET6): a flat build
-# without a console, which starts the bench core as its first task.
+# without a console, which starts the core as its first task.
 # stacks/nuttx/build.sh puts this board next to its copy of NuttX (../board)
-# and adds the configuration of the adapter (adapters/<name>/defconfig).
+# and adds the configuration of the adapter, if it has one (defconfig).
 #
 # CONFIG_ARCH_FPU is not set
 # CONFIG_DEV_CONSOLE is not set

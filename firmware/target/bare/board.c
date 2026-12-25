@@ -1,40 +1,12 @@
-/* The program around the core without a framework: ST's start-up code, the
- * clock and the control port. The clock is 80 MHz from the internal 16 MHz
- * oscillator; the control port is USART1 on PA9 and PA10 at 921600 baud.
+/* The program around the core without a framework: ST's start-up code and the
+ * clock, 80 MHz from the internal 16 MHz oscillator.
  */
 #include <stm32l4xx.h>
 
-#include "board.h"
-#include "proto.h"
-
-#define BAUD 921600u
-#define RX_ERRORS (USART_ISR_ORE | USART_ISR_FE | USART_ISR_NE | USART_ISR_PE)
+#include "control.h"
 
 void __libc_init_array(void) /* ST's start-up code calls it; C needs nothing from it */
 {
-}
-
-unsigned board_rx(uint8_t *byte)
-{
-	uint32_t isr = USART1->ISR;
-	unsigned result = 0;
-
-	if (isr & RX_ERRORS) {
-		USART1->ICR = isr & RX_ERRORS;
-		result |= PROTO_RX_ERROR;
-	}
-	if (isr & USART_ISR_RXNE) {
-		*byte = (uint8_t)USART1->RDR;
-		result |= PROTO_RX_BYTE;
-	}
-	return result;
-}
-
-void board_tx(uint8_t byte)
-{
-	while (!(USART1->ISR & USART_ISR_TXE)) {
-	}
-	USART1->TDR = byte;
 }
 
 int main(void)
@@ -52,14 +24,6 @@ int main(void)
 	while ((RCC->CFGR & RCC_CFGR_SWS) != RCC_CFGR_SWS_PLL) {
 	}
 
-	RCC->AHB2ENR |= RCC_AHB2ENR_GPIOAEN;
-	RCC->APB2ENR |= RCC_APB2ENR_USART1EN;
-	(void)RCC->APB2ENR;
-	GPIOA->AFR[1] = (GPIOA->AFR[1] & ~(0xffu << 4)) | (0x77u << 4); /* PA9, PA10: USART1 */
-	GPIOA->MODER = (GPIOA->MODER & ~(GPIO_MODER_MODE9 | GPIO_MODER_MODE10)) | GPIO_MODER_MODE9_1 |
-		       GPIO_MODER_MODE10_1;
-	USART1->BRR = (BOARD_CPU_HZ + BAUD / 2u) / BAUD;
-	USART1->CR1 = USART_CR1_TE | USART_CR1_RE | USART_CR1_UE;
-
+	control_init();
 	core_run();
 }

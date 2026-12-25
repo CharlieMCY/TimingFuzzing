@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the target firmware for one driver of ChibiOS (README Section 2.3):
+# Builds the target firmware for one driver of ChibiOS, called by firmware/target/build.sh:
 #   firmware/target/stacks/chibios/build.sh <adapter> <version label> [<patch>...]
 # With LAB_PROGRAM, the folder of a program with main(), it builds that program in place
 # of the bench (firmware/minimal/build.sh).

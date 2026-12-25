@@ -1,6 +1,6 @@
-# The application: the bench core, which has main(), and one adapter, or a minimal
+# The application: the core with its main() and one adapter, or a minimal
 # program. They are compiled where they lie, below firmware; ../build.sh names the
-# place and the adapter or the program in the environment.
+# place, the folder of the adapter or the program, and the build in the environment.
 import os
 from building import *
 
@@ -10,22 +10,23 @@ program = os.environ.get('LAB_PROGRAM')
 # The objects go into the build folder, not next to the sources.
 VariantDir('#build/firmware', firmware, duplicate=0)
 if program:
-    # A program with its own main(), firmware/minimal/<driver>, in place of the bench.
+    # A program with its own main(), firmware/minimal/<driver>, in place of the core.
     minimal = os.path.join(firmware, 'minimal')
     src = ['#build/firmware/minimal/' + os.path.basename(program) + '/main.c']
     group = DefineGroup('Applications', src, depend = [''], LOCAL_CPPPATH = [minimal],
                         LOCAL_CFLAGS = ' -Wall -Wextra')
 else:
-    adapter = os.environ['LAB_ADAPTER']
+    adapter = os.path.relpath(os.environ['LAB_ADAPTER'], firmware)
     core = os.path.join(firmware, 'target', 'core')
     common = os.path.join(firmware, 'common')
-    src = ['#build/firmware/target/core/bench.c',
+    src = ['#build/firmware/target/core/core.c',
+           '#build/firmware/target/core/main.c',
            '#build/firmware/target/core/control.c',
            '#build/firmware/common/proto.c',
-           '#build/firmware/target/adapters/' + adapter + '/adapter.c']
+           '#build/firmware/' + adapter + '/adapter.c']
     group = DefineGroup('Applications', src, depend = [''],
                         LOCAL_CPPPATH = [core, common],
-                        LOCAL_CPPDEFINES = [('LAB_BUILD', '\\"' + adapter + '-' + os.environ['LAB_VERSION'] + '\\"')],
+                        LOCAL_CPPDEFINES = [('LAB_BUILD', '\\"' + os.environ['LAB_BUILD'] + '\\"')],
                         LOCAL_CFLAGS = ' -Wall -Wextra')
 
 Return('group')

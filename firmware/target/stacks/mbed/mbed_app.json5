@@ -1,4 +1,4 @@
-// Settings of the bench as a program of Mbed OS. All others keep their defaults.
+// Settings of the target firmware as a program of Mbed OS. All others keep their defaults.
 {
     "target_overrides": {
         "*": {
@@ -8,7 +8,7 @@
             // which its tool reads in any case, make it smaller.
             "target.boot-stack-size": "0x1000",
             // No console. USART1 on PA9 and PA10, the console of the board, belongs
-            // to the bench core.
+            // to the core.
             "target.console-uart": false,
             "target.stdio-uart-tx": "PA_9",
             "target.stdio-uart-rx": "PA_10"
