@@ -6,7 +6,7 @@ import random
 import pytest
 
 from host.protocol import seal
-from host.wire import (DIGITS, DRIFT, MARK, MARKER, TICKS, Clock, Observer, Unit, Unusable, can, during, edges, lines_of,
+from host.wire import (DIGITS, MARKER, RATIO, Clock, Observer, Unit, Unusable, can, during, edges, lines_of,
                        halves, irda, numbers, spi, uart)
 
 from fakes import fake_board
@@ -42,22 +42,36 @@ def test_numbers_and_edges():
 
 # ---- one time for both boards -----------------------------------------------
 
-def marker_of(moments, rate=5.02, start=777.3):
-    return 0, [int(start + cycle / rate) for cycle in moments]
+def marker_of(cycles, rate=5.02, start=777.3):
+    return 0, [int(start + cycle / rate) for cycle in cycles]
+
+
+def readings_of(cycles):
+    """The two readings of the target around each edge, 4 cycles apart."""
+    return [(cycle - 2, cycle + 2) for cycle in cycles]
 
 
 def test_the_clock_follows_the_marker():
-    moments = [31, 585, 9616, 10030, 800000, 800400]
-    clock = Clock(marker_of(moments), moments)
+    cycles = [31, 585, 9616, 10030, 800000, 800400]
+    clock = Clock(marker_of(cycles), readings_of(cycles))
     assert clock.rate == pytest.approx(5.02, rel=1e-4)
     for cycle in [31, 300, 5000, 10030, 123456, 800400, 900000, -4000]:    # also before and after the marker
         assert clock(777.3 + cycle / 5.02) == pytest.approx(cycle, abs=6)
-    least = TICKS * clock.rate + MARK
-    assert clock.margin(31) == clock.margin(10030) == least                # least at a marker edge
-    assert clock.margin(300) == pytest.approx(least + DRIFT * 269)         # and more with the distance to the nearer one
-    assert clock.margin(400000) == pytest.approx(least + DRIFT * 389970)
-    assert clock.margin(-4000) == pytest.approx(least + DRIFT * 4031)
-    assert clock.margin(900000) == pytest.approx(least + DRIFT * 99600)
+    least = clock.rate + 2                                                 # one tick, and half the distance of the two readings
+    assert clock.margin(31) == clock.margin(10030) == least                # least at a point
+    assert clock.margin(300) == pytest.approx(least + RATIO * 269)         # and more with the distance to the nearer one
+    assert clock.margin(400000) == pytest.approx(least + RATIO * 389970)
+    beyond = RATIO + (clock.rate + 4) / (800400 - 31)                      # the two end points leave the rate open as well
+    assert clock.margin(-4000) == pytest.approx(least + 4031 * beyond)
+    assert clock.margin(900000) == pytest.approx(least + 99600 * beyond)
+
+
+def test_the_bound_of_a_point_is_half_the_distance_of_its_two_readings():
+    cycles = [31, 585, 9616, 10030]
+    clock = Clock(marker_of(cycles), [(29, 33), (582, 588), (9614, 9618), (10028, 10032)])
+    assert clock.cycles[1] == 585 and clock.bounds == [2, 3, 2, 2]
+    assert clock.margin(585) == clock.rate + 3
+    assert clock.margin(400) == pytest.approx(clock.rate + 3 + RATIO * 185)   # the larger bound of the two points around it
 
 
 @pytest.mark.parametrize("change, reason", [
@@ -68,12 +82,12 @@ def test_the_clock_follows_the_marker():
     (lambda ticks: ticks[:4] + [tick + 32768 for tick in ticks[4:]], "do not fit"),    # half a period of the counter
 ])
 def test_a_marker_that_does_not_fit_the_calls_is_not_used(change, reason):
-    moments = [31, 585, 9616, 10030, 800000, 800400]
-    level, ticks = marker_of(moments)
+    cycles = [31, 585, 9616, 10030, 800000, 800400]
+    level, ticks = marker_of(cycles)
     with pytest.raises(Unusable, match=reason):
-        Clock((level, change(ticks)), moments)
+        Clock((level, change(ticks)), readings_of(cycles))
     with pytest.raises(Unusable):
-        Clock((1, ticks), moments)                                         # the marker rests at 0
+        Clock((1, ticks), readings_of(cycles))                             # the marker rests at 0
 
 
 # ---- the decoder ------------------------------------------------------------

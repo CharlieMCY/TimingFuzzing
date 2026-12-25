@@ -48,7 +48,7 @@ def record(calls, notes=(), units=(), data=True, lost=0):
                       for i, (call, size, begin, end, value) in enumerate(calls)],
             "notifications": [{"name": name, "time": time, "request": request, "amount": amount}
                               for name, time, request, amount in notes],
-            "line": None if units is None else list(units)}
+            "wire": None if units is None else list(units)}
 
 
 @pytest.mark.parametrize("contract, calls, notes, units", [

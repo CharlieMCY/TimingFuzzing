@@ -120,11 +120,11 @@ class Round:
                     self.stopped.setdefault(r.i, s)
 
         self.units: dict[int | None, list[Unit]] | None = None
-        """The data units on the line for each request; under None those of no request. None: the record has no line."""
-        if record["line"] is not None:
+        """The data units on the line for each request; under None those of no request. None: the record has no `wire`."""
+        if record["wire"] is not None:
             self.units = {None: [], **{c.i: [] for c in self.starts}}
             last = None
-            for u in record["line"]:
+            for u in record["wire"]:
                 unit = Unit(u["begin"], INF if u["end"] is None else u["end"], u["margin"], u["data"])
                 last = self.request_of(unit, last)
                 self.units[last].append(unit)

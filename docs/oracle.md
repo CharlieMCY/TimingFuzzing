@@ -36,7 +36,7 @@ read the record with the contract:
 | The stop of a request | The first accepted stop that begins after the call of the request has returned and before an end of the request |
 | The request of a data unit with data | The start, made before the unit, whose next `data` is the `data` of the unit |
 | The request of a data unit without data | The oldest request that still lacks a data unit, and that no stop has ended before the unit |
-| The transfer of a request | From its call to the end of its last data unit. Without `line` in the record: to its first end |
+| The transfer of a request | From its call to the end of its last data unit. Without `wire` in the record: to its first end |
 | A request in work | From its call to the end of its transfer and of its first end. A request that a stop has met, or whose notification of `taken` has come, is in work no longer |
 
 ## 1. The line
@@ -102,4 +102,4 @@ Does the driver tell the end of every accepted request exactly once?
 | `reports` of a stop is `null` | The round is judged with each of its three values, and one that conforms is enough |
 | A call lies inside another call | The round is judged with each order in which the two can have taken effect, and one that conforms is enough |
 | `return` of a call is `null` | The call says nothing |
-| `line` of the record is `null` | Question 1 is not asked |
+| `wire` of the record is `null` | Question 1 is not asked |

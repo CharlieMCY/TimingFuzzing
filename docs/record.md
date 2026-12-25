@@ -15,8 +15,8 @@ The record of one run of a test case on the two boards. It has one form for all 
       "place":    "main" | "masked" | "callback",
       "gap":      integer,
       "masked":   integer,
-      "begin":    integer,
-      "end":      integer,
+      "begin":    number,
+      "end":      number,
       "callback": true | false,
       "return":   null | integer
     },
@@ -32,7 +32,7 @@ The record of one run of a test case on the two boards. It has one form for all 
     ...
   ],
   "lost": null | integer,
-  "line": null | [
+  "wire": null | [
     {
       "begin":  number,
       "end":    null | number,
@@ -78,11 +78,11 @@ The record of one run of a test case on the two boards. It has one form for all 
 | `amount` | Number of data units that the notification reports. `null`: it reports none |
 | `lost` | Number of notifications of the round that are not in `notifications`. `null`: the target board did not answer |
 
-## The line
+## The wire
 
 | Field | Content |
 |---|---|
-| `line` | What the observer board sees on the output of the driver: one entry for each data unit on the line. `null`: the round has no capture that can be read |
+| `wire` | What the observer board sees on the output of the driver: one entry for each data unit on the line. `null`: the round has no capture that can be read |
 | `begin`, `end` | When the unit was on the line. `end` is `null` for a unit that never ended |
-| `margin` | By how much the two times can be off |
+| `margin` | By how much the two times can be off ([alignment.md](alignment.md)) |
 | `data` | The data that is on the line in this unit, written as in `data` of a call. `null`: the output carries no data, or the unit is damaged |

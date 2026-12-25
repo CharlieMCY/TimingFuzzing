@@ -25,18 +25,11 @@ from host.serialport import Port, PortError, PortStuck
 MARKER = 2
 """Channel of the marker. Channels count from 1."""
 INF = float("inf")
-TICKS = 2
-"""A time taken from the observer rests on two edges that its timer has counted:
-the edge itself and the marker edge that ties it to the target. Each is counted
-up to one tick late."""
-MARK = 5
-"""The target notes the time of a call within this many CPU cycles of the marker
-edge: no interrupt runs between the two, and the instructions take 2 cycles at
-the rising and 4 at the falling edge."""
-DRIFT = 1e-3
-"""The boards run from separate oscillators, and the ratio of the two wanders.
-Between two marker edges a time is therefore off by up to this part of its
-distance to the nearer one."""
+RATIO = 6.25e-4
+"""The boards run from separate oscillators, and the rate of the two counters
+against each other changes. Away from a point a converted time is off by up to
+this part of its distance to the nearest point: the largest value of the
+calibration (docs/alignment.md)."""
 DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 FLAGS = ("more edges than the observer stores", "an edge was lost", "DMA error", "the capture ran too long")
 
@@ -160,31 +153,49 @@ def edges(channel: list | None) -> tuple[int, list[int]]:
 # ---- one time for both boards -----------------------------------------------
 
 class Clock:
-    """Turns ticks of the observer into CPU cycles of the target.
+    """Turns ticks of the observer into CPU cycles of the target (docs/alignment.md).
 
-    Every call gives two points that both boards know: the marker changes its
-    level when the target notes the time before the call, and again when it notes
-    the time after the return. Between two points the time is interpolated, outside of them it
-    follows the rate of the whole round. A time is known best next to a marker
-    edge, which is where a call meets the hardware.
+    Every edge of the marker is a point that both boards know: the observer
+    stores its tick, and the target reads its cycle counter just before and just
+    after it, so the edge lies between the two readings. Between two points a
+    time is interpolated; before the first and after the last one it follows the
+    rate of the whole round.
+
+    `readings`: the two readings of the target for each edge of the marker, in
+    the order of time.
     """
 
-    def __init__(self, marker: tuple[int, list[int]], moments: list[int]):
+    def __init__(self, marker: tuple[int, list[int]], readings: list[tuple[int, int]]):
         level, self.ticks = marker
-        self.cycles = moments
-        if level != 0 or len(self.ticks) != len(moments) or len(moments) < 2:
-            raise Unusable(f"{len(self.ticks)} marker edges for {len(moments) // 2} calls")
-        self.rate = (moments[-1] - moments[0]) / (self.ticks[-1] - self.ticks[0])
-        """CPU cycles in one tick."""
-        for k in range(len(moments) - 1):
-            cycles, ticks = moments[k + 1] - moments[k], self.ticks[k + 1] - self.ticks[k]
-            if abs(cycles - self.rate * ticks) > TICKS * self.rate + 2 * MARK + DRIFT * cycles:
+        self.cycles = [(first + second) / 2 for first, second in readings]
+        self.bounds = [(second - first) / 2 for first, second in readings]
+        """How far the edge can lie from the middle of its two readings."""
+        if level != 0 or len(self.ticks) != len(readings) or len(readings) < 2:
+            raise Unusable(f"{len(self.ticks)} marker edges for {len(readings) // 2} calls")
+        length = self.cycles[-1] - self.cycles[0]
+        self.rate = length / (self.ticks[-1] - self.ticks[0])
+        """CPU cycles in one tick. The observer stores whole ticks, so a time
+        that rests on two of its values is off by less than one tick."""
+        self.open = (self.rate + self.bounds[0] + self.bounds[-1]) / length
+        """What the first and the last point leave open in the rate, as a part of it."""
+        for k in range(1, len(readings) - 1):           # each point lies where its two neighbours put it
+            before, after = self.cycles[k] - self.cycles[k - 1], self.cycles[k + 1] - self.cycles[k]
+            if self.ticks[k + 1] == self.ticks[k - 1]:
+                continue
+            part = (self.ticks[k] - self.ticks[k - 1]) / (self.ticks[k + 1] - self.ticks[k - 1])
+            allowed = (self.rate + self.bounds[k] + (1 - part) * self.bounds[k - 1] + part * self.bounds[k + 1]
+                       + RATIO * min(before, after))
+            if abs(before - part * (before + after)) > allowed:
                 raise Unusable("the marker and the times of the calls do not fit")
 
     def margin(self, cycle: float) -> float:
         """What a time from the observer can be off by, in cycles."""
-        k = bisect_right(self.cycles, cycle)
-        return TICKS * self.rate + MARK + DRIFT * min(abs(cycle - near) for near in self.cycles[max(k - 1, 0):k + 1])
+        if cycle < self.cycles[0] or cycle > self.cycles[-1]:
+            end = 0 if cycle < self.cycles[0] else -1
+            return self.rate + self.bounds[end] + abs(cycle - self.cycles[end]) * (RATIO + self.open)
+        k = min(max(bisect_right(self.cycles, cycle), 1), len(self.cycles) - 1)
+        return (self.rate + max(self.bounds[k - 1], self.bounds[k])
+                + RATIO * min(cycle - self.cycles[k - 1], self.cycles[k] - cycle))
 
     def __call__(self, tick: float) -> float:
         k = min(max(bisect_right(self.ticks, tick), 1), len(self.ticks) - 1)
@@ -389,15 +400,16 @@ a request. `second`: one of several units of a request, of which the second is
 all the time in which the device works on it."""
 
 
-def units(signal: dict, capture: dict | None, moments: list[int], bit: float) -> list[Unit]:
+def units(signal: dict, capture: dict | None, readings: list[tuple[int, int]], bit: float) -> list[Unit]:
     """The data units on the output in one round, each with its margin.
 
-    `moments`: the target's time before each call and after its return, in the
-    order of time. `bit`: cycles of one clock of the round's speed.
+    `readings`: the two readings of the target's cycle counter around each edge
+    of the marker, in the order of time. `bit`: cycles of one clock of the
+    round's speed.
     """
     if capture is None:
         raise Unusable("no capture")
-    clock = Clock(edges(capture["channels"][MARKER - 1]), moments)
+    clock = Clock(edges(capture["channels"][MARKER - 1]), readings)
     lines = []
     for channel in signal.get("lines", (1,)):
         level, ticks = edges(capture["channels"][channel - 1])
