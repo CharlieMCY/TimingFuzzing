@@ -6,100 +6,72 @@ The oracle judges the record of a round ([record.md](record.md)) with the contra
 python -m host.oracle <record.json> <contract.json>
 ```
 
-| Result | Meaning |
+It prints the broken promises of the round, one in a line, or `conforms`.
+
+## Reading the record
+
+| Term | By the fields of the record and of the contract |
 |---|---|
-| `conforms` | No promise is broken |
-| The broken promises, one in a line | Below |
-| `no reply` | `calls` of the record is `null` |
-| No verdict | `lost` of the record is not 0 |
+| Request | A call in `calls` whose `type` is start and whose `return` is `return.ok` |
+| Accepted stop | A call in `calls` whose `type` is stop and whose `return` is `return.ok` |
+| End of a request | An entry of `notifications` whose `name` is in `whole`, `cut` or `taken`: of the request that its `request` names, or, if `request` is `null`, of the oldest request without an end. With `reports` return, the return of an accepted stop is an end of every request without one before it. |
+| Data of a start on the line | The first `size` entries of `wire` whose `data` is the `data` of the start and whose `begin` is not before the `begin` of the start |
+| Met by a stop | There is an accepted stop s with `r.end <= s.begin`, and `s.begin` not after the `time` of the first end of r |
 
-```text
-read the record with the contract:
-    request  = a call of type start whose return is ok
-    its data = the data units that belong to it
-    its ends = what told its end
-    in work  = the requests whose data has not ended
+For a call c and a request r before it (`r.end <= c.begin`), with w the last data of r on the line, e the first end of r and s the stop that met r:
 
-1. line   the data of each request is all on the line, and there is no other data
-2. said   what each return value and each notification means holds for the requests in work at that time
-3. end    each request has exactly one end
-```
+| Condition | Meaning | Check |
+|---|---|---|
+| A | r is in work during all of c | `c.end < w.end - w.margin`, and not `s.begin < c.end`, and no end in `taken` with `time < c.end` |
+| B | r can be in work at some moment of c | Not both: `e.time < c.begin`, and one of `w.end + w.margin < c.begin`, `s.begin < c.begin`, an end in `taken` with `time < c.begin` |
 
-## The record, read with the contract
+A check is left out if a field that it uses is `null`.
 
-| Fact | From |
-|---|---|
-| A request | A call of type `start` whose `return` is the `ok` of the contract |
-| An accepted stop | A call of type `stop` whose `return` is the `ok` of the contract |
-| The meaning of a notification | The field of `notifications` in the contract that lists its `name`. A notification that no field lists says nothing |
-| An end of a request | A notification of `whole`, `cut` or `taken` with its `request`; one whose `request` is `null` belongs to the oldest request without an end. The return of an accepted stop whose `reports` is `"return"` is an end of every request without one |
-| The stop of a request | The first accepted stop that begins after the call of the request has returned and before an end of the request |
-| The request of a data unit with data | The start, made before the unit, whose next `data` is the `data` of the unit |
-| The request of a data unit without data | The oldest request that still lacks a data unit, and that no stop has ended before the unit |
-| The transfer of a request | From its call to the end of its last data unit. Without `wire` in the record: to its first end |
-| A request in work | From its call to the end of its transfer and of its first end. A request that a stop has met, or whose notification of `taken` has come, is in work no longer |
+## 1. line
 
-## 1. The line
+| Requirement | Check | Broken promise |
+|---|---|---|
+| Every data on the line is the data of a request | No entry of `wire` is the data of no start, and none is the data of a start that is no request | `line: data of no request`, `line: data of a refused request` |
+| The data of every request is all there; a request that a stop has met can have less | The number of data of r on the line is `r.size`, or r is met by a stop | `line: data missing` |
+| No data of a request begins after the driver said that it is complete or ended early | `name` of e in `whole` or `cut`: for each data w of r on the line, `w.begin - w.margin <= e.time` | `line: data after the end of its request was told` |
 
-Is every data unit on the line the data of an accepted request, and is it all there?
+## 2. said
 
-| Broken promise | Condition |
-|---|---|
-| `line: data missing` | A request that no stop has met has fewer data units than its `size` |
-| `line: data after the end of its request was told` | A data unit of a request begins after the first end of the request, and that end is no `taken` |
-| `line: data of a refused request` | A data unit belongs to a start that was not accepted |
-| `line: data of no request` | A data unit belongs to no request |
+For each call c:
 
-## 2. What the driver says
+| Requirement | Check | Broken promise |
+|---|---|---|
+| A start is accepted while, at some moment, fewer requests than fit are in work | `c.return == ok`: fewer than `capacity` requests meet A | `said: start accepted, had to be refused` |
+| A start is refused while, at some moment, as many requests as fit are in work | `c.return != ok`: at least `capacity` requests meet B | `said: start refused, had to be accepted` |
+| A stop is accepted while, at some moment, a request is in work | `c.return == ok`: a request meets B | `said: stop accepted, had to be refused` |
+| A stop is refused while, at some moment, no request is in work | `c.return != ok`: no request meets A | `said: stop refused, had to be accepted` |
+| A refusal has the return value of the contract | `c.return` is `ok` or `full` for a start, `ok` or `idle` for a stop | `said: start refused with another code`, `said: stop refused with another code` |
+| A query answers busy while, at some moment, a request is in work | `c.return == busy`: a request meets B | `said: busy, but no request is in work` |
+| A query answers idle while, at some moment, no request is in work | `c.return == idle`: no request meets A | `said: idle, but a request is in work` |
 
-Is what the driver says true for the device at that time? A return value speaks of some moment of its call, and a notification of the moment at which it comes.
+For the first end e of each request r, and for each notification n whose `name` is in `flushed`:
 
-| The driver says | The device |
-|---|---|
-| A start is accepted | Fewer requests than `capacity` are in work |
-| A start returns `full` | As many requests as `capacity` are in work |
-| A stop is accepted | A request is in work |
-| A stop returns `idle` | No request is in work |
-| A query returns `busy` | A request is in work |
-| A query returns `idle` | No request is in work |
-| A notification of `whole` | All data of its request is on the line |
-| A notification of `cut` | A stop has met its request |
-| A notification of `flushed` | All data of all requests so far is on the line |
-| A notification of `whole` or `cut` with an `amount` | So many data units of its request are on the line |
+| Requirement | Check | Broken promise |
+|---|---|---|
+| When the driver says complete, all data is on the line | `name` of e in `whole`: the number of data of r on the line is `r.size`, and `w.end - w.margin <= e.time` | `said: complete, before all data was transferred` |
+| When the driver says ended early, a stop has met the request | `name` of e in `cut`: r is met by a stop | `said: ended early, but nothing stopped it` |
+| The amount that the driver tells is the amount on the line | `e.amount` not `null`: `e.amount == r.size` for `whole`, `e.amount ==` the number of data of r on the line for `cut` | `said: wrong amount` |
+| When the driver says flushed, all data so far is on the line | Each r with `r.end <= n.time` that no stop has met before `n.time`: the number of its data on the line is `r.size`, and `w.end - w.margin <= n.time` | `said: flushed, before all data was transferred` |
 
-| Broken promise | Condition |
-|---|---|
-| `said: start accepted, had to be refused`, `said: start refused, had to be accepted` | The statement holds at no moment of the call |
-| `said: stop accepted, had to be refused`, `said: stop refused, had to be accepted` | The same for a stop |
-| `said: busy, but no request is in work`, `said: idle, but a request is in work` | The same for a query |
-| `said: start refused with another code`, `said: stop refused with another code` | The return value is neither `ok` nor the `full` or `idle` of the contract |
-| `said: complete, before all data was transferred` | `whole` comes before the last data unit of its request has ended, or the request lacks data |
-| `said: ended early, but nothing stopped it` | `cut` comes for a request that no accepted stop has met |
-| `said: flushed, before all data was transferred` | `flushed` comes while data of an earlier request is not on the line |
-| `said: wrong amount` | The `amount` is not the number of data units of the request on the line |
+## 3. end
 
-## 3. The end
+| Requirement | Check | Broken promise |
+|---|---|---|
+| Every request has exactly one end | The number of ends of r is 1 | `end: never reported`, `end: reported more than once` |
+| Every notification of an end belongs to a request | No notification with `name` in `whole`, `cut` or `taken` is the end of no request, and none names a start that is no request. With `reports` stop, a notification in `cut` can instead tell the end of an accepted stop | `end: reported without an open request`, `end: reported for a refused request` |
+| A stop that tells its own end has told it | `reports == "stop"`: after each accepted stop s there is a notification with `name` in `cut` and `time >= s.begin` | `end: stop accepted, never reported` |
+| After a request that no stop has met, the driver says flushed | The contract has `flushed`: no request that no stop has met has its `end` after the `time` of the last notification in `flushed` | `end: flushed never reported` |
+| Before each flushed there is a new request | The contract has `flushed`: before the `time` of each notification in `flushed`, and after that of the one before it, lies the `end` of a request | `end: flushed reported with nothing sent` |
 
-Does the driver tell the end of every accepted request exactly once?
+## Incomplete record
 
-| Broken promise | Condition |
-|---|---|
-| `end: never reported` | A request has no end |
-| `end: reported more than once` | A request has two ends |
-| `end: reported without an open request` | A notification of `whole`, `cut` or `taken` is the end of no request, and tells the end of no stop |
-| `end: reported for a refused request` | A notification names a start that was not accepted |
-| `end: stop accepted, never reported` | An accepted stop whose `reports` is `"stop"` has no notification of `cut` after its begin |
-| `end: flushed never reported` | No notification of `flushed` follows a request that no stop has met |
-| `end: flushed reported with nothing sent` | A notification of `flushed` comes with no request since the one before |
-
-## Where there is no verdict
-
-| Case | Verdict |
-|---|---|
-| A statement holds at some moment of the call, with the `margin` of the data units | Not broken |
-| A value of the contract is `null` | No promise that needs it is judged |
-| `full` or `idle` of a call is its `ok` | The return value of the call is not judged |
-| `reports` of a stop is `null` | The round is judged with each of its three values, and one that conforms is enough |
-| A call lies inside another call | The round is judged with each order in which the two can have taken effect, and one that conforms is enough |
-| `return` of a call is `null` | The call says nothing |
-| `wire` of the record is `null` | Question 1 is not asked |
+| Case | Check | Result |
+|---|---|---|
+| The target board has not answered | `calls` is `null` | `no reply`, and none of the three questions is asked |
+| A notification is lost | `lost != 0` | No verdict |
+| The record has no data of the line | `wire` is `null` | 1 is not asked; in A and B, `e.time` stands for `w.end` |

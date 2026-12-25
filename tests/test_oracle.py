@@ -29,21 +29,21 @@ TX8 = ("tx", 8, 0, 50, 0)       # call, size, begin, end, return
 STOP = ("abort", 0, 3000, 3090, 0)
 
 
-def data_of(i, size):
-    """The data that call i hands to the driver: other values for every call."""
-    return [40 * i + place for place in range(size)]
+def data_of(i):
+    """The value that call i hands to the driver in every data unit: another one for every call."""
+    return 40 * i + 7
 
 
-def sent(i, count, begin, first=0, margin=15):
-    """`count` data units of call i in a row from the time `begin`, the first one at the place `first`."""
-    return [{"begin": begin + UNIT * n, "end": begin + UNIT * (n + 1), "margin": margin, "data": 40 * i + first + n}
+def sent(i, count, begin, margin=15):
+    """`count` data units of call i in a row from the time `begin`."""
+    return [{"begin": begin + UNIT * n, "end": begin + UNIT * (n + 1), "margin": margin, "data": data_of(i)}
             for n in range(count)]
 
 
 def record(calls, notes=(), units=(), data=True, lost=0):
     """A record with the calls (call, size, begin, end, return) and the notifications (name, time, request, amount)."""
     return {"speed": 80000, "frame": 0, "unit": UNIT, "lost": lost,
-            "calls": [{"call": call, "size": size, "data": data_of(i, size) if data and size else None,
+            "calls": [{"call": call, "size": size, "data": data_of(i) if data and size else None,
                        "place": "main", "gap": 0, "masked": 0, "begin": begin, "end": end, "callback": False, "return": value}
                       for i, (call, size, begin, end, value) in enumerate(calls)],
             "notifications": [{"name": name, "time": time, "request": request, "amount": amount}
@@ -95,7 +95,9 @@ def test_kept_promises(contract, calls, notes, units):
     (UART, [TX8], [("DONE", 9000, 0, 8)], sent(0, 5, 100), ["line: data missing", "said: complete, before all data was transferred"]),
     (UART, [TX8], [("DONE", 9200, 0, 8)], sent(0, 8, 100) + [{"begin": 8300, "end": 9100, "margin": 15, "data": 999}],
      ["line: data of no request"]),
-    (UART, [TX8], [("DONE", 9200, 0, 8)], sent(0, 2, 100) + sent(0, 7, 2100, first=1), ["line: data of no request"]),      # one twice
+    (UART, [TX8], [("DONE", 9200, 0, 8)], sent(0, 9, 100), ["line: data of no request"]),                                  # one more
+    (UART, [TX8, ("tx", 4, 8300, 8350, 0)], [("DONE", 8200, 0, 8), ("DONE", 13300, 1, 4)],
+     sent(0, 8, 100) + sent(1, 1, 8150) + sent(1, 4, 9200), ["line: data of no request"]),         # before its start
     (UART, [TX8], [("DONE", 8200, 0, 8), ("OTHER", 8300, None, None)], sent(0, 8, 100), []),             # says nothing
     (UART, [TX8, ("tx", 4, 3000, 3050, -16)], [("DONE", 12200, 0, 8)], sent(0, 8, 100) + sent(1, 4, 8100),
      ["line: data of a refused request"]),
@@ -109,7 +111,7 @@ def test_broken_promises(contract, calls, notes, units, broken):
 
 
 def test_data_after_the_end_of_its_request_was_told():
-    units = sent(0, 3, 100) + sent(0, 1, 5000, first=3)
+    units = sent(0, 3, 100) + sent(0, 1, 5000)
     bad = judge(record([TX8, STOP], [("ABORTED", 3300, 0, 3)], units), UART)
     assert "line: data after the end of its request was told" in bad
 

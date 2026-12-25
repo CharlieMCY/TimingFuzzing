@@ -11,7 +11,7 @@ The record of one run of a test case on the two boards. It has one form for all 
     {
       "call":     string,
       "size":     integer,
-      "data":     null | [integer, ...],
+      "data":     null | integer,
       "place":    "main" | "masked" | "callback",
       "gap":      integer,
       "masked":   integer,
@@ -59,7 +59,7 @@ The record of one run of a test case on the two boards. It has one form for all 
 | `calls` | One entry for each call of the test case, in its order. `null`: the target board did not answer |
 | `call` | The call, as the contract of the driver names it ([contract.md](contract.md#calls)) |
 | `size` | Number of data units of the request that the call asks for, 0 for a call that asks for none |
-| `data` | The data that the call hands to the driver, one value for each data unit. `null`: it hands over none |
+| `data` | The value that the call hands to the driver in each of its data units, another one for each call of the round. `null`: it hands over none |
 | `place` | Where the test case asks for the call: `"main"`, the main program; `"masked"`, the main program with interrupts masked; `"callback"`, a callback of the driver |
 | `gap` | Time that the test case asks for before the call: from the return of the call before, or, in a callback, from the notification that this callback passes on |
 | `masked` | Time with interrupts masked before the call, 0 if they are not masked |
@@ -85,4 +85,4 @@ The record of one run of a test case on the two boards. It has one form for all 
 | `wire` | What the observer board sees on the output of the driver: one entry for each data unit on the line. `null`: the round has no capture that can be read |
 | `begin`, `end` | When the unit was on the line. `end` is `null` for a unit that never ended |
 | `margin` | By how much the two times can be off ([alignment.md](alignment.md)) |
-| `data` | The data that is on the line in this unit, written as in `data` of a call. `null`: the output carries no data, or the unit is damaged |
+| `data` | The value that is on the line in this unit. `null`: the output carries no data, or the unit is damaged |

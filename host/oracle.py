@@ -29,7 +29,7 @@ class Call:
     """Its number in `calls` of the record."""
     rule: dict
     size: int
-    data: tuple
+    data: int | None
     begin: float
     end: float
     value: int | None
@@ -65,7 +65,7 @@ class Unit:
 
 def calls_of(record: dict, contract: dict) -> list[Call]:
     rules = {rule["call"]: rule for rule in contract["calls"]}
-    return [Call(i, rules[c["call"]], c["size"], tuple(c["data"] or ()), c["begin"], c["end"], c["return"])
+    return [Call(i, rules[c["call"]], c["size"], c["data"], c["begin"], c["end"], c["return"])
             for i, c in enumerate(record["calls"])]
 
 
@@ -123,30 +123,26 @@ class Round:
         """The data units on the line for each request; under None those of no request. None: the record has no `wire`."""
         if record["wire"] is not None:
             self.units = {None: [], **{c.i: [] for c in self.starts}}
-            last = None
             for u in record["wire"]:
                 unit = Unit(u["begin"], INF if u["end"] is None else u["end"], u["margin"], u["data"])
-                last = self.request_of(unit, last)
-                self.units[last].append(unit)
+                self.units[self.request_of(unit)].append(unit)
 
-    def request_of(self, unit: Unit, last: int | None) -> int | None:
-        """The request that waits for this data unit.
+    def request_of(self, unit: Unit) -> int | None:
+        """The request whose data this unit is.
 
-        A request hands its data to the driver in order, and the line shows it
-        in order. A unit with data belongs to a start, made before it, whose
-        next data is the data of the unit: the request of the unit before, if
-        it is one of them, or else the oldest. A unit without data belongs to
-        the oldest request that still lacks a unit, and that no stop has ended
-        before it.
+        Every start of a round hands another value to the driver. A unit with
+        data belongs to the start, made before it, that handed over its value
+        and still lacks units. A unit without data belongs to the oldest
+        request that still lacks a unit, and that no stop has ended before it.
         """
         have = {i: len(units) for i, units in self.units.items() if i is not None}
         made = [c for c in self.starts if c.begin - unit.margin <= unit.begin and have[c.i] < c.size]
-        if any(c.data for c in self.starts):
-            waiting = [c.i for c in made if c.data and c.data[have[c.i]] == unit.data]
+        if any(c.data is not None for c in self.starts):
+            mine = [c.i for c in made if c.data is not None and c.data == unit.data]
         else:
-            waiting = [c.i for c in made if c.accepted and not
-                       (c.i in self.stopped and self.stopped[c.i].end + unit.margin < unit.begin)]
-        return last if last in waiting else waiting[0] if waiting else None
+            mine = [c.i for c in made if c.accepted and not
+                    (c.i in self.stopped and self.stopped[c.i].end + unit.margin < unit.begin)]
+        return mine[0] if mine else None
 
     def transfer(self, r: Call) -> tuple[float, float, float]:
         """Where the data of a request stands in time: before `lo` the device
@@ -217,8 +213,10 @@ def said(seen: Round) -> set[str]:
                 bad.add("said: idle, but a request is in work")
             continue
         if c.type == "start":
+            if capacity is None:
+                continue
             name, refusal = "start", rule["full"]
-            low, high = (0, capacity - 1 if capacity else INF) if c.accepted else (capacity or 1, INF)
+            low, high = (0, capacity - 1) if c.accepted else (capacity, INF)
         else:
             name, refusal = "stop", rule["idle"]
             low, high = (1, INF) if c.accepted else (0, 0)
