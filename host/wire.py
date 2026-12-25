@@ -380,24 +380,19 @@ def halves(lines: list, bit: float, unit: float) -> tuple[list[Unit], float]:
     return units, half / 5
 
 
-DECODERS = {"uart": uart, "irda": irda, "spi": spi, "can": can, "during": during, "laps": during, "halves": halves}
+DECODERS = {"uart": uart, "irda": irda, "spi": spi, "can": can, "during": during, "halves": halves}
 """Decoder for each `code` of a `signal` entry. `lines` of the entry names the
 channels of its lines, channel 1 if left out; the other values are options of
 the decoder. A decoder gets each line as (level before the first edge, edges in
 cycles) and the cycles of one clock of the round's speed. It returns the data
 units and by how many cycles a time that it computes can be off."""
-REST = {"uart": (1,), "irda": (0,), "spi": (0, 1), "can": (1,), "during": (0,), "laps": (0,), "halves": (0,)}
+REST = {"uart": (1,), "irda": (0,), "spi": (0, 1), "can": (1,), "during": (0,), "halves": (0,)}
 """The level at which each line of a signal rests, in the order of `lines`. The
 observer holds a captured line at this level while nothing drives it. A data
 line of `spi` has no level of its own then; it is taken to rest high."""
 HIGH = (3, 4)
 """Channels whose inputs the observer board itself pulls up: a line on them
 has to rest high."""
-FORMS = {"during": "whole", "laps": "second", "halves": "counted"}
-"""Codes whose units carry no data, and what a unit of them shows. `counted`:
-one data unit of a request. `whole`: all the time in which the device works on
-a request. `second`: one of several units of a request, of which the second is
-all the time in which the device works on it."""
 
 
 def units(signal: dict, capture: dict | None, readings: list[tuple[int, int]], bit: float) -> list[Unit]:
