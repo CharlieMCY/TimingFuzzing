@@ -53,8 +53,8 @@ The bench sets the peripheral up in one of three forms:
 |---|---|
 | Line | The output of channel 3 of TIM2, channel 1. It rests low |
 | Set-up | TIM2 counts at the speed of the round. The line shows the counter in one of the two forms below |
-| Data unit | One bit time in which the line is high |
-| A request of n data units | The line is high for n bit times |
+| Data unit | One time in which the line is high |
+| A request | One data unit |
 
 | Form | The driver | The line is high |
 |---|---|---|

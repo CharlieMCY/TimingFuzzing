@@ -50,7 +50,7 @@ The record of one run of a test case on the two boards. It has one form for all 
 |---|---|
 | `speed` | Clock rate of the peripheral in Hz |
 | `frame` | Time that a request takes on the line besides its data units |
-| `unit` | Time that one data unit takes on the line. A data unit is a byte on a UART or an SPI bus, a data byte of a CAN frame, a fixed length of time of a timer |
+| `unit` | Time that one data unit takes on the line. A data unit is a byte on a UART or an SPI bus, a data byte of a CAN frame, a time in which the line of a timer is high |
 
 ## Calls
 
