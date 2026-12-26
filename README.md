@@ -227,7 +227,7 @@ A driver has the same name everywhere.
 | `cmsis-usart-tx` | `ARM_USART_Send`, `ARM_USART_Control` with `ARM_USART_ABORT_SEND`, `ARM_USART_GetStatus` | [USART_STM32.c](https://github.com/Open-CMSIS-Pack/CMSIS-Driver_STM32/blob/bf8563054bb169d9c028ad5d8b9259c0056003d4/Drivers/USART_STM32.c) | USART3 TX on PB10 |
 | `rtthread-uart-tx` | `rt_device_write` on a serial device opened for DMA transmission | [dev_serial.c](https://github.com/RT-Thread/rt-thread/blob/2b9d73da3cd85b2ba1cd50e116bfd4a8c5542595/components/drivers/serial/dev_serial.c), [drv_usart.c](https://github.com/RT-Thread/rt-thread/blob/2b9d73da3cd85b2ba1cd50e116bfd4a8c5542595/bsp/stm32/libraries/HAL_Drivers/drivers/drv_usart.c) | USART3 TX on PB10 |
 | `rtthread-timer` | `rt_device_write`, `rt_device_control` with `CLOCK_TIMER_CTRL_STOP` on a timer device | [clock_timer.c](https://github.com/RT-Thread/rt-thread/blob/2b9d73da3cd85b2ba1cd50e116bfd4a8c5542595/components/drivers/clock_time/clock_timer.c), [drv_tim.c](https://github.com/RT-Thread/rt-thread/blob/2b9d73da3cd85b2ba1cd50e116bfd4a8c5542595/bsp/stm32/libraries/HAL_Drivers/drivers/drv_tim.c) | TIM2, shown by TIM4 on PB9 |
-| `nuttx-timer` | `ioctl` with `TCIOC_SETTIMEOUT` and `TCIOC_START`, `TCIOC_STOP`, `TCIOC_GETSTATUS` on `/dev/timer0` | [timer.c](https://github.com/apache/nuttx/blob/cd551311738d66e12082efa8053dac5788c3d63e/drivers/timers/timer.c), [stm32_tim_lowerhalf.c](https://github.com/apache/nuttx/blob/cd551311738d66e12082efa8053dac5788c3d63e/arch/arm/src/common/stm32/stm32_tim_lowerhalf.c) | TIM2, output on PB10 |
+| `nuttx-timer` | `ioctl` with `TCIOC_SETTIMEOUT` and `TCIOC_START`, `TCIOC_STOP`, `TCIOC_GETSTATUS` on `/dev/timer0` | [timer.c](https://github.com/apache/nuttx/blob/cd551311738d66e12082efa8053dac5788c3d63e/drivers/timers/timer.c), [stm32_tim_lowerhalf.c](https://github.com/apache/nuttx/blob/cd551311738d66e12082efa8053dac5788c3d63e/arch/arm/src/common/stm32/stm32_tim_lowerhalf.c) | TIM2, shown by TIM4 on PB9 |
 | `nuttx-oneshot` | `ioctl` with `OSIOC_START`, `OSIOC_CANCEL` on `/dev/oneshot0` | [oneshot.c](https://github.com/apache/nuttx/blob/cd551311738d66e12082efa8053dac5788c3d63e/drivers/timers/oneshot.c), [stm32_oneshot.c](https://github.com/apache/nuttx/blob/cd551311738d66e12082efa8053dac5788c3d63e/arch/arm/src/common/stm32/stm32_oneshot.c) | TIM2, output on PB10 |
 | `riot-can-tx` | `send`, `abort` of a CAN device | [classiccan.c](https://github.com/RIOT-OS/RIOT/blob/f295aa797db6c3155b0b90da12eeeb8dcfb1dc4b/cpu/stm32/periph/classiccan.c) | CAN1 in loopback, TX on PB9 |
 | `riot-timer` | `timer_set`, `timer_clear` | [timer.c](https://github.com/RIOT-OS/RIOT/blob/f295aa797db6c3155b0b90da12eeeb8dcfb1dc4b/cpu/stm32/periph/timer.c) | TIM2, output on PB10 |
@@ -298,6 +298,35 @@ The contracts of this repository were written so:
 | | |
 |---|---|
 | Model | Claude Opus 5.5 (`claude-opus-5-5`), reasoning effort `max` |
-| Program | Claude Code 2.1.357 |
 | Date | 2026-12-25 |
 
+## 7. Adapters
+
+The adapter of a driver is the folder `firmware/target/adapters/<driver>`: the files through which the bench calls the driver. A language model writes it from the prompt [firmware/target/adapters/prompt.md](firmware/target/adapters/prompt.md) and what the prompt names:
+
+| Part of the input | From |
+|---|---|
+| Contract of the driver | `contracts/<driver>.json` |
+| Hardware that the driver uses on the board | `hardware` of the driver's form in [configs/bench.json](configs/bench.json) |
+| Files with which the bench builds the adapters of the driver's framework | `firmware/target/stacks/<framework>/`, for Zephyr also `boards/alientek/pandora_stm32l496/` |
+| Interface of the bench | [firmware/target/core/adapter.h](firmware/target/core/adapter.h) |
+| Documentation of the driver | The files named in [contracts/drivers.json](contracts/drivers.json), as for the contract |
+| Command that builds the adapter | [firmware/target/adapters/build.sh](firmware/target/adapters/build.sh) |
+
+```bash
+CLAUDE=<the program of Claude Code> firmware/target/adapters/generate.sh <driver>...
+```
+
+[firmware/target/adapters/generate.sh](firmware/target/adapters/generate.sh) makes one call of Claude Code for each driver, in the folder of the adapter, which is empty at first. The model writes the files, builds the adapter and corrects the files until the build has no errors and no warnings. It can read and write the files of this folder and run the one command that builds the adapter, and nothing else:
+
+```bash
+python -m host.adapters prompt <driver> > input.txt
+cd firmware/target/adapters/<driver>
+claude -p --model claude-opus-5-5 --effort max --system-prompt "" --setting-sources "" \
+    --strict-mcp-config --disable-slash-commands --no-session-persistence \
+    --tools "Bash,Read,Edit,Write" --permission-mode dontAsk \
+    --allowedTools "Read(./**)" "Edit(./**)" "Bash(<repository>/firmware/target/adapters/build.sh <driver>)" \
+    --output-format stream-json --verbose < input.txt
+```
+
+The input and everything that the program reports of each conversation are kept in `runs/adapters/`.

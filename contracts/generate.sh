@@ -26,7 +26,6 @@ else
 	mapfile -t drivers < <(python -c "from host.contracts import DRIVERS; print('\n'.join(DRIVERS))")
 fi
 
-"$claude" --version > "$kept/version.txt"
 for driver in "${drivers[@]}"; do
 	python -m host.contracts prompt "$driver" > "$kept/$driver.prompt.txt"
 	(cd "$empty" && "$claude" -p --model "$MODEL" --effort "$EFFORT" --tools "" --system-prompt "" \

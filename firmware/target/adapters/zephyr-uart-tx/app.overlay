@@ -1,0 +1,22 @@
+/*
+ * USART3 sends on PB10, push-pull and pulled up to the level at which the
+ * line rests, through DMA1 channel 2 with request 2 (USART3_TX).
+ */
+#include <zephyr/dt-bindings/dma/stm32_dma.h>
+
+&usart3_tx_pb10 {
+	drive-push-pull;
+	bias-pull-up;
+};
+
+&dma1 {
+	status = "okay";
+};
+
+&usart3 {
+	pinctrl-0 = <&usart3_tx_pb10>;
+	pinctrl-names = "default";
+	dmas = <&dma1 2 2 (STM32_DMA_MEMORY_TO_PERIPH | STM32_DMA_MEM_INC)>;
+	dma-names = "tx";
+	status = "okay";
+};

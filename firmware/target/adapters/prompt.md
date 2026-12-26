@@ -2,7 +2,7 @@
 
 Write the adapter of one driver: the files through which a test bench calls the driver on the real chip. The bench makes the calls of the driver at chosen moments: in the main program, with interrupts masked, and in callbacks of the driver. It records every return value and every notification, and compares them with the contract of the driver, which states what the documentation promises. A mistake of the adapter would look like a mistake of the driver. So the adapter does what an application does that keeps to the documentation, and nothing else.
 
-Below you find the contract of the driver, the hardware that the driver uses on the board, the files that an adapter of its framework consists of, the interface of the bench, and the documentation of the driver: its manual page, or its header or source file without the code.
+Below you find the contract of the driver, the hardware that the driver uses on the board, the files with which the bench builds the adapters of the driver's framework, the interface of the bench, and the documentation of the driver: its manual page, or its header or source file without the code.
 
 # Terms
 
@@ -46,4 +46,6 @@ A return value is passed on as one number:
 
 # Answer
 
-Answer with the files of the adapter and nothing else. Each file is a line with its name, in the form `### adapter.c`, and after it the whole file in a fenced block. C is written with tabs, in the style of the Linux kernel. The source file has this order: the head comment, the includes, the names of the notifications, the callbacks, the calls, `adapter_calls` and `adapter_call_count`, then `adapter_round`, `adapter_init` and `adapter_speed`.
+Write the files of the adapter into the current folder, which is empty: its source file, and each other file that the files of the bench take from the folder of an adapter, if the adapter needs it. What the files of the bench already set up is not set up again. C is written with tabs, in the style of the Linux kernel. The source file has this order: the head comment, the includes, the names of the notifications, the callbacks, the calls, `adapter_calls` and `adapter_call_count`, then `adapter_round`, `adapter_init` and `adapter_speed`.
+
+Then build the adapter with the command at the end of this text. It prints the errors and the warnings of the build. Correct the files and build again until the build has neither. You can read and write only the files of the current folder, and run only this command.
