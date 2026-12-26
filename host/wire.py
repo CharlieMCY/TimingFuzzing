@@ -6,10 +6,10 @@ Channel 2 is the marker, whose level the target changes at the entry and at the
 return of each call; it ties the observer's time to the target's, which notes
 its cycle counter at the same edges. The other channels take the lines of the driver under test.
 
-A decoder turns the edges of these lines into data units. The `signal` entry of
-the driver in configs/bench.json names the decoder and the channels that
-its lines are on, so another kind of signal needs another decoder and nothing
-else.
+A decoder turns the edges of these lines into data units. configs/bench.json
+names for each driver the form of its output, and the `signal` entry of the
+form names the decoder and the channels that its lines are on, so another kind
+of signal needs another decoder and nothing else.
 """
 
 from __future__ import annotations

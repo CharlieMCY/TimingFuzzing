@@ -7,7 +7,7 @@ Below you find the contract of the driver, the hardware that the driver uses on 
 # Terms
 
 - Request: the work that the driver does after a call has returned. A call is accepted, and the request is open. Its data goes onto the line, one data unit after the other. It ends when all of its data is on the line, or when a stop ends it early. The driver tells the caller.
-- Data unit: a byte on a serial line or a bus, a data byte of a frame, a fixed length of time of a timer. The size of a request is its number of data units.
+- Data unit: a byte on a serial line or a bus, a data byte of a frame, a time in which the line of a timer is high. The size of a request is its number of data units.
 - Start: a call that opens a request. Stop: a call that ends the open requests early. Query: a call that asks whether a request is open.
 - Notification: a callback, an event or a signal by which the driver tells the caller something about a request.
 

@@ -1,106 +1,51 @@
 {
-  "zephyr-uart-tx": {
-    "speeds": [115200, 921600], "most": 256, "clocks": [0, 10], "why": "8N1: 10 bits per byte",
-    "signal": {"code": "uart", "frame": 10}
+  "forms": {
+    "uart": {"speeds": [115200, 921600], "most": 256, "data": [0, 255], "clocks": [0, 10], "signal": {"code": "uart", "frame": 10},
+      "hardware": "USART3 with its transmit line on PB10, push-pull, which rests high. 8 data bits, no parity, 1 stop bit, no flow control. The speed of the round is the baud rate."},
+    "infrared": {"speeds": [57600, 115200], "most": 256, "data": [0, 255], "clocks": [0, 10], "signal": {"code": "irda", "lead": 0.0625},
+      "hardware": "USART3 in IrDA mode with its transmit line on PB10, push-pull, which rests low. 8 data bits, no parity, 1 stop bit, normal power mode. The speed of the round is the baud rate."},
+    "smartcard": {"speeds": [57600, 115200], "most": 256, "data": [0, 255], "clocks": [0, 11.5], "signal": {"code": "uart", "frame": 11.5, "bits": 9, "parity": "even"},
+      "hardware": "USART3 in smartcard mode with its data line on PB10, open drain, which rests high. 8 data bits, even parity, 1.5 stop bits, no NACK. The speed of the round is the baud rate."},
+    "spi": {"speeds": [312500, 625000], "most": 256, "data": [0, 255], "clocks": [0, 8], "signal": {"code": "spi", "lines": [1, 3]},
+      "hardware": "SPI2 as master with its clock on PB10, which rests low, and its data output on PB15, which rests high; both push-pull. Nothing is connected to the bus, and there is no select line. The clock is low at rest and the data is valid at its rising edge; 8 bits, the highest first. The speed of the round is the clock rate."},
+    "can": {"speeds": [500000, 1000000], "most": 8, "data": [0, 255], "clocks": [44, 8], "signal": {"code": "can", "lines": [4]},
+      "hardware": "CAN1 with its transmit line on PB9 and its receive line on PB8, which rest high. Loopback mode. Data frames with an identifier of 11 bits; the identifier of a request is the value of its data. A data unit is a data byte. The speed of the round is the bit rate."},
+    "counter": {"speeds": [1000000], "most": 1, "data": [1, 255], "signal": {"code": "during"},
+      "hardware": "TIM2, which counts at the speed of the round. PB10 is the output of its channel 3, set up once and never touched by the driver: PWM mode 2 with the compare value 1, so the line is high while the counter is not 0. The time of a request is the value of its data, in periods of the counter."},
+    "alarm": {"speeds": [1000000], "most": 1, "data": [1, 255], "signal": {"code": "during"},
+      "hardware": "TIM2, which counts at the speed of the round and runs all the time; the alarm is on its channel 3. PB10 is the output of this channel, set up once: PWM mode 1, so the line is high while the counter is below the compare value. After a cancel that the driver has accepted, the adapter sets the compare value of the channel to the counter. The time of a request is the value of its data, in periods of the counter."},
+    "dma": {"speeds": [80000000], "most": 256, "data": null, "clocks": [0, 320], "signal": {"code": "halves", "unit": 320},
+      "hardware": "A transfer from memory to memory in words of 32 bits. Its destination is the register GPIOB->BSRR, whose address stays the same. A data unit is 64 words: the first is GPIO_BSRR_BS10, the 33rd is GPIO_BSRR_BR10, the others are 0. PB10 is a push-pull output that is low before the first request."},
+    "square": {"speeds": [1000000], "most": 1, "data": [1, 255], "signal": {"code": "square", "lines": [4]},
+      "hardware": "TIM2, which counts at the speed of the round. PB9 is the output of channel 4 of TIM4. TIM4 counts at 1 MHz with a period of 4 and is high for half of it, and it counts only while TIM2 is enabled: TIM2 gives \"counter enabled\" as its trigger output, and TIM4 takes it as its gate. No channel of TIM2 is enabled. The time of a request is the value of its data, in periods of the counter."}
   },
-  "zephyr-spi": {
-    "speeds": [312500, 625000], "most": 256, "clocks": [0, 8], "why": "8 bits per byte",
-    "signal": {"code": "spi", "lines": [1, 3]}
-  },
-  "zephyr-can-tx": {
-    "speeds": [500000, 1000000], "most": 8, "clocks": [44, 8], "why": "a frame has 44 bits and 8 for each byte; stuff bits come on top",
-    "signal": {"code": "can", "lines": [4]}
-  },
-  "zephyr-counter": {
-    "speeds": [1000000], "most": 256, "clocks": [-1, 4], "why": "a unit is 4 ticks, the first tick can come at once",
-    "signal": {"code": "during"}
-  },
-  "zephyr-dma": {
-    "speeds": [80000000], "most": 256, "clocks": [0, 320], "why": "a unit is 64 words of 5 cycles each, as measured on the pin",
-    "signal": {"code": "halves", "unit": 320}
-  },
-  "hal-uart-tx": {
-    "speeds": [115200, 921600], "most": 256, "clocks": [0, 10], "why": "8N1: 10 bits per byte",
-    "signal": {"code": "uart", "frame": 10}
-  },
-  "hal-usart-tx": {
-    "speeds": [115200, 921600], "most": 256, "clocks": [0, 10], "why": "8N1: 10 bits per byte",
-    "signal": {"code": "uart", "frame": 10}
-  },
-  "hal-irda-tx": {
-    "speeds": [57600, 115200], "most": 256, "clocks": [0, 10], "why": "8N1: 10 bits per byte, at most 115200 baud",
-    "signal": {"code": "irda", "lead": 0.0625}
-  },
-  "hal-smartcard-tx": {
-    "speeds": [57600, 115200], "most": 256, "clocks": [-0.5, 12], "why": "8E1.5: 11.5 bits per byte and half a bit before the next byte; the open-drain line rises in 0.7 us, too slowly for a faster clock",
-    "signal": {"code": "uart", "frame": 11.5, "bits": 9, "parity": "even"}
-  },
-  "hal-spi-tx": {
-    "speeds": [312500, 625000], "most": 256, "clocks": [0, 8], "why": "8 bits per byte",
-    "signal": {"code": "spi", "lines": [1, 3]}
-  },
-  "hal-spi-txrx": {
-    "speeds": [312500, 625000], "most": 256, "clocks": [0, 8], "why": "8 bits per byte",
-    "signal": {"code": "spi", "lines": [1, 3]}
-  },
-  "hal-can-tx": {
-    "speeds": [500000, 1000000], "most": 8, "clocks": [44, 8], "why": "a frame has 44 bits and 8 for each byte; stuff bits come on top",
-    "signal": {"code": "can", "lines": [4]}
-  },
-  "hal-dma": {
-    "speeds": [80000000], "most": 256, "clocks": [0, 320], "why": "a unit is 64 words of 5 cycles each, as measured on the pin",
-    "signal": {"code": "halves", "unit": 320}
-  },
-  "chibios-spi": {
-    "speeds": [312500, 625000], "most": 256, "clocks": [0, 8], "why": "8 bits per byte",
-    "signal": {"code": "spi", "lines": [1, 3]}
-  },
-  "chibios-uart-tx": {
-    "speeds": [115200, 921600], "most": 256, "clocks": [0, 10], "why": "8N1: 10 bits per byte",
-    "signal": {"code": "uart", "frame": 10}
-  },
-  "chibios-can-tx": {
-    "speeds": [500000, 1000000], "most": 8, "clocks": [44, 8], "why": "a frame has 44 bits and 8 for each byte; stuff bits come on top",
-    "signal": {"code": "can", "lines": [4]}
-  },
-  "cmsis-spi": {
-    "speeds": [312500, 625000], "most": 256, "clocks": [0, 8], "why": "8 bits per byte",
-    "signal": {"code": "spi", "lines": [1, 3]}
-  },
-  "cmsis-usart-tx": {
-    "speeds": [115200, 921600], "most": 256, "clocks": [0, 10], "why": "8N1: 10 bits per byte",
-    "signal": {"code": "uart", "frame": 10}
-  },
-  "rtthread-uart-tx": {
-    "speeds": [115200, 921600], "most": 256, "clocks": [0, 10], "why": "8N1: 10 bits per byte",
-    "signal": {"code": "uart", "frame": 10}
-  },
-  "nuttx-oneshot": {
-    "speeds": [1000000], "most": 256, "clocks": [0, 4], "why": "a unit is 4 ticks",
-    "signal": {"code": "during"}
-  },
-  "nuttx-timer": {
-    "speeds": [1000000], "most": 256, "clocks": [0, 4], "why": "a unit is 4 ticks",
-    "signal": {"code": "laps"}
-  },
-  "riot-can-tx": {
-    "speeds": [500000, 1000000], "most": 8, "clocks": [44, 8], "why": "a frame has 44 bits and 8 for each byte; stuff bits come on top",
-    "signal": {"code": "can", "lines": [4]}
-  },
-  "riot-timer": {
-    "speeds": [1000000], "most": 256, "clocks": [-1, 4], "why": "a unit is 4 ticks, the first tick can come at once",
-    "signal": {"code": "during"}
-  },
-  "mbed-uart-tx": {
-    "speeds": [115200, 921600], "most": 256, "clocks": [0, 10], "why": "8N1: 10 bits per byte",
-    "signal": {"code": "uart", "frame": 10}
-  },
-  "mbed-spi": {
-    "speeds": [312500, 625000], "most": 256, "clocks": [0, 8], "why": "8 bits per byte",
-    "signal": {"code": "spi", "lines": [1, 3]}
-  },
-  "mbed-can-tx": {
-    "speeds": [500000, 1000000], "most": 8, "clocks": [44, 8], "why": "a frame has 44 bits and 8 for each byte; stuff bits come on top",
-    "signal": {"code": "can", "lines": [4]}
+  "drivers": {
+    "zephyr-uart-tx": "uart",
+    "zephyr-spi": "spi",
+    "zephyr-can-tx": "can",
+    "zephyr-counter": "alarm",
+    "zephyr-dma": "dma",
+    "hal-uart-tx": "uart",
+    "hal-usart-tx": "uart",
+    "hal-irda-tx": "infrared",
+    "hal-smartcard-tx": "smartcard",
+    "hal-spi-tx": "spi",
+    "hal-spi-txrx": "spi",
+    "hal-can-tx": "can",
+    "hal-dma": "dma",
+    "chibios-spi": "spi",
+    "chibios-uart-tx": "uart",
+    "chibios-can-tx": "can",
+    "cmsis-spi": "spi",
+    "cmsis-usart-tx": "uart",
+    "rtthread-uart-tx": "uart",
+    "rtthread-timer": "square",
+    "nuttx-oneshot": "counter",
+    "nuttx-timer": "counter",
+    "riot-can-tx": "can",
+    "riot-timer": "alarm",
+    "mbed-uart-tx": "uart",
+    "mbed-spi": "spi",
+    "mbed-can-tx": "can"
   }
 }
