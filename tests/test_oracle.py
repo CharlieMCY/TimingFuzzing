@@ -123,6 +123,30 @@ def test_a_call_in_a_callback_can_lie_inside_the_stop_that_it_follows():
     assert judge(record(calls, notes, sent(0, 3, 100) + sent(2, 4, 3400)), UART) == []
 
 
+THREE = {**UART, "capacity": 3}
+"""Three requests at a time."""
+
+
+def test_a_notification_that_names_no_request_is_only_counted_while_several_are_open():
+    calls = [("tx", 2, 0, 50, 0), ("tx", 2, 100, 150, 0)]
+    late_first = sent(1, 2, 200) + sent(0, 2, 2200)         # the second request leaves the device first
+    unnamed = [("DONE", 2300, None, None), ("DONE", 4300, None, None)]
+    assert judge(record(calls, unnamed, late_first), THREE) == []
+    named = [("DONE", 2300, 0, None), ("DONE", 4300, 1, None)]      # the same times, with the wrong requests
+    assert judge(record(calls, named, late_first), THREE) == [
+        "line: data after the end of its request was told", "said: complete, before all data was transferred"]
+    # Nor is it known whose end the next one is: its amount is that of the first request.
+    calls = [("tx", 3, 0, 50, 0), ("tx", 2, 100, 150, 0)]
+    late_first = sent(1, 2, 200) + sent(0, 3, 2200)
+    assert judge(record(calls, [("DONE", 2300, None, 2), ("DONE", 5300, None, 3)], late_first), THREE) == []
+    # Their number is checked as before.
+    assert judge(record(calls, unnamed[:1], late_first), THREE) == ["end: never reported"]
+    assert judge(record(calls, unnamed + [("DONE", 5000, None, None)], late_first), THREE) == ["end: reported without an open request"]
+    # With one request open it is the end of that request.
+    assert judge(record([("tx", 2, 0, 50, 0)], [("DONE", 1000, None, None)], sent(0, 2, 200)), THREE) == [
+        "line: data after the end of its request was told", "said: complete, before all data was transferred"]
+
+
 def test_data_units_without_data_go_to_the_requests_in_their_order():
     pulses = [{"begin": 100 + UNIT * n, "end": 100 + UNIT * (n + 1), "margin": 15, "data": None} for n in range(3)]
     done = [("DONE", 3200, 0, 3)]

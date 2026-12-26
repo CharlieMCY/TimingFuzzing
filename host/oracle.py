@@ -51,6 +51,9 @@ class End:
     time: float
     meaning: str
     amount: int | None = None
+    known: bool = True
+    """False: the notification named no request, and it is not known which of
+    several requests it ends. Such an end is counted, and nothing else uses it."""
 
 
 @dataclass(frozen=True)
@@ -89,6 +92,8 @@ class Round:
         events += [(s.end, 0, s) for s in self.stops if s.rule.get("reports") == "return"]
         owed = [s for s in self.stops if s.rule.get("reports") == "stop"]
         """Accepted stops that tell their own end and have not done so yet."""
+        mixed: set[int] = set()
+        """Requests of which a notification without a request has ended one, and it is not known which."""
         for time, _, event in sorted(events, key=lambda e: e[:2]):
             if isinstance(event, Call):                 # the return of a stop ends the requests that are open
                 for r in self.requests:
@@ -102,11 +107,15 @@ class Round:
             due = what == "cut" and next((s for s in owed if s.begin <= time), None)
             if due:
                 owed.remove(due)
-            request = event["request"]
-            if request is None:                         # it names no request: the oldest one without an end
-                request = next((r.i for r in self.requests if r.begin <= time and not self.ends[r.i]), None)
+            request, known = event["request"], True
+            if request is None:                         # it names no request: the one without an end
+                open_ = [r.i for r in self.requests if r.begin <= time and not self.ends[r.i]]
+                if len(open_) > 1:
+                    mixed.update(open_)
+                request = open_[0] if open_ else None
+                known = request not in mixed
             if request in self.ends:
-                self.ends[request].append(End(time, what, event["amount"]))
+                self.ends[request].append(End(time, what, event["amount"], known))
             elif not due:
                 self.stray = True
         self.silent = bool(owed)
@@ -116,7 +125,7 @@ class Round:
         """Request -> the first accepted stop that met it open."""
         for s in sorted(self.stops, key=lambda s: s.begin):
             for r in self.requests:
-                if r.end <= s.begin and not any(e.time < s.begin for e in self.ends[r.i]):
+                if r.end <= s.begin and not any(e.known and e.time < s.begin for e in self.ends[r.i]):
                     self.stopped.setdefault(r.i, s)
 
         self.units: dict[int | None, list[Unit]] | None = None
@@ -150,6 +159,8 @@ class Round:
         `whole` it surely has not moved all its data. Without data units the
         device works on a request until the driver tells its end."""
         if self.units is None:
+            if self.ends[r.i] and not self.ends[r.i][0].known:
+                return -INF, INF, -INF
             end = self.ends[r.i][0].time if self.ends[r.i] else INF
             return end, end, -INF
         mine = self.units[r.i]
@@ -163,14 +174,14 @@ class Round:
         still does: a stop has met it, or the driver has told that it took all
         its data."""
         stop = self.stopped.get(r.i)
-        return stop is not None and stop.begin < t or any(e.meaning == "taken" and e.time < t for e in self.ends[r.i])
+        return stop is not None and stop.begin < t or any(e.known and e.meaning == "taken" and e.time < t for e in self.ends[r.i])
 
     def in_work(self, c: Call) -> tuple[int, int]:
         """How many requests are in work during the call: during all of it at
         least, and at some moment of it at most."""
         before = [r for r in self.requests if r.end <= c.begin]
         least = sum(c.end < self.transfer(r)[0] and not self.over(r, c.end) for r in before)
-        most = sum(not (any(e.time < c.begin for e in self.ends[r.i])
+        most = sum(not (any(e.known and e.time < c.begin for e in self.ends[r.i])
                         and (self.over(r, c.begin) or self.transfer(r)[1] < c.begin)) for r in before)
         return least, most
 
@@ -190,7 +201,7 @@ def on_line(seen: Round) -> set[str]:
             continue
         if len(mine) < c.size and c.i not in seen.stopped:
             bad.add("line: data missing")
-        if ends and ends[0].meaning != "taken" and any(ends[0].time < unit.begin - unit.margin for unit in mine):
+        if ends and ends[0].known and ends[0].meaning != "taken" and any(ends[0].time < unit.begin - unit.margin for unit in mine):
             bad.add("line: data after the end of its request was told")
     return bad
 
@@ -231,7 +242,7 @@ def said(seen: Round) -> set[str]:
             bad.add(f"said: {name} refused with another code")
 
     for r in seen.requests:
-        if not seen.ends[r.i]:
+        if not seen.ends[r.i] or not seen.ends[r.i][0].known:
             continue
         end, whole = seen.ends[r.i][0], seen.transfer(r)[2]
         if end.meaning == "whole" and end.time < whole:
