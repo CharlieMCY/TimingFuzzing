@@ -16,7 +16,7 @@
       "hardware": "TIM2, which counts at the speed of the round and runs all the time; the alarm is on its channel 3. PB10 is the output of this channel, set up once: PWM mode 1, so the line is high while the counter is below the compare value. After a cancel that the driver has accepted, the adapter sets the compare value of the channel to the counter. The time of a request is the value of its data, in periods of the counter."},
     "dma": {"speeds": [80000000], "most": 256, "data": null, "clocks": [0, 320], "signal": {"code": "halves", "unit": 320},
       "hardware": "A transfer from memory to memory in words of 32 bits. Its destination is the register GPIOB->BSRR, whose address stays the same. A data unit is 64 words: the first is GPIO_BSRR_BS10, the 33rd is GPIO_BSRR_BR10, the others are 0. PB10 is a push-pull output that is low before the first request."},
-    "square": {"speeds": [1000000], "most": 1, "data": [1, 255], "signal": {"code": "square", "lines": [4]},
+    "square": {"speeds": [1000000], "most": 1, "data": [1, 255], "signal": {"code": "square", "lines": [4], "half": 2},
       "hardware": "TIM2, which counts at the speed of the round. PB9 is the output of channel 4 of TIM4. TIM4 counts at 1 MHz with a period of 4 and is high for half of it, and it counts only while TIM2 is enabled: TIM2 gives \"counter enabled\" as its trigger output, and TIM4 takes it as its gate. No channel of TIM2 is enabled. The time of a request is the value of its data, in periods of the counter."}
   },
   "drivers": {
@@ -41,7 +41,7 @@
     "rtthread-uart-tx": "uart",
     "rtthread-timer": "square",
     "nuttx-oneshot": "counter",
-    "nuttx-timer": "counter",
+    "nuttx-timer": "square",
     "riot-can-tx": "can",
     "riot-timer": "alarm",
     "mbed-uart-tx": "uart",

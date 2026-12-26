@@ -34,6 +34,10 @@ DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 FLAGS = ("more edges than the observer stores", "an edge was lost", "DMA error", "the capture ran too long")
 
 
+DAMAGED = -1
+"""The value of a unit whose signal breaks the form of a unit: a number that no data has."""
+
+
 class Unusable(Exception):
     """The capture of a round cannot be read as hardware state."""
 
@@ -45,7 +49,7 @@ class Unit:
     begin: float
     end: float
     value: int | None
-    """None: the signal breaks the form of a unit."""
+    """None: the output carries no data. DAMAGED: the signal breaks the form of a unit."""
     margin: float = 0.0
     """What `begin` and `end` can be off by."""
 
@@ -241,12 +245,12 @@ def uart(lines: list, bit: float, frame: float = 10, bits: int = 8, parity: str 
             continue
         start, last = times[k], times[k] + (frame - 0.5) * bit
         if at(start + bit / 2):
-            units.append(Unit(start, times[k + 1], None))
+            units.append(Unit(start, times[k + 1], DAMAGED))
             k += 2
             continue
         value = sum(at(start + (1.5 + n) * bit) << n for n in range(bits))
         good = at(last) and (parity != "even" or bin(value).count("1") % 2 == 0)
-        units.append(Unit(start, start + frame * bit, value & 0xFF if good else None))
+        units.append(Unit(start, start + frame * bit, value & 0xFF if good else DAMAGED))
         k = bisect_right(times, last)
     return units, frame / 2
 
@@ -266,7 +270,7 @@ def irda(lines: list, bit: float, lead: float, frame: float = 10) -> tuple[list[
             value &= ~(1 << (n - 1)) & 0xFF
             good = good and 1 <= n <= 8
             k += 1
-        units.append(Unit(begin, begin + frame * bit, value if good else None))
+        units.append(Unit(begin, begin + frame * bit, value if good else DAMAGED))
     return units, frame / 2
 
 
@@ -286,7 +290,7 @@ def spi(lines: list, bit: float, bits: int = 8) -> tuple[list[Unit], float]:
     units, run = [], []
     for pulse in pulses:
         if run and pulse[0] - run[-1][0] > 1.5 * bit:       # a gap inside a unit
-            units.append(Unit(run[0][0], run[-1][1], None))
+            units.append(Unit(run[0][0], run[-1][1], DAMAGED))
             run = []
         run.append(pulse)
         if len(run) == bits:
@@ -296,7 +300,7 @@ def spi(lines: list, bit: float, bits: int = 8) -> tuple[list[Unit], float]:
             units.append(Unit(run[0][0], run[-1][1], value))
             run = []
     if run:
-        units.append(Unit(run[0][0], run[-1][1], None))
+        units.append(Unit(run[0][0], run[-1][1], DAMAGED))
     return units, 0
 
 
@@ -348,7 +352,7 @@ def can(lines: list, bit: float) -> tuple[list[Unit], float]:
                           for n, ((first, value), end) in enumerate(zip(found, ends))]
                 place, found = place + 10, None
         if found is not None:                   # not the form of a frame
-            units.append(Unit(start, start + place * bit, None))
+            units.append(Unit(start, start + place * bit, DAMAGED))
         slack = max(slack, place * off)
         k = bisect_right(times, start + (place - 0.5) * bit)
     return units, slack
@@ -360,7 +364,23 @@ def during(lines: list, bit: float) -> tuple[list[Unit], float]:
     which the line is high gives one unit, however many data units the request
     has; it ends with the falling edge, where the device is done."""
     (_, times) = lines[0]
-    return [Unit(times[k], times[k + 1] if k + 1 < len(times) else INF, 0) for k in rising(lines[0])], 0
+    return [Unit(times[k], times[k + 1] if k + 1 < len(times) else INF, None) for k in rising(lines[0])], 0
+
+
+def square(lines: list, bit: float, half: float) -> tuple[list[Unit], float]:
+    """A line that changes its level every `half` clocks while the device has a
+    request to work on, and stands still otherwise, such as the output of a
+    timer that counts only while the timer of the driver is enabled. A row of
+    changes is one unit. Two changes are of one row if the time between them is
+    nearer to `half` clocks than to twice that.
+
+    The device begins to work within `half` clocks before the first change of a
+    row and stops within `half` clocks after its last one: the unit begins and
+    ends in the middle of these times, and they can be off by half of them."""
+    (_, times), step = lines[0], half * bit
+    firsts = [k for k in range(len(times)) if k == 0 or times[k] - times[k - 1] > 1.5 * step]
+    lasts = [k - 1 for k in firsts[1:]] + [len(times) - 1]
+    return [Unit(times[a] - step / 2, times[b] + step / 2, None) for a, b in zip(firsts, lasts)], step / 2
 
 
 def halves(lines: list, bit: float, unit: float) -> tuple[list[Unit], float]:
@@ -376,17 +396,17 @@ def halves(lines: list, bit: float, unit: float) -> tuple[list[Unit], float]:
     for k, fall in enumerate(times):
         if level ^ k & 1:                       # the line is high before this edge
             risen = k > 0 and abs(fall - times[k - 1] - half) <= half / 4
-            units.append(Unit(times[k - 1] if risen else fall - half, fall + half, 0))
+            units.append(Unit(times[k - 1] if risen else fall - half, fall + half, None))
     return units, half / 5
 
 
-DECODERS = {"uart": uart, "irda": irda, "spi": spi, "can": can, "during": during, "halves": halves}
+DECODERS = {"uart": uart, "irda": irda, "spi": spi, "can": can, "during": during, "square": square, "halves": halves}
 """Decoder for each `code` of a `signal` entry. `lines` of the entry names the
 channels of its lines, channel 1 if left out; the other values are options of
 the decoder. A decoder gets each line as (level before the first edge, edges in
 cycles) and the cycles of one clock of the round's speed. It returns the data
 units and by how many cycles a time that it computes can be off."""
-REST = {"uart": (1,), "irda": (0,), "spi": (0, 1), "can": (1,), "during": (0,), "halves": (0,)}
+REST = {"uart": (1,), "irda": (0,), "spi": (0, 1), "can": (1,), "during": (0,), "square": (1,), "halves": (0,)}
 """The level at which each line of a signal rests, in the order of `lines`. The
 observer holds a captured line at this level while nothing drives it. A data
 line of `spi` has no level of its own then; it is taken to rest high."""

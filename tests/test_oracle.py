@@ -155,6 +155,18 @@ def test_data_units_without_data_go_to_the_requests_in_their_order():
         ["line: data missing", "said: complete, before all data was transferred"]
 
 
+def test_a_unit_is_told_by_its_data_only_where_the_output_carries_data():
+    # A timer: each call hands over a value, its time, and the line shows none.
+    high = [{"begin": 100, "end": 5100, "margin": 15, "data": None}]
+    assert judge(record([("tx", 1, 0, 50, 0)], [("DONE", 5200, None, None)], high), UART) == []
+    assert judge(record([("tx", 1, 0, 50, 0)], [("DONE", 5200, None, None)], high + [{**high[0], "begin": 6000, "end": 7000}]),
+                 UART) == ["line: data of no request"]
+    # A damaged unit is the data of no request, also when it is the only one on the line.
+    damaged = [{"begin": 100, "end": 1100, "margin": 15, "data": -1}]
+    assert judge(record([("tx", 1, 0, 50, 0)], [("DONE", 1200, 0, 1)], damaged), UART) == [
+        "line: data missing", "line: data of no request", "said: complete, before all data was transferred"]
+
+
 def test_a_record_without_data_units_is_judged_by_what_the_driver_told():
     assert judge(record([TX8], [("DONE", 8200, 0, 8)], None), UART) == []
     early = judge(record([TX8, ("tx", 4, 3000, 3050, 0)], [("DONE", 8200, 0, 8), ("DONE", 12200, 1, 4)], None), UART)

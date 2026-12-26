@@ -141,13 +141,14 @@ class Round:
 
         Every start of a round hands another value to the driver. A unit with
         data belongs to the start, made before it, that handed over its value
-        and still lacks units. A unit without data belongs to the oldest
-        request that still lacks a unit, and that no stop has ended before it.
+        and still lacks units. A unit without data, on an output that carries
+        none, belongs to the oldest request that still lacks a unit, and that no
+        stop has ended before it.
         """
         have = {i: len(units) for i, units in self.units.items() if i is not None}
         made = [c for c in self.starts if c.begin - unit.margin <= unit.begin and have[c.i] < c.size]
-        if any(c.data is not None for c in self.starts):
-            mine = [c.i for c in made if c.data is not None and c.data == unit.data]
+        if unit.data is not None:
+            mine = [c.i for c in made if c.data == unit.data]
         else:
             mine = [c.i for c in made if c.accepted and not
                     (c.i in self.stopped and self.stopped[c.i].end + unit.margin < unit.begin)]

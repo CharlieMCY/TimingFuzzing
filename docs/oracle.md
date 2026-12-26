@@ -15,7 +15,7 @@ It prints the broken promises of the round, one in a line, or `conforms`.
 | Request | A call in `calls` whose `type` is start and whose `return` is `return.ok` |
 | Accepted stop | A call in `calls` whose `type` is stop and whose `return` is `return.ok` |
 | End of a request | An entry of `notifications` whose `name` is in `whole`, `cut` or `taken`: of the request that its `request` names, or, if `request` is `null`, of the request without an end. If several requests are without an end then, it is not known which of them this entry and the later entries without a request end: each is counted in 3 as an end of the oldest of them that has none, and no other check uses it. With `reports` return, the return of an accepted stop is an end of every request without one before it. |
-| Data of a start on the line | The first `size` entries of `wire` whose `data` is the `data` of the start and whose `begin` is not before the `begin` of the start |
+| Data of a start on the line | The first `size` entries of `wire` whose `data` is the `data` of the start, or `null`, and whose `begin` is not before the `begin` of the start |
 | Met by a stop | There is an accepted stop s with `r.end <= s.begin`, and `s.begin` not after the `time` of the first end of r |
 
 For a call c and a request r before it (`r.end <= c.begin`), with w the last data of r on the line, e the first end of r and s the stop that met r:

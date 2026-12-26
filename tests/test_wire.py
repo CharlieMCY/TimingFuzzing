@@ -6,8 +6,8 @@ import random
 import pytest
 
 from host.protocol import seal
-from host.wire import (DIGITS, MARKER, RATIO, Clock, Observer, Unit, Unusable, can, during, edges, lines_of,
-                       halves, irda, numbers, spi, uart)
+from host.wire import (DAMAGED, DIGITS, MARKER, RATIO, Clock, Observer, Unit, Unusable, can, during, edges, lines_of,
+                       halves, irda, numbers, spi, square, uart)
 
 from fakes import fake_board
 
@@ -117,17 +117,17 @@ def test_uart_frames_become_units(speed):
         assert abs(unit.begin - start) <= 2.5 and unit.end == unit.begin + 10 * bit
 
 
-def test_a_broken_frame_has_no_value():
+def test_a_broken_frame_is_damaged():
     bit = 100.0
     times = line_of([(1000, 0x41), (5000, 0x42)], bit) + [7000.0, 8950.0] + line_of([(12000, 0x43)], bit)
-    assert uart([(1, times)], bit, 10)[0] == [Unit(1000, 2000, 0x41), Unit(5000, 6000, 0x42), Unit(7000, 8000, None),
+    assert uart([(1, times)], bit, 10)[0] == [Unit(1000, 2000, 0x41), Unit(5000, 6000, 0x42), Unit(7000, 8000, DAMAGED),
                                               Unit(12000, 13000, 0x43)]
     assert uart([(1, [])], bit, 10)[0] == []
-    assert uart([(0, [300.0, 900.0])], bit, 10)[0] == [Unit(900, 1900, None)]  # the line falls and stays at 0
+    assert uart([(0, [300.0, 900.0])], bit, 10)[0] == [Unit(900, 1900, DAMAGED)]  # the line falls and stays at 0
     # A frame that is cut in the first half of its start bit: the next edge begins a frame. Cut later, it takes the
     # first bits of the next frame for its own, as in a receiver.
     after = line_of([(5060, 0x41), (6060, 0x42)], bit)
-    assert uart([(1, [5000.0, 5030.0] + after)], bit, 10)[0] == [Unit(5000, 5030, None), Unit(5060, 6060, 0x41),
+    assert uart([(1, [5000.0, 5030.0] + after)], bit, 10)[0] == [Unit(5000, 5030, DAMAGED), Unit(5060, 6060, 0x41),
                                                                  Unit(6060, 7060, 0x42)]
     after = line_of([(5400, 0x41), (6400, 0x42)], bit)
     assert uart([(1, [5000.0, 5300.0] + after)], bit, 10)[0][0].value != 0x41
@@ -149,7 +149,7 @@ def test_frames_with_parity_and_a_longer_stop():
     for n, (value, parity) in enumerate([(0x41, 0), (0x43, 1), (0x43, 0)]):
         times += levels_of([0, *((value >> k) & 1 for k in range(8)), parity, 1], bit, 1000 + 1150 * n)
     found, slack = uart([(1, times)], bit, frame=11.5, bits=9, parity="even")
-    assert found == [Unit(1000, 2150, 0x41), Unit(2150, 3300, 0x43), Unit(3300, 4450, None)] and slack == 5.75
+    assert found == [Unit(1000, 2150, 0x41), Unit(2150, 3300, 0x43), Unit(3300, 4450, DAMAGED)] and slack == 5.75
 
 
 def pulses_of(frames, bit, lead):
@@ -175,7 +175,7 @@ def test_irda_frames_become_units(lead):
     assert all(abs(unit.begin - start) < 1e-6 and unit.end == unit.begin + 10 * bit
                for unit, (start, _) in zip(found, frames))
     stray = pulses_of([(1000.0, 0x5A)], bit, lead) + [1000 + (9 + lead) * bit, 1000 + (9 + lead + 3 / 16) * bit]   # in the stop bit
-    assert irda([(0, stray)], bit, lead)[0] == [Unit(1000, 1000 + 10 * bit, None)]
+    assert irda([(0, stray)], bit, lead)[0] == [Unit(1000, 1000 + 10 * bit, DAMAGED)]
     assert irda([(0, [])], bit, lead)[0] == []
 
 
@@ -204,8 +204,8 @@ def test_spi_bytes_become_units():
     assert [unit.value for unit in found] == [value for _, value, _ in sent] and slack == 0
     assert all((unit.begin, unit.end) == (start, start + 7.5 * bit) for unit, (start, _, _) in zip(found, sent))
     cut = clocked([(1000, 0xFF, 8), (1000 + 8 * bit, 0xFF, 3), (90000, 0x81, 8)], bit)   # a unit stopped after 3 bits
-    assert [unit.value for unit in spi(cut, bit)[0]] == [0xFF, None, 0x81]
-    assert spi(clocked([(1000, 0x12, 5)], bit), bit)[0] == [Unit(1000, 1000 + 4.5 * bit, None)]
+    assert [unit.value for unit in spi(cut, bit)[0]] == [0xFF, DAMAGED, 0x81]
+    assert spi(clocked([(1000, 0x12, 5)], bit), bit)[0] == [Unit(1000, 1000 + 4.5 * bit, DAMAGED)]
 
 
 def frame_of(identifier, data):
@@ -246,18 +246,24 @@ def test_can_frames_become_units():
     assert [(unit.begin, unit.end, unit.value) for unit in found] == expected and slack == 0
     line, _ = frame_of(0x123, [0x11, 0x22])
     broken = levels_of(line[:40] + [0] * 8, bit, 1000.0)                    # an error frame cuts it
-    assert [unit.value for unit in can([(1, broken)], bit)[0]][:1] == [None]
+    assert [unit.value for unit in can([(1, broken)], bit)[0]][:1] == [DAMAGED]
     flipped = list(line)
     flipped[25] ^= 1                                                        # one wrong bit: the check sum tells
-    assert None in [unit.value for unit in can([(1, levels_of(flipped, bit, 1000.0))], bit)[0]]
+    assert DAMAGED in [unit.value for unit in can([(1, levels_of(flipped, bit, 1000.0))], bit)[0]]
     assert can([(1, levels_of(line, 86.8, 1000.0))], 86.8)[1] == pytest.approx(len(line) * 0.2)
 
 
 def test_lines_that_show_only_that_the_device_works():
     bit = 80.0
-    assert during([(0, [1000, 3210, 3260, 4000])], bit) == ([Unit(1000, 3210, 0), Unit(3260, 4000, 0)], 0)
-    assert during([(1, [400, 500])], bit) == ([Unit(500, float("inf"), 0)], 0)          # high at first; never done
+    assert during([(0, [1000, 3210, 3260, 4000])], bit) == ([Unit(1000, 3210, None), Unit(3260, 4000, None)], 0)
+    assert during([(1, [400, 500])], bit) == ([Unit(500, float("inf"), None)], 0)          # high at first; never done
     moves = [t for n in range(5) for t in (2000 + 400 * n, 2200 + 400 * n)] + [9000, 9160]
+    changes = [1000, 1160, 1320, 1480, 5000, 5160, 9000]    # every 2 clocks while the device works
+    assert square([(1, changes)], bit, half=2) == ([Unit(920, 1560, None), Unit(4920, 5240, None), Unit(8920, 9080, None)], 80)
+    assert square([(0, changes)], bit, half=2) == square([(1, changes)], bit, half=2)      # whatever the level
+    assert square([(1, [1000, 1239])], bit, half=2)[0] == [Unit(920, 1319, None)]          # nearer to 2 clocks than to 4
+    assert square([(1, [1000, 1241])], bit, half=2)[0] == [Unit(920, 1080, None), Unit(1161, 1321, None)]
+    assert square([(1, [])], bit, half=2) == ([], 80)
     found, slack = halves([(0, moves)], bit, unit=5)        # a unit is 5 clocks, 400 cycles
     assert [(unit.begin, unit.end) for unit in found] == [(2000, 2400), (2400, 2800), (2800, 3200), (3200, 3600),
                                                          (3600, 4000), (9000, 9360)]
@@ -267,7 +273,7 @@ def test_lines_that_show_only_that_the_device_works():
     stopped = [2000, 2200, 2400, 2600, 2800, 6200, 6400, 6600]
     assert [(unit.begin, unit.end) for unit in halves([(0, stopped)], bit, unit=5)[0]] == [
         (2000, 2400), (2400, 2800), (6000, 6400), (6400, 6800)]
-    assert halves([(1, [300, 500, 700])], bit, unit=5)[0] == [Unit(100, 500, 0), Unit(500, 900, 0)]     # high at first
+    assert halves([(1, [300, 500, 700])], bit, unit=5)[0] == [Unit(100, 500, None), Unit(500, 900, None)]     # high at first
 
 
 # ---- the observer board -----------------------------------------------------

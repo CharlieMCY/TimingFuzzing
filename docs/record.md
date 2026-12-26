@@ -85,4 +85,4 @@ The record of one run of a test case on the two boards. It has one form for all 
 | `wire` | What the observer board sees on the output of the driver: one entry for each data unit on the line. `null`: the round has no capture that can be read |
 | `begin`, `end` | When the unit was on the line. `end` is `null` for a unit that never ended |
 | `margin` | By how much the two times can be off ([alignment.md](alignment.md)) |
-| `data` | The value that is on the line in this unit. `null`: the output carries no data, or the unit is damaged |
+| `data` | The value that is on the line in this unit. `null`: the output carries no data. -1: the unit is damaged |
