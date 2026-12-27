@@ -1,6 +1,0 @@
-#
-# The adapter nuttx-timer: the timer driver of NuttX with TIM2, which its
-# board.c registers as /dev/timer0.
-#
-CONFIG_STM32_TIM2=y
-CONFIG_TIMER=y

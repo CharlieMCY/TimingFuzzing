@@ -4,7 +4,11 @@
  * sends what it saw.
  *
  *   PING     T 2 <build> <cycles in a second>
- *   RUN <id> <speed> <wait> <call>:<size>:<data>:<gap>:<masked>:<callback>,...
+ *   SPEED <hz>
+ *            S <hz>. The adapter sets the clock rate of the peripheral, if it
+ *            is another one than before. It is a step of its own, between two
+ *            rounds: nothing that the setting does falls into a round.
+ *   RUN <id> <wait> <call>:<size>:<data>:<gap>:<masked>:<callback>,...
  *            R <id> <calls> <notifications> <lost>, then for each call: the
  *            cycle counter just before the edge of its entry, the cycles to
  *            the reading just after that edge, the same two for its return,
@@ -306,25 +310,38 @@ static void serve(unsigned count, char **text)
 		proto_text("T 2 " LAB_BUILD);
 		number(CORE_HZ);
 		proto_end();
-	} else if (count == 5u && proto_is(text[0], "RUN")) {
+	} else if (count == 2u && proto_is(text[0], "SPEED")) {
+		if (proto_number(text[1], 1, MOST, &speed) != PROTO_NUMBER_OK) {
+			proto_error(0, "RANGE");
+			return;
+		}
+		if (!ready || (speed != speed_now && adapter_speed(speed) != 0)) {
+			speed_now = 0;
+			proto_error(0, "STATE");
+			return;
+		}
+		speed_now = speed;
+		proto_begin();
+		proto_text("S");
+		number(speed);
+		proto_end();
+	} else if (count == 4u && proto_is(text[0], "RUN")) {
 		if (proto_number(text[1], 1, MOST, &id) != PROTO_NUMBER_OK) {
 			proto_error(0, "RANGE");
 			return;
 		}
 		steps = 0;
-		if (proto_number(text[2], 1, MOST, &speed) == PROTO_NUMBER_OK &&
-		    proto_number(text[3], 0, MOST, &wait) == PROTO_NUMBER_OK) {
-			steps = steps_of(text[4]);
+		if (proto_number(text[2], 0, MOST, &wait) == PROTO_NUMBER_OK) {
+			steps = steps_of(text[3]);
 		}
 		if (steps == 0u) {
 			proto_error(id, "RANGE");
 			return;
 		}
-		if (!ready || (speed != speed_now && adapter_speed(speed) != 0)) {
+		if (!ready || speed_now == 0u) { /* no speed is set */
 			proto_error(id, "STATE");
 			return;
 		}
-		speed_now = speed;
 		run(wait);
 		send(id);
 	} else {
@@ -337,6 +354,7 @@ void core_run(void)
 	static struct proto_line line;
 
 	probe_init();
+	speed_now = 0; /* no speed is set */
 	ready = adapter_init() == 0;
 	for (;;) {
 		uint8_t byte = 0;

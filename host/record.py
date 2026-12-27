@@ -22,6 +22,8 @@ from host.serialport import Port, PortError, PortStuck
 
 PLACES = ("main", "masked", "callback")
 NUMBER = r"(-|-?\d+)"
+AGAIN, GONE = "again", "gone"
+"""What a request can end with in the place of a reply."""
 
 
 @dataclass
@@ -37,14 +39,15 @@ class Reply:
 
 
 def request(number: int, case: dict, names: list[str], wait: int) -> str:
-    """The request for a round. `names`: the calls of the driver in the order
-    of its adapter; `wait`: cycles for which the round goes on after its last call."""
+    """The request for a round, whose speed is set before it. `names`: the calls
+    of the driver in the order of its adapter; `wait`: cycles for which the
+    round goes on after its last call."""
     steps = []
     for call in case["calls"]:
         masked = call["masked"] if call["place"] == "masked" else 0
         steps.append(f"{names.index(call['call'])}:{call['size']}:{call['data'] or 0}:{call['gap']}:{masked}:"
                      f"{int(call['place'] == 'callback')}")
-    return f"RUN {number} {case['speed']} {wait} {','.join(steps)}"
+    return f"RUN {number} {wait} {','.join(steps)}"
 
 
 def value_of(word: str) -> int | None:
@@ -75,39 +78,57 @@ class Target:
         self.port.cancel_line()
         self.ping(retries=20, timeout=0.5)
 
-    def run(self, number: int, case: dict, names: list[str], wait: int, arm=lambda: None) -> Reply | None:
-        """Makes the calls of a round. None: the firmware no longer answers.
-        `arm` is called before each time the round is sent.
+    def ask(self, text: str, pattern: str, timeout: float, more=lambda reply: None):
+        """The reply to a request, with what `more` reads after it. AGAIN: the
+        request has to be sent again, GONE: the firmware no longer answers.
 
         A request that arrives damaged is not carried out and is sent again.
         After a reply that does not arrive, the firmware is started again: if it
-        still answered, the reply was lost on its way and the round is sent again.
+        still answered, the reply was lost on its way.
         """
-        calls = case["calls"]
+        try:
+            reply = self.board.request(text, pattern, timeout=timeout)
+            return reply, more(reply)
+        except PortStuck:
+            raise
+        except BoardError as error:
+            if error.reason != "RX_ERROR":
+                raise
+            return AGAIN
+        except PortError:
+            try:
+                self.ping(retries=2, timeout=0.3)
+            except PortStuck:
+                raise
+            except (PortError, BoardError):
+                self.restart()
+                return GONE
+            self.restart()
+            return AGAIN
+
+    def run(self, number: int, case: dict, names: list[str], wait: int, arm=lambda: None) -> Reply | None:
+        """Sets the speed of a round and makes its calls. None: the firmware no
+        longer answers. `arm` is called before each time the round is sent, after
+        the speed is set: what the setting does to a line is no part of the round.
+        """
+        calls, speed = case["calls"], case["speed"]
         cycles = sum(call["gap"] for call in calls) + wait * (1 + sum(call["place"] == "callback" for call in calls))
         limit = self.board.timeout + cycles / self.hz
         for _ in range(self.TRIES):
-            arm()
-            try:
-                reply = self.board.request(request(number, case, names, wait),
-                                           rf"R {number} {len(calls)} (\d+) (\d+)((?: {NUMBER}){{{6 * len(calls)}}})", timeout=limit)
-                notes = [self.note(number) for _ in range(int(reply[1]))]
-            except PortStuck:
-                raise
-            except BoardError as error:
-                if error.reason != "RX_ERROR":
-                    raise
-                continue
-            except PortError:
-                try:
-                    self.ping(retries=2, timeout=0.3)
-                except PortStuck:
-                    raise
-                except (PortError, BoardError):
-                    self.restart()
+            found = self.ask(f"SPEED {speed}", rf"S {speed}", self.board.timeout)
+            if found in (AGAIN, GONE):
+                if found is GONE:
                     return None
-                self.restart()
                 continue
+            arm()
+            found = self.ask(request(number, case, names, wait),
+                             rf"R {number} {len(calls)} (\d+) (\d+)((?: {NUMBER}){{{6 * len(calls)}}})", limit,
+                             lambda reply: [self.note(number) for _ in range(int(reply[1]))])
+            if found in (AGAIN, GONE):
+                if found is GONE:
+                    return None
+                continue
+            reply, notes = found
             words = reply[3].split()
             seen = []
             for i in range(len(calls)):

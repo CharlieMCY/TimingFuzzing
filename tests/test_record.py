@@ -12,7 +12,9 @@ CASE = {"speed": 115200, "calls": [
     {"call": "abort", "size": 0, "data": None, "place": "masked", "gap": 3000, "masked": 500},
     {"call": "tx", "size": 4, "data": 87, "place": "callback", "gap": 200, "masked": 0}]}
 NAMES = ["tx", "abort"]
-RUN = "RUN 5 115200 9000 0:8:47:1000:0:0,1:0:0:3000:500:0,0:4:87:200:0:1"
+SPEED = "SPEED 115200"
+RUN = "RUN 5 9000 0:8:47:1000:0:0,1:0:0:3000:500:0,0:4:87:200:0:1"
+SET = (seal("S 115200") + "\n").encode()
 LINES = ["R 5 3 2 0 1000 4 1090 6 0 0 4100 4 4200 4 0 - 4500 6 4560 4 1 -16",
          "N 5 4296 0 3 UART_TX_ABORTED", "N 5 9100 - - spi_callback_t == 0"]
 QUIET = LINES[0].replace("R 5 3 2 0", "R 5 3 0 0")
@@ -22,8 +24,8 @@ PING = (seal("T 2 some-head 80000000") + "\n").encode()
 
 def target_of(lines):
     def answer(request):
-        if request == "PING":
-            return PING
+        if request in ("PING", SPEED):
+            return PING if request == "PING" else SET
         return "".join(seal(line) + "\n" for line in lines).encode()
     return answer
 
@@ -39,7 +41,7 @@ def test_the_reply_of_the_target(board):
         target = record.Target(port, "some-head")
         reply = target.run(5, CASE, NAMES, 9000)
         port.close()
-    assert seen.requests == ["PING", RUN] and target.hz == 80000000
+    assert seen.requests == ["PING", SPEED, RUN] and target.hz == 80000000
     assert reply.calls == [{"entry": (1000, 1004), "back": (1090, 1096), "callback": False, "value": 0},
                            {"entry": (4100, 4104), "back": (4200, 4204), "callback": False, "value": None},
                            {"entry": (4500, 4506), "back": (4560, 4564), "callback": True, "value": -16}]
@@ -54,6 +56,8 @@ def test_a_target_that_does_not_answer(board):
     alive = [True]
 
     def answer(request):
+        if request == SPEED:
+            return SET if alive[0] else b""
         if request != "PING":
             alive[0] = False                    # this round ends the firmware, until it is started again
         return PING if alive[0] else b""
@@ -72,25 +76,26 @@ def test_a_target_that_does_not_answer(board):
 
 def test_a_request_that_arrives_damaged_is_sent_again(board):
     board_fd, path = board
-    answers = iter(["ERR 0 RX_ERROR", QUIET])
+    answers = iter(["ERR 0 RX_ERROR", "S 115200", "ERR 0 RX_ERROR", "S 115200", QUIET])
     armed = []
     with fake_board(board_fd, lambda request: PING if request == "PING" else (seal(next(answers)) + "\n").encode()) as seen:
         port = Port(path)
-        reply = record.Target(port, "some-head").run(5, CASE, NAMES, 9000, lambda: armed.append(1))
+        reply = record.Target(port, "some-head").run(5, CASE, NAMES, 9000, lambda: armed.append(len(seen.requests)))
         port.close()
-    assert seen.requests == ["PING", RUN, RUN] and len(armed) == 2 and reply.notes == [] and len(reply.calls) == 3
+    assert seen.requests == ["PING", SPEED, SPEED, RUN, SPEED, RUN] and reply.notes == [] and len(reply.calls) == 3
+    assert armed == [3, 5]                      # after the speed is set, before each time the round is sent
 
 
 def test_a_reply_that_is_lost_on_its_way_is_asked_for_again(board):
     board_fd, path = board
     answers = iter([b"", (seal(QUIET) + "\n").encode()])
-    with fake_board(board_fd, lambda request: PING if request == "PING" else next(answers)) as seen:
+    with fake_board(board_fd, lambda request: PING if request == "PING" else SET if request == SPEED else next(answers)) as seen:
         port = Port(path)
         target = record.Target(port, "some-head")
         target.board.timeout = 0.2
         reply = target.run(5, CASE, NAMES, 0)
         port.close()
-    assert [request for request in seen.requests if request != "PING"] == [record.request(5, CASE, NAMES, 0)] * 2
+    assert [request for request in seen.requests if request != "PING"] == [SPEED, record.request(5, CASE, NAMES, 0)] * 2
     assert len(reply.calls) == 3
 
 

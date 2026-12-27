@@ -30,9 +30,11 @@ def framework(driver: str) -> str:
 
 
 def hardware(driver: str) -> str:
-    """What the driver uses on the board: the sentence of its form of output."""
+    """What the driver uses on the board: the sentence of its form of output,
+    and, if the driver has one, the sentence on the places of its calls."""
     bench = json.loads(read(os.path.join(REPO, "configs", "bench.json")))
-    return bench["forms"][bench["drivers"][driver]]["hardware"]
+    own = bench["places"].get(driver)
+    return bench["forms"][bench["drivers"][driver]]["hardware"] + (f"\n\n{own}" if own else "")
 
 
 def files(driver: str) -> list[str]:

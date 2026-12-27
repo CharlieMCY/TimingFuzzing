@@ -56,8 +56,9 @@ class Core:
 
     def round(self, steps, wait=50, speed=1000):
         """The calls (entry, width, return, width, callback, value) and the notifications of one round."""
-        lines = self.run(f"RUN 7 {speed} {wait} {steps}")
-        head = lines[0].split()
+        lines = self.run(f"SPEED {speed}", f"RUN 7 {wait} {steps}")
+        assert lines[0] == f"S {speed}", lines
+        head = lines.pop(1).split()
         assert head[:2] == ["R", "7"] and len(lines) == 1 + int(head[3]), lines
         calls = [[None if word == "-" else int(word) for word in head[5 + 6 * i:11 + 6 * i]] for i in range(int(head[2]))]
         notes = []
@@ -173,12 +174,14 @@ def test_a_call_that_the_adapter_has_not_made(lib):
                                    "0:4:1:20:0:2", "0:4:1:20:0:1", "0:4:1:20:0:0,", "0:4:1:20:0:0;0:4:1:20:0:0",
                                    ",".join(["0:1:1:20:0:0"] * 10)])
 def test_a_round_that_is_no_list_of_calls_is_refused(lib, steps):
-    assert Core(lib).run(f"RUN 7 1000 50 {steps}") == [f"ERR {'7 RANGE' if steps else '0 UNKNOWN'}"]
+    assert Core(lib).run("SPEED 1000", f"RUN 7 50 {steps}") == ["S 1000", f"ERR {'7 RANGE' if steps else '0 UNKNOWN'}"]
 
 
-def test_the_speed_is_set_when_it_changes(lib):
+def test_the_speed_is_set_in_a_step_of_its_own_when_it_changes(lib):
+    assert Core(lib).run("RUN 1 0 0:1:1:20:0:0") == ["ERR 1 STATE"]            # no speed is set
     core = Core(lib)
-    core.run("RUN 1 7001 0 0:1:1:20:0:0", "RUN 2 7001 0 0:1:1:20:0:0", "RUN 3 7002 0 0:1:1:20:0:0")
+    assert core.run("SPEED 7001", "SPEED 7001", "RUN 2 0 0:1:1:20:0:0", "SPEED 7002")[:2] == ["S 7001", "S 7001"]
     assert core.log("speed") == [[7001], [7002]]
-    assert Core(lib, speed=-1).run("RUN 4 3000 0 0:1:1:20:0:0") == ["ERR 4 STATE"]
-    assert Core(lib, init=-1).run("RUN 5 2000 0 0:1:1:20:0:0") == ["ERR 5 STATE"]
+    assert Core(lib).run("SPEED 0", "SPEED") == ["ERR 0 RANGE", "ERR 0 UNKNOWN"]
+    assert Core(lib, speed=-1).run("SPEED 3000", "RUN 4 0 0:1:1:20:0:0") == ["ERR 0 STATE", "ERR 4 STATE"]
+    assert Core(lib, init=-1).run("SPEED 2000") == ["ERR 0 STATE"]
