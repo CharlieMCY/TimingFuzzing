@@ -9,7 +9,7 @@
     "spi": {"speeds": [312500, 625000], "most": 256, "data": [0, 255], "clocks": [0, 8], "signal": {"code": "spi", "lines": [1, 3]},
       "hardware": "SPI2 as master with its clock on PB10, which rests low, and its data output on PB15, which rests high; both push-pull. Nothing is connected to the bus, and there is no select line. The clock is low at rest and the data is valid at its rising edge; 8 bits, the highest first. The speed of the round is the clock rate."},
     "can": {"speeds": [500000, 1000000], "most": 8, "data": [0, 255], "clocks": [44, 8], "signal": {"code": "can", "lines": [4]},
-      "hardware": "CAN1 with its transmit line on PB9 and its receive line on PB8, which rest high. Nothing on the board drives PB8, and the controller does not start while PB8 is low: PB8 has a pull-up before the driver starts the controller and after it. Loopback mode: after the adapter has set the bit rate, it sets the loopback mode again. A stop ends every open request: where the stop of the driver takes one mailbox or one frame, the adapter makes it for each. A stop leaves the controller able to take the next request: where the stop of the driver stops the controller, the adapter starts it again after it, and the call returns the value of the stop if that is a failure, else that of the start. No frame is received: where the driver receives frames by default, a filter keeps every frame out. Data frames with an identifier of 11 bits; the identifier of a request is the value of its data. A data unit is a data byte. The speed of the round is the bit rate."},
+      "hardware": "CAN1 with its transmit line on PB9 and its receive line on PB8, which rest high. Nothing on the board drives PB8, and the controller does not start while PB8 is low. Loopback mode, and no frame is received. Data frames with an identifier of 11 bits; the identifier of a request is the value of its data. A data unit is a data byte. The speed of the round is the bit rate."},
     "counter": {"speeds": [1000000], "most": 1, "data": [1, 255], "signal": {"code": "during"},
       "hardware": "TIM2, which counts at 1 MHz: the driver is set up for this rate once, before the first round, and adapter_speed only compares the speed of the round with it. PB10 is the output of its channel 3, set up once and never touched by the driver: PWM mode 2 with the compare value 1, so the line is high while the counter is not 0. The time of a request is the value of its data, in periods of the counter."},
     "alarm": {"speeds": [1000000], "most": 1, "data": [1, 255], "signal": {"code": "during"},
@@ -48,8 +48,14 @@
     "mbed-spi": "spi",
     "mbed-can-tx": "can"
   },
-  "places": {
+  "extra": {
+    "zephyr-can-tx": "The stop of the driver stops the controller: after a stop that the driver has accepted, the adapter starts the controller again, and the call returns the value of the stop if that is a failure, else that of the start.",
+    "chibios-can-tx": "The stop of the driver takes one mailbox: the adapter makes it for each of the three mailboxes. The driver receives every frame by default: the adapter sets a filter that keeps every frame out.",
     "rtthread-uart-tx": "The calls of the driver are made in the main program with interrupts enabled, and nowhere else: with interrupts masked or in a callback a call does not return.",
-    "nuttx-timer": "No call of the driver is made in a callback: there a call does not always return."
+    "rtthread-timer": "A start is not made while the time of a request runs: the documentation does not say what a start does then. A time runs from a start that the driver has accepted until its notification, or until a stop that the driver has accepted.",
+    "nuttx-oneshot": "A start is not made while the time of a request runs: the documentation does not say what a start does then. A time runs from a start that the driver has accepted until its notification, or until a stop that the driver has accepted.",
+    "nuttx-timer": "A start is not made while the time of a request runs: the documentation does not say what a start does then. A time runs from a start that the driver has accepted until its notification, or until a stop that the driver has accepted. No call of the driver is made in a callback: there a call does not always return.",
+    "riot-can-tx": "The driver sets PB8 up without a pull when it starts the controller: the adapter gives PB8 a pull-up before it starts the controller and again after it. Setting the bit timing takes the loopback mode away: after the adapter has set the bit rate, it sets the loopback mode again. The stop of the driver takes one frame: the adapter makes it for the frame of each request that is open, in the order of their starts, and returns 0 if one of these stops returns 0, else the value of the last one; if no request is open, it makes the stop once, with a frame of its own.",
+    "riot-timer": "A start is not made while the time of a request runs: the documentation does not say what a start does then. A time runs from a start that the driver has accepted until its notification, or until a stop that the driver has accepted."
   }
 }

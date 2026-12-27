@@ -13,10 +13,10 @@ BENCH = json.load(open(os.path.join(contracts.REPO, "configs", "bench.json"), en
 def test_every_driver_has_a_form_with_its_hardware():
     assert list(BENCH["drivers"]) == list(contracts.DRIVERS)
     for driver, form in BENCH["drivers"].items():
-        own = BENCH["places"].get(driver)
+        own = BENCH["extra"].get(driver)
         assert adapters.hardware(driver) == BENCH["forms"][form]["hardware"] + (f"\n\n{own}" if own else "")
         assert os.path.isdir(os.path.join(adapters.TARGET, "stacks", adapters.framework(driver)))
-    assert set(BENCH["places"]) <= set(BENCH["drivers"])
+    assert set(BENCH["extra"]) <= set(BENCH["drivers"])
 
 
 def test_the_files_of_the_bench_are_those_of_the_framework():
