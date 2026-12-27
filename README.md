@@ -278,6 +278,8 @@ A failed check prints a hint: a wire in another hole, wires that touch, or a cha
 
 The contract of a driver is `contracts/<driver>.json` ([docs/contract.md](docs/contract.md)). A language model writes it from the prompt [contracts/prompt.md](contracts/prompt.md), the calls of the driver and its documentation, both named in [contracts/drivers.json](contracts/drivers.json).
 
+The contracts and the adapters (Section 7) of this repository were written by Claude Opus 5.5 (`claude-opus-5-5`) with the reasoning effort `max`.
+
 ```bash
 CLAUDE=<the program of Claude Code> contracts/generate.sh [<driver>...]    # all drivers, if none is named
 python -m host.contracts check [<driver>...]                               # <driver>: ok
@@ -292,13 +294,6 @@ claude -p --model claude-opus-5-5 --effort max --tools "" --system-prompt "" --s
 ```
 
 The input and the whole reply of each call are kept in `runs/contracts/`.
-
-The contracts of this repository were written so:
-
-| | |
-|---|---|
-| Model | Claude Opus 5.5 (`claude-opus-5-5`), reasoning effort `max` |
-| Date | 2026-12-25 |
 
 ## 7. Adapters
 
