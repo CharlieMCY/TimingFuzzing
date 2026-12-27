@@ -7,7 +7,7 @@ import pytest
 
 from host.protocol import seal
 from host.wire import (DAMAGED, DIGITS, MARKER, RATIO, Clock, Observer, Unit, Unusable, can, during, edges, lines_of,
-                       halves, irda, numbers, spi, square, uart)
+                       halves, irda, numbers, spi, square, uart, units)
 
 from fakes import fake_board
 
@@ -251,6 +251,19 @@ def test_can_frames_become_units():
     flipped[25] ^= 1                                                        # one wrong bit: the check sum tells
     assert DAMAGED in [unit.value for unit in can([(1, levels_of(flipped, bit, 1000.0))], bit)[0]]
     assert can([(1, levels_of(line, 86.8, 1000.0))], 86.8)[1] == pytest.approx(len(line) * 0.2)
+
+
+def test_what_a_unit_holds_does_not_depend_on_the_conversion():
+    """A round with one short call has two points close to each other, and the rate between them is rough.
+    The frame is read on the observer's own time; only its begin and its end take the rate of the points."""
+    bit, per = CPU / 500000, CPU // HZ
+    line, _ = frame_of(0xA5, [0xA5] * 8)
+    frame = [int(time / per) for time in levels_of(line, bit, 5000.0)]
+    for back in (87, 88, 89):                   # ticks from the entry of the call to its return: 440 cycles
+        capture = {"hz": HZ, "channels": [None, [0, 0, 0, text_of([900, 900 + back])], None, [0, 1, 1, text_of(frame)]]}
+        found = units({"code": "can", "lines": [4]}, capture, [(4498, 4502), (4938, 4942)], bit, CPU)
+        assert [unit.value for unit in found] == [0xA5] * 8
+        assert abs(found[0].begin - 5000) <= found[0].margin and abs(found[-1].end - (5000 + len(line) * bit)) <= found[-1].margin
 
 
 def test_lines_that_show_only_that_the_device_works():

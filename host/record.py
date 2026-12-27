@@ -161,7 +161,7 @@ def run(target: Target, observer: wire.Observer, number: int, case: dict, names:
     units = None
     if reply is not None and signal is not None:
         try:
-            units = wire.units(signal, capture, readings(reply), bit)
+            units = wire.units(signal, capture, readings(reply), bit, target.hz)
         except wire.Unusable:
             pass
     return record(case, reply, units, clocks[0] * bit, clocks[1] * bit)

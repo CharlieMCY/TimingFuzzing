@@ -403,8 +403,8 @@ def halves(lines: list, bit: float, unit: float) -> tuple[list[Unit], float]:
 DECODERS = {"uart": uart, "irda": irda, "spi": spi, "can": can, "during": during, "square": square, "halves": halves}
 """Decoder for each `code` of a `signal` entry. `lines` of the entry names the
 channels of its lines, channel 1 if left out; the other values are options of
-the decoder. A decoder gets each line as (level before the first edge, edges in
-cycles) and the cycles of one clock of the round's speed. It returns the data
+the decoder. A decoder gets each line as (level before the first edge, times of
+the edges) and the length of one clock of the round's speed, both in cycles. It returns the data
 units and by how many cycles a time that it computes can be off."""
 REST = {"uart": (1,), "irda": (0,), "spi": (0, 1), "can": (1,), "during": (0,), "square": (1,), "halves": (0,)}
 """The level at which each line of a signal rests, in the order of `lines`. The
@@ -415,25 +415,34 @@ HIGH = (3, 4)
 has to rest high."""
 
 
-def units(signal: dict, capture: dict | None, readings: list[tuple[int, int]], bit: float) -> list[Unit]:
+def units(signal: dict, capture: dict | None, readings: list[tuple[int, int]], bit: float, hz: int) -> list[Unit]:
     """The data units on the output in one round, each with its margin.
+
+    The lines are decoded on the observer's own time, and only the begin and
+    the end of each unit are then converted to the time of the target: what a
+    unit holds does not depend on the conversion. For the decoder a tick counts
+    as the cycles that it has by the rates of the two clocks.
 
     `readings`: the two readings of the target's cycle counter around each edge
     of the marker, in the order of time. `bit`: cycles of one clock of the
-    round's speed.
+    round's speed. `hz`: cycles of the target in a second.
     """
     if capture is None:
         raise Unusable("no capture")
-    clock = Clock(edges(capture["channels"][MARKER - 1]), readings)
+    clock, scale = Clock(edges(capture["channels"][MARKER - 1]), readings), hz / capture["hz"]
     lines = []
     for channel in signal.get("lines", (1,)):
         level, ticks = edges(capture["channels"][channel - 1])
-        lines.append((level, [clock(tick) for tick in ticks]))
+        lines.append((level, [tick * scale for tick in ticks]))
     options = {key: value for key, value in signal.items() if key not in ("code", "lines")}
     found, slack = DECODERS[signal["code"]](lines, bit, **options)
     measured = {time for _, times in lines for time in times}           # an end that is an edge has its own margin
-    return [replace(unit, margin=max(clock.margin(unit.begin), clock.margin(unit.end) if unit.end in measured else 0)
-                    + slack) for unit in found]
+    converted = []
+    for unit in found:
+        begin, end = clock(unit.begin / scale), unit.end if unit.end == INF else clock(unit.end / scale)
+        margin = max(clock.margin(begin), clock.margin(end) if unit.end in measured else 0) + slack
+        converted.append(Unit(begin, end, unit.value, margin))
+    return converted
 
 
 def problem(text: str) -> str:

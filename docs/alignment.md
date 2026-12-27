@@ -1,6 +1,6 @@
 # Alignment of the two boards
 
-The times of a record ([record.md](record.md)) are on one axis: CPU cycles of the target board, counted from the start of the round. The times in `wire` come from the observer board and are converted to this axis. `margin` is the bound of the error of this conversion.
+The times of a record ([record.md](record.md)) are on one axis: CPU cycles of the target board, counted from the start of the round. The times in `wire` come from the observer board and are converted to this axis. The lines are decoded on the observer's own time, so what a data unit holds does not depend on the conversion; only the begin and the end of each unit are converted. `margin` is the bound of the error of this conversion.
 
 ## Two counters
 
