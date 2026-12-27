@@ -31,17 +31,17 @@
     }
   ],
   "notifications": {
-    "whole": ["ARM_USART_EVENT_TX_COMPLETE"],
+    "whole": null,
     "cut": null,
     "taken": ["ARM_USART_EVENT_SEND_COMPLETE"],
-    "flushed": null
+    "flushed": ["ARM_USART_EVENT_TX_COMPLETE"]
   },
   "capacity": 1,
   "quotes": {
-    "whole": "When all data has been physically transmitted the \\ref ARM_USART_EVENT_TX_COMPLETE event is generated",
+    "whole": "",
     "cut": "",
     "taken": "ARM_USART_EVENT_SEND_COMPLETE ... Send completed; however USART may still transmit data",
-    "flushed": "",
+    "flushed": "When all data has been physically transmitted the \\ref ARM_USART_EVENT_TX_COMPLETE event is generated",
     "capacity": "During the operation it is not allowed to call this function again"
   }
 }
