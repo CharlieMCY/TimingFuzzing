@@ -1,43 +1,57 @@
 /*
- * Adapter of the asynchronous UART API of Zephyr (uart.h) on USART3.
+ * Adapter of the asynchronous transmission of the UART API of Zephyr,
+ * zephyr/drivers/uart.h, on USART3.
  *
  * Calls:
- *	uart_tx		uart_tx(dev, data, size, SYS_FOREVER_US) with the buffer
- *			and the size of the call; "@ref SYS_FOREVER_US disables
- *			timeout."
- *	uart_tx_abort	uart_tx_abort(dev)
- * Both return a status code, 0 or a negative errno value, which is passed on
- * as it is.
+ *   uart_tx        uart_tx(dev, data, size, SYS_FOREVER_US) with the buffer
+ *                  of the bench itself; SYS_FOREVER_US switches the timeout
+ *                  off. The number is the status code that it returns.
+ *   uart_tx_abort  uart_tx_abort(dev). The number is the status code that
+ *                  it returns.
  *
- * Notifications: events that the driver passes to the callback set with
- * uart_callback_set(). core_note() gets evt->data.tx.buf and
- * evt->data.tx.len.
- *	UART_TX_DONE	an event of type UART_TX_DONE
- *	UART_TX_ABORTED	an event of type UART_TX_ABORTED
+ * Notifications, the events that the event handler set by
+ * uart_callback_set() gets, each passed on with evt->data.tx.buf as the
+ * buffer and evt->data.tx.len as the number of data units:
+ *   UART_TX_DONE     the event UART_TX_DONE
+ *   UART_TX_ABORTED  the event UART_TX_ABORTED
+ * The other events are not passed on.
  *
- * Every call is made in every place: uart.h forbids neither of them in a
- * callback or with interrupts masked.
+ * Calls not made: none. The documentation forbids neither call in the
+ * event handler or with interrupts masked.
+ *
+ * Set-up: app.overlay and prj.conf; adapter_init() sets the event handler,
+ * adapter_speed() the baud rate by uart_configure().
  */
+
 #include <zephyr/device.h>
+#include <zephyr/devicetree.h>
 #include <zephyr/drivers/uart.h>
-#include <zephyr/sys/clock.h>
+#include <zephyr/kernel.h>
 #include <zephyr/sys/util.h>
 
 #include "adapter.h"
 
-static const char note_tx_done[] = "UART_TX_DONE";
-static const char note_tx_aborted[] = "UART_TX_ABORTED";
+static const char NOTE_TX_DONE[] = "UART_TX_DONE";
+static const char NOTE_TX_ABORTED[] = "UART_TX_ABORTED";
 
 static const struct device *const uart_dev =
 	DEVICE_DT_GET(DT_NODELABEL(usart3));
 
-static void uart_callback(const struct device *dev, struct uart_event *evt,
-			  void *user_data)
+static void on_event(const struct device *dev, struct uart_event *evt,
+		     void *user_data)
 {
-	if (evt->type == UART_TX_DONE)
-		core_note(note_tx_done, evt->data.tx.buf, evt->data.tx.len);
-	else if (evt->type == UART_TX_ABORTED)
-		core_note(note_tx_aborted, evt->data.tx.buf, evt->data.tx.len);
+	switch (evt->type) {
+	case UART_TX_DONE:
+		core_note(NOTE_TX_DONE, evt->data.tx.buf,
+			  (int32_t)evt->data.tx.len);
+		break;
+	case UART_TX_ABORTED:
+		core_note(NOTE_TX_ABORTED, evt->data.tx.buf,
+			  (int32_t)evt->data.tx.len);
+		break;
+	default:
+		break;
+	}
 }
 
 static int32_t call_uart_tx(uint8_t *data, uint32_t size)
@@ -55,7 +69,7 @@ const adapter_call adapter_calls[] = {
 	call_uart_tx_abort,
 };
 
-const unsigned int adapter_call_count = ARRAY_SIZE(adapter_calls);
+const unsigned adapter_call_count = ARRAY_SIZE(adapter_calls);
 
 void adapter_round(void)
 {
@@ -65,14 +79,14 @@ int adapter_init(void)
 {
 	if (!device_is_ready(uart_dev))
 		return -1;
-	if (uart_callback_set(uart_dev, uart_callback, NULL))
+	if (uart_callback_set(uart_dev, on_event, NULL))
 		return -1;
 	return 0;
 }
 
 int adapter_speed(uint32_t hz)
 {
-	const struct uart_config config = {
+	const struct uart_config cfg = {
 		.baudrate = hz,
 		.parity = UART_CFG_PARITY_NONE,
 		.stop_bits = UART_CFG_STOP_BITS_1,
@@ -80,7 +94,7 @@ int adapter_speed(uint32_t hz)
 		.flow_ctrl = UART_CFG_FLOW_CTRL_NONE,
 	};
 
-	if (uart_configure(uart_dev, &config))
+	if (uart_configure(uart_dev, &cfg))
 		return -1;
 	return 0;
 }

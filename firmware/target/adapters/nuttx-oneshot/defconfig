@@ -1,0 +1,4 @@
+# nuttx-oneshot: the oneshot timer driver on TIM2
+CONFIG_ONESHOT=y
+CONFIG_STM32_ONESHOT=y
+CONFIG_STM32_TIM2=y

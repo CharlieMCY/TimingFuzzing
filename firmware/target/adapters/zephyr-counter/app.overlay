@@ -1,0 +1,15 @@
+/* TIM2 with the counter driver. PB10, the output of channel 3, is a pin of the
+ * pwm node of TIM2, whose driver stays off.
+ */
+&timers2 {
+	status = "okay";
+
+	pwm {
+		pinctrl-0 = <&tim2_ch3_pb10>;
+		pinctrl-names = "default";
+	};
+
+	counter {
+		status = "okay";
+	};
+};
