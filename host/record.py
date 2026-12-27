@@ -148,13 +148,17 @@ def record(case: dict, reply: Reply | None, units: list[wire.Unit] | None, frame
                 for u in units]}
 
 
-def run(target: Target, observer: wire.Observer, number: int, case: dict, names: list[str], wait: int,
+def run(target: Target, observer: wire.Observer | None, number: int, case: dict, names: list[str], wait: int,
         signal: dict | None = None, clocks: tuple[float, float] = (0, 0)) -> dict:
-    """Runs a test case on the two boards and returns its record. `signal`: how
-    the output of the driver is read (host.wire.DECODERS), None for a round
-    without such an output; `clocks`: clocks of the round's speed that a
-    request takes besides its data units, and that one data unit takes."""
+    """Runs a test case on the boards and returns its record. `observer`: None
+    for a round that the observer board does not capture, whose record has no
+    `wire`. `signal`: how the output of the driver is read
+    (host.wire.DECODERS), None for a round without such an output; `clocks`:
+    clocks of the round's speed that a request takes besides its data units,
+    and that one data unit takes."""
     bit = target.hz / case["speed"]
+    if observer is None:
+        return record(case, target.run(number, case, names, wait), None, clocks[0] * bit, clocks[1] * bit)
     lines = wire.lines_of(signal)
     reply = target.run(number, case, names, wait, lambda: observer.arm(number, lines))
     capture = observer.read(number, sorted(lines))

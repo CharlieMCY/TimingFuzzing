@@ -92,8 +92,10 @@ class Round:
         events += [(s.end, 0, s) for s in self.stops if s.rule.get("reports") == "return"]
         owed = [s for s in self.stops if s.rule.get("reports") == "stop"]
         """Accepted stops that tell their own end and have not done so yet."""
-        mixed: set[int] = set()
-        """Requests of which a notification without a request has ended one, and it is not known which."""
+        self.mixed: dict[int, float] = {}
+        """Requests of which a notification without a request has ended one, and
+        it is not known which: each with the time of the first such notification."""
+        mixed = self.mixed
         for time, _, event in sorted(events, key=lambda e: e[:2]):
             if isinstance(event, Call):                 # the return of a stop ends the requests that are open
                 for r in self.requests:
@@ -111,7 +113,8 @@ class Round:
             if request is None:                         # it names no request: the one without an end
                 open_ = [r.i for r in self.requests if r.begin <= time and not self.ends[r.i]]
                 if len(open_) > 1:
-                    mixed.update(open_)
+                    for i in open_:
+                        mixed.setdefault(i, time)
                 request = open_[0] if open_ else None
                 known = request not in mixed
             if request in self.ends:
@@ -320,10 +323,11 @@ def orders(calls: list[Call]):
         yield sorted(order, key=lambda c: c.begin)
 
 
-def judge(record: dict, contract: dict) -> list[str]:
+def judge(record: dict, contract: dict, line: bool = True) -> list[str]:
     """The broken promises of a round; an empty list: it conforms. A round
     without a reply, or with more notifications than the record holds, has that
-    as its one result.
+    as its one result. `line`: question 1 is asked; not for a `wire` that is
+    computed and not observed (docs/method.md).
 
     There can be more than one course of events to try: for each way in which a
     stop can tell the end, where the contract leaves that open, and for each
@@ -338,7 +342,7 @@ def judge(record: dict, contract: dict) -> list[str]:
     for reading in readings(contract):
         for order in orders(calls_of(record, reading)):
             seen = Round(record, reading, order)
-            bad = said(seen) | told_once(seen) | (set() if seen.units is None else on_line(seen))
+            bad = said(seen) | told_once(seen) | (on_line(seen) if line and seen.units is not None else set())
             if best is None or len(bad) < len(best):
                 best = bad
             if not best:

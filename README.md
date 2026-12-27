@@ -331,3 +331,14 @@ The input and everything that the program reports of each conversation are kept 
 ```bash
 sha256sum -c configs/target.sha256               # firmware/images/<driver>.hex: OK
 ```
+
+## 8. Comparison of the methods
+
+The five methods of [docs/method.md](docs/method.md) run on the two boards, on every driver that has an image in `firmware/images`, or on the drivers that are named:
+
+```bash
+python -m host.campaign [<driver>...] [--method random theoretical observation state full] \
+    [--seed 1] [--cases 600] [--out runs/campaign]
+```
+
+Each driver, method and seed gives one log, `<out>/<driver>.<method>.<seed>.jsonl`: a head, then one line for each round with the test case, the record ([docs/record.md](docs/record.md)) and the broken promises that the method found. Finished logs are kept, so the same command goes on after a stop.

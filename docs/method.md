@@ -17,7 +17,7 @@ A new case draws each part at random:
 | Part | Drawn from |
 |---|---|
 | Speed | The `speeds` of the driver's form in [configs/bench.json](../configs/bench.json) |
-| Calls | 2 to 8, each any call of the contract. One more start follows them, long after the others |
+| Calls | 2 to 8, each any call of the contract |
 | Place | The three places with the same chance. The first call is in the main program |
 | Size of a start | 1 to `most` of the form, spread evenly over the orders of magnitude |
 | Data of a start | A value of `data` of the form, another one for each start of the case. `null` where the form has none |
@@ -25,6 +25,15 @@ A new case draws each part at random:
 | Masked time | 1 cycle to the whole gap, spread evenly over the orders of magnitude |
 
 Every method begins with the same 8 cases: a start that meets a request, a stop that meets a request, a start after a stopped request, all in the main program, and random cases to make eight. A driver without a stop has the first of the three.
+
+## The round of a case
+
+The bench adds two things to a case when it runs it:
+
+| | |
+|---|---|
+| A last request | One more start after the calls of the case, which shows whether the driver still works. Its `size` is 8, or `most` of the form if that is less; its `data` is the highest value of `data` that no start of the case has. It is made in the main program, after the computed time of all requests of the case and 0.5 ms more |
+| The time after the last call | The round goes on for 1.1 times the computed time of its largest request and 1 ms more. By then every request has ended, and a call that waits for a callback has got one |
 
 ## Computed time of a request
 
