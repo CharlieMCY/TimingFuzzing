@@ -330,3 +330,9 @@ claude -p --model claude-opus-5-5 --effort max --system-prompt "" --setting-sour
 ```
 
 The input and everything that the program reports of each conversation are kept in `runs/adapters/`.
+
+`firmware/images/<driver>.hex` is the image of an adapter that has made a request on the board, as `firmware/target/build.sh <driver> head` builds it:
+
+```bash
+sha256sum -c configs/target.sha256               # firmware/images/<driver>.hex: OK
+```
