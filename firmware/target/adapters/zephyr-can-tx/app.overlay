@@ -1,0 +1,12 @@
+/* CAN1 with its transmit line on PB9 and its receive line on PB8, which
+ * nothing on the board drives: a pull to its resting level, high.
+ */
+&can1 {
+	pinctrl-0 = <&can1_tx_pb9 &can1_rx_pb8>;
+	pinctrl-names = "default";
+	status = "okay";
+};
+
+&can1_rx_pb8 {
+	bias-pull-up;
+};

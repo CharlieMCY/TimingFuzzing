@@ -1,0 +1,4 @@
+/* DMA1, whose channel 1 the adapter uses. */
+&dma1 {
+	status = "okay";
+};

@@ -1,0 +1,5 @@
+#
+# The timer driver of NuttX on TIM2, which board.c registers as /dev/timer0.
+#
+CONFIG_STM32_TIM2=y
+CONFIG_TIMER=y

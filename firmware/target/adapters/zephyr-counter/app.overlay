@@ -1,0 +1,17 @@
+/*
+ * TIM2 counts at 80 MHz / (79 + 1) = 1 MHz. Its pwm node stays disabled and
+ * holds the pin of channel 3, which the adapter applies.
+ */
+&timers2 {
+	st,prescaler = <79>;
+	status = "okay";
+
+	counter {
+		status = "okay";
+	};
+
+	pwm {
+		pinctrl-0 = <&tim2_ch3_pb10>;
+		pinctrl-names = "default";
+	};
+};

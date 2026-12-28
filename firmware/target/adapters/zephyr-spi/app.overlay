@@ -1,0 +1,19 @@
+/* SPI2 as controller: its clock on PB10, its data output on PB15. */
+&spi2 {
+	pinctrl-0 = <&spi2_sck_pb10 &spi2_mosi_pb15>;
+	pinctrl-names = "default";
+	status = "okay";
+};
+
+/* Both push-pull, with a pull to the level at which the line rests. */
+&spi2_sck_pb10 {
+	/delete-property/ bias-pull-up;
+	bias-pull-down;
+	drive-push-pull;
+};
+
+&spi2_mosi_pb15 {
+	/delete-property/ bias-pull-down;
+	bias-pull-up;
+	drive-push-pull;
+};
